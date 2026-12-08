@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createInitialSeedData } from './erp-seed';
+import { applyAccountSetup, applyCashbookEntry, cashbookDay } from './finance-registers';
+
+test('categorized expenses post to the ledger and backdated edits update cashbook balances once', () => {
+  let data = createInitialSeedData();
+  data = applyAccountSetup(data, { kind: 'category', name: 'Workshop', type: 'Expense' }, 'workshop');
+  data = applyAccountSetup(data, { kind: 'account', categoryId: 'workshop', name: 'Tools and supplies' }, 'unused');
+  const expenseCode = data.accounts.find(account => account.name === 'Tools and supplies')!.code;
+  const second = applyAccountSetup(data, { kind: 'account', categoryId: 'workshop', name: 'Workshop equipment hire' }, 'unused');
+  assert.notEqual(second.accounts.at(-1)?.code, expenseCode);
+  const date = '2026-12-07';
+  const today = '2026-12-08';
+  const before = cashbookDay(data, date, ['1010']);
+  const payment = { kind: 'payment' as const, amount: 120.5, cashCode: '1010', offsetCode: expenseCode, memo: 'Replacement tools', date };
+  const expense = applyCashbookEntry(data, payment, 'cashbook-1', today);
+  const entry = expense.journalEntries[0];
+  assert.equal(expense.expenses[0].category, 'Tools and supplies');
+  assert.equal(entry.lines[0].debit, 120.5);
+  assert.equal(entry.lines[1].credit, 120.5);
+  assert.equal(cashbookDay(expense, date, ['1010']).opening, before.opening);
+  assert.equal(cashbookDay(expense, date, ['1010']).closing, before.closing - 120.5);
+  const edited = applyCashbookEntry(expense, { ...payment, amount: 80, date: today, editId: entry.id }, 'unused', today);
+  assert.equal(edited.expenses.length, expense.expenses.length);
+  assert.equal(edited.expenses[0].voucherNo, expense.expenses[0].voucherNo);
+  assert.equal(cashbookDay(edited, date, ['1010']).closing, before.closing);
+  assert.equal(cashbookDay(edited, today, ['1010']).paid, 80);
+  assert.equal(edited.accounts.find(account => account.code === expenseCode)?.balance, 80);
+  const receipt = applyCashbookEntry(edited, { kind: 'receipt', amount: 200, cashCode: '1010', offsetCode: '3010', date: today, memo: 'Capital contribution' }, 'receipt', today);
+  assert.equal(receipt.expenses.length, edited.expenses.length);
+  assert.equal(cashbookDay(receipt, today, ['1010']).received, 200);
+  assert.equal(cashbookDay(receipt, today, ['1010']).closing, before.closing + 120);
+  const renamed = applyAccountSetup(receipt, { kind: 'account', editCode: expenseCode, categoryId: 'workshop', name: 'Workshop tools' }, 'unused');
+  assert.equal(renamed.journalEntries.find(journal => journal.id === entry.id)?.lines[0].accountName, 'Workshop tools');
+});

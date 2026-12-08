@@ -1,0 +1,92 @@
+'use client';
+
+import { useId, useState, type FormEvent } from 'react';
+import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
+import { procurementInputClass as inputClass } from './ProcurementControls';
+import { purchaseMoney as money } from '@/lib/print-purchase';
+import { salesAmount } from '@/lib/sales';
+
+export type DocumentLineValues = { itemId: string; quantity: string; rate: string; reason?: string; gross?: string; tare?: string; costs?: string };
+
+export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, limitation, getAmount, itemLabel = 'Fan model', unit = 'fans', rateLabel, amountLabel, onClose, onSave }: {
+  title: string;
+  reference?: string;
+  initial: DocumentLineValues;
+  models: { value: string; label: string; detail?: string }[];
+  modelEditable?: boolean;
+  quantityEditable: boolean;
+  rateEditable: boolean;
+  limitation?: string;
+  itemLabel?: string;
+  unit?: string | ((itemId: string) => string);
+  rateLabel?: string;
+  amountLabel?: string;
+  getAmount?: (values: DocumentLineValues) => number;
+  onClose: () => void;
+  onSave: (values: DocumentLineValues) => void;
+}) {
+  const id = useId();
+  const [values, setValues] = useState(initial);
+  const canEdit = modelEditable || quantityEditable || rateEditable || values.reason !== undefined;
+  const quantityUnit = typeof unit === 'string' ? unit : unit(values.itemId);
+  const weighed = values.gross !== undefined && values.tare !== undefined;
+  const quantity = weighed ? salesAmount(Number(values.gross) - Number(values.tare)) : Number(values.quantity);
+  const validQuantity = quantity > 0 && (quantityUnit === 'kg' ? salesAmount(quantity) === quantity : Number.isSafeInteger(quantity));
+  const rate = Number(values.rate);
+  const valid = !!values.itemId && Number.isFinite(quantity) && validQuantity &&
+    Number.isFinite(rate) && rate >= 0 && (!rateEditable || (rate > 0 && salesAmount(rate) === rate)) &&
+    (values.reason === undefined || !!values.reason.trim());
+  const amount = getAmount ? getAmount({ ...values, quantity: String(quantity) }) : salesAmount(quantity * rate + Number(values.costs ?? 0));
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (valid && canEdit) onSave({ ...values, quantity: String(quantity) });
+  }
+
+  return <Modal open compact title={title} subtitle={reference} onClose={onClose} footer={<div className="flex justify-end gap-2">
+    <button type="button" className={secondaryBtnClass} onClick={onClose}>{canEdit ? 'Cancel' : 'Done'}</button>
+    {canEdit && <button type="submit" form={id} className={primaryBtnClass} disabled={!valid}>Save line</button>}
+  </div>}>
+    <form id={id} onSubmit={submit} className="space-y-4 text-sm">
+      <div className="space-y-1">
+        <label htmlFor={id + '-model'} className="block font-medium">{itemLabel}</label>
+        {modelEditable ? <SearchableDropdown id={id + '-model'} aria-label={itemLabel} value={values.itemId} options={models}
+          onChange={itemId => setValues(current => ({ ...current, itemId }))} /> :
+          <input id={id + '-model'} className={inputClass} readOnly value={models.find(option => option.value === values.itemId)?.label ?? values.itemId} />}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1 font-medium">{'Quantity (' + quantityUnit + ')'}
+          <input className={inputClass} type="number" min={quantityUnit === 'kg' ? '0.01' : '1'} step={quantityUnit === 'kg' ? '0.01' : '1'} required readOnly={!quantityEditable || weighed}
+            value={weighed ? String(quantity) : values.quantity} onChange={event => setValues(current => ({ ...current, quantity: event.target.value }))} />
+        </label>
+        <label className="block space-y-1 font-medium">{rateLabel ?? (values.reason !== undefined ? 'Credit rate per fan' : 'Unit price (PKR)')}
+          <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!rateEditable}
+            value={values.rate} onChange={event => setValues(current => ({ ...current, rate: event.target.value }))} />
+        </label>
+      </div>
+      {weighed && <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1 font-medium">Gross weight (kg)
+          <input className={inputClass} type="number" min="0.01" step="0.01" required readOnly={!quantityEditable} value={values.gross}
+            onChange={event => setValues(current => ({ ...current, gross: event.target.value }))} />
+        </label>
+        <label className="block space-y-1 font-medium">Empty container (kg)
+          <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!quantityEditable} value={values.tare}
+            onChange={event => setValues(current => ({ ...current, tare: event.target.value }))} />
+        </label>
+      </div>}
+      {values.costs !== undefined && <label className="block space-y-1 font-medium">Receiving costs (PKR)
+        <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!quantityEditable} value={values.costs}
+          onChange={event => setValues(current => ({ ...current, costs: event.target.value }))} />
+      </label>}
+      {values.reason !== undefined && <label className="block space-y-1 font-medium">Reason for return
+        <textarea className={inputClass} rows={2} required value={values.reason}
+          onChange={event => setValues(current => ({ ...current, reason: event.target.value }))} />
+      </label>}
+      {limitation && <p className="text-sm text-[var(--erp-chart-caption)]">{limitation}</p>}
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--erp-card-border)] bg-[var(--erp-workspace)] px-3 py-2" aria-live="polite">
+        <span>{amountLabel ?? (values.reason !== undefined ? 'Line credit' : 'Line amount')}</span>
+        <strong className="tabular-nums">{money(Number.isFinite(amount) ? Math.max(0, amount) : 0)}</strong>
+      </div>
+    </form>
+  </Modal>;
+}

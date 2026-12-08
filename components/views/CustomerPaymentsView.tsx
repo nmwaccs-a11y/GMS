@@ -1,0 +1,261 @@
+'use client';
+
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Banknote, FileText, Pencil, Plus, Receipt, Users } from 'lucide-react';
+import { Card, EmptyState, Modal, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { IconAction } from '@/components/ui/IconAction';
+import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
+import { useErp } from '@/lib/erp-store';
+import { formatPKR, formatQty } from '@/lib/erp-engine';
+import { factoryDate } from '@/lib/procurement';
+import { invoiceBalance, salesAmount } from '@/lib/sales';
+import { isRecordedInvoiceNumber } from '@/lib/customer-payments';
+import type { CustomerReceipt } from '@/lib/erp-types';
+import { documentEntryLayout, ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
+import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
+
+const manualInvoiceOption = '__manual_invoice__';
+const paymentOptions: CustomerReceipt['method'][] = ['Bank Transfer', 'Cheque', 'Cash'];
+const muted = 'text-xs text-[#62626B] dark:text-[#A1A1AA]';
+
+const paymentDateFormat = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeZone: 'UTC' });
+
+function PaymentSummaryRow({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-baseline gap-3">
+    <dt className="text-[#62626B] dark:text-[#A1A1AA]">{label}</dt>
+    <dd className="wrap-break-word text-right font-medium tabular-nums">{children}</dd>
+  </div>;
+}
+
+function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClose: () => void }) {
+  const { data, recordCustomerReceipt } = useErp();
+  const update = useEntryUpdate();
+  const fields = edit && update.editor('customerReceipts', edit.id);
+  const amountLocked = !!edit && !(fields && 'amount' in fields.values);
+  const methodLocked = !!edit && !(fields && 'method' in fields.values);
+  const id = useId();
+  const [customerId, setCustomerId] = useState(edit?.dealerId ?? '');
+  const [invoiceNumber, setInvoiceNumber] = useState(edit?.invoiceNumber ?? '');
+  const [manualInvoice, setManualInvoice] = useState(Boolean(edit?.manualInvoice));
+  const [olderInvoice, setOlderInvoice] = useState(edit?.manualInvoice ? edit.invoiceNumber : '');
+  const [amount, setAmount] = useState(edit ? String(edit.amount) : '');
+  const [method, setMethod] = useState<CustomerReceipt['method']>(edit?.method ?? 'Bank Transfer');
+  const [reference, setReference] = useState(edit?.reference ?? '');
+  const [error, setError] = useState('');
+  const today = factoryDate();
+  const customer = data.dealers.find(entry => entry.id === customerId);
+  const posted = data.salesInvoices.filter(invoice => invoice.dealerId === customerId && invoice.status === 'posted' &&
+    (edit ? invoice.invoiceNumber === edit.invoiceNumber : invoice.date <= today && invoiceBalance(data, invoice) > 0));
+  const invoice = manualInvoice ? undefined : posted.find(entry => entry.invoiceNumber === invoiceNumber);
+  const currentBalance = invoice ? invoiceBalance(data, invoice) : undefined;
+  const previousAmount = edit?.amount ?? 0;
+  const available = currentBalance === undefined ? undefined : salesAmount(currentBalance + previousAmount);
+  // A correction can reduce an existing receipt even if subsequent returns left the invoice in credit.
+  const maximum = available === undefined ? undefined : Math.max(previousAmount, available);
+  const entered = Number(amount);
+  const validAmount = Number.isFinite(entered) && entered > 0 && salesAmount(entered) === entered;
+  const exceedsBalance = validAmount && maximum !== undefined && entered > maximum;
+  const duplicateInvoice = manualInvoice && !edit && !!olderInvoice.trim() && isRecordedInvoiceNumber(data, olderInvoice);
+  const canSubmit = edit ? !!update.reason.trim() && (amountLocked || (validAmount && !exceedsBalance))
+    : Boolean(customer && validAmount && !exceedsBalance && (manualInvoice ? olderInvoice.trim() && !duplicateInvoice : invoice));
+  const previewAmount = validAmount ? entered : 0;
+  const balanceAfter = available === undefined || exceedsBalance || ((!!edit || !!amount) && !validAmount) ? undefined : salesAmount(available - previewAmount);
+  const customerBalanceAfter = customer && manualInvoice && !duplicateInvoice && (validAmount || !amount)
+    ? salesAmount(customer.outstandingBalance + previousAmount - previewAmount) : undefined;
+  const projectedBalance = manualInvoice ? customerBalanceAfter : balanceAfter;
+  const dueDate = new Date((invoice?.dueDate ?? '') + 'T00:00:00Z');
+  const returnCredits = invoice ? salesAmount(invoice.totalAmount - invoice.paidAmount - (currentBalance ?? 0)) : 0;
+  const amountHintId = id + '-amount-hint';
+
+  function changeAmount(value: string) {
+    setAmount(value);
+    setError('');
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const result = edit ? update.update([{ collection: 'customerReceipts', id: edit.id, values: { amount, method, reference } }])
+      : recordCustomerReceipt({ dealerId: customerId, invoiceNumber: manualInvoice ? olderInvoice.trim() : invoiceNumber, manualInvoice, amount: Number(amount), method, reference });
+    if (result && 'error' in result) setError(result.error);
+    else onClose();
+  }
+
+  return <Modal open compact expandable title={edit ? 'Edit customer payment' : 'Record customer payment'}
+    subtitle={edit?.receiptNumber ?? 'Apply a payment to an open sales invoice.'}
+    maxWidth="max-w-5xl" bodyClassName={documentEntryLayout.body} onClose={onClose}
+    footer={<>
+      {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        <button type="submit" form={id} className={primaryBtnClass} disabled={!canSubmit}>{edit ? 'Update payment' : 'Record payment'}</button>
+      </div>
+    </>}>
+    <form id={id} className={documentEntryLayout.form + ' text-sm'} onSubmit={submit}>
+      <div className={documentEntryLayout.fields}>
+        <section aria-labelledby={id + '-invoice-heading'} className="space-y-2.5">
+          <h3 id={id + '-invoice-heading'} className={documentEntryLayout.heading}>Customer and invoice</h3>
+          <div className="space-y-1">
+            <label htmlFor={id + '-customer'} className={documentEntryLayout.label}>Customer</label>
+            <SearchableDropdown id={id + '-customer'} aria-label="Customer" placeholder="Search customers" disabled={!!edit}
+              value={customerId} onChange={value => { setCustomerId(value); setInvoiceNumber(''); setManualInvoice(false); setOlderInvoice(''); changeAmount(''); }}
+              options={data.dealers.map(dealer => ({ value: dealer.id, label: dealer.name, detail: dealer.code }))} />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor={id + '-invoice'} className={documentEntryLayout.label}>Invoice</label>
+            <SearchableDropdown id={id + '-invoice'} aria-label="Invoice" placeholder="Choose an invoice or enter a reference" disabled={!!edit || !customerId}
+              value={manualInvoice ? manualInvoiceOption : invoiceNumber}
+              onChange={value => {
+                setManualInvoice(value === manualInvoiceOption);
+                setInvoiceNumber(value === manualInvoiceOption ? '' : value);
+                changeAmount('');
+              }}
+              options={[
+                ...(edit && !manualInvoice ? [{ value: edit.invoiceNumber, label: edit.invoiceNumber }] :
+                  posted.map(entry => ({ value: entry.invoiceNumber, label: entry.invoiceNumber, detail: 'Due ' + formatPKR(invoiceBalance(data, entry)) }))),
+                { value: manualInvoiceOption, label: 'Enter invoice number manually', detail: 'For an older invoice outside the ERP' },
+              ]} />
+            {!edit && customerId && !posted.length && !manualInvoice && <p className={muted}>No open invoices. You can enter an older invoice number manually.</p>}
+            {manualInvoice && <div className="space-y-1 pt-1.5">
+              <label htmlFor={id + '-older-invoice'} className={documentEntryLayout.label}>Older invoice number</label>
+              <input id={id + '-older-invoice'} className={inputClass} required readOnly={!!edit}
+                value={olderInvoice} onChange={event => { setOlderInvoice(event.target.value); setError(''); }}
+                placeholder="Enter the original invoice number" aria-invalid={duplicateInvoice || undefined}
+                aria-describedby={duplicateInvoice ? id + '-older-error' : undefined} />
+              {duplicateInvoice && <p id={id + '-older-error'} className="text-xs text-[var(--erp-danger)]" role="status">
+                This invoice is already in the ERP. Use the recorded invoice.
+              </p>}
+            </div>}
+          </div>
+        </section>
+        <section aria-labelledby={id + '-payment-heading'} className="space-y-2.5 border-t border-[var(--erp-card-border)] pt-3">
+          <h3 id={id + '-payment-heading'} className={documentEntryLayout.heading}>Payment details</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label htmlFor={id + '-amount'} className={documentEntryLayout.label}>Amount (PKR)</label>
+              <input id={id + '-amount'} className={inputClass} type="number" min="0.01" max={maximum}
+                step="0.01" required value={amount} readOnly={amountLocked} onChange={event => changeAmount(event.target.value)}
+                placeholder="0.00" aria-invalid={exceedsBalance || undefined} aria-describedby={amountHintId} />
+              {exceedsBalance ? <p id={amountHintId} className="text-xs text-[var(--erp-danger)]" role="status">
+                Enter {formatPKR(maximum ?? 0)} or less.
+              </p> : <div id={amountHintId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                {maximum !== undefined && <span className={muted}>Available to apply {formatPKR(maximum)}</span>}
+                {!edit && maximum !== undefined && maximum > 0 && <button type="button"
+                  className="rounded font-medium underline underline-offset-2 hover:text-[var(--accent-ink)]"
+                  onClick={() => changeAmount(String(maximum))}>Use full balance</button>}
+              </div>}
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={id + '-method'} className={documentEntryLayout.label}>Payment method</label>
+              <SearchableDropdown id={id + '-method'} aria-label="Payment method" value={method}
+                onChange={value => { setMethod(value as CustomerReceipt['method']); setError(''); }}
+                disabled={methodLocked} options={paymentOptions.map(value => ({ value, label: value }))} />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1"><span className={documentEntryLayout.label}>Payment reference</span>
+              <input className={inputClass} value={reference} onChange={event => { setReference(event.target.value); setError(''); }} placeholder="Optional" />
+            </label>
+            <label className="block space-y-1"><span className={documentEntryLayout.label}>Payment date</span>
+              <ProcurementDate value={edit?.date ?? today} readOnly />
+            </label>
+          </div>
+        </section>
+        {edit && <EntryUpdateReason value={update.reason} onChange={update.setReason} limitation={fields?.limitation} />}
+      </div>
+      <section aria-labelledby={id + '-summary-heading'} className={documentEntryLayout.review}>
+        <h3 id={id + '-summary-heading'} className={documentEntryLayout.heading}>Payment summary</h3>
+        {invoice && customer ? <>
+          <div className="flex items-start gap-3 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-[#14151A]">
+            <FileText className="mt-0.5 size-4 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-semibold">{invoice.invoiceNumber}</p>
+              <p className={muted}>{customer.name}</p>
+              {Number.isFinite(dueDate.getTime()) && <p className="mt-1 text-xs text-[var(--erp-chart-caption)]">Due {paymentDateFormat.format(dueDate)}</p>}
+            </div>
+          </div>
+          <dl className="space-y-2 py-1">
+            <PaymentSummaryRow label="Invoice total">{formatPKR(invoice.totalAmount)}</PaymentSummaryRow>
+            <PaymentSummaryRow label="Payments already recorded">{formatPKR(invoice.paidAmount)}</PaymentSummaryRow>
+            {returnCredits !== 0 && <PaymentSummaryRow label="Return credits">{formatPKR(returnCredits)}</PaymentSummaryRow>}
+            <PaymentSummaryRow label={(currentBalance ?? 0) < 0 ? 'Current customer credit' : 'Current balance due'}>{formatPKR(Math.abs(currentBalance ?? 0))}</PaymentSummaryRow>
+          </dl>
+        </> : manualInvoice && customer ? <div className="space-y-2 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-[#14151A]">
+          <p className="font-semibold">{olderInvoice.trim() || 'Older invoice reference'}</p>
+          <p className={muted}>{customer.name} · Manual invoice reference</p>
+          <p className={muted}>The payment will be applied to the customer’s account. The original invoice is outside the ERP.</p>
+          <dl className="border-t border-[var(--erp-card-border)] pt-2">
+            <PaymentSummaryRow label={customer.outstandingBalance < 0 ? 'Current customer credit' : 'Current customer balance'}>
+              {formatPKR(Math.abs(customer.outstandingBalance))}
+            </PaymentSummaryRow>
+          </dl>
+        </div> : <div className="grid min-h-32 flex-1 place-content-center gap-2 rounded-lg border border-dashed border-[var(--erp-card-border)] p-4 text-center">
+          <FileText className="mx-auto size-5 text-[#71717A]" aria-hidden="true" />
+          <p className="font-medium">{edit ? invoiceNumber : 'Select an invoice'}</p>
+          <p className={muted}>{edit ? 'The original invoice details are unavailable.' : 'The invoice balance and payment breakdown will appear here.'}</p>
+        </div>}
+        <dl className={documentEntryLayout.totals + ' mt-auto'} aria-live="polite">
+          {edit && <PaymentSummaryRow label="Original payment">{formatPKR(edit.amount)}</PaymentSummaryRow>}
+          <PaymentSummaryRow label={edit ? 'Updated payment' : 'Payment amount'}>{formatPKR(previewAmount)}</PaymentSummaryRow>
+          <PaymentSummaryRow label="Method">{method}</PaymentSummaryRow>
+          {reference.trim() && <PaymentSummaryRow label="Reference">{reference.trim()}</PaymentSummaryRow>}
+          <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[var(--erp-card-border)] pt-2.5">
+            <dt className="font-semibold">{(projectedBalance ?? 0) < 0 ? 'Customer credit after payment' : manualInvoice ? 'Customer balance after payment' : 'Balance after payment'}</dt>
+            <dd className="shrink-0 text-base font-semibold tabular-nums">{projectedBalance === undefined ? '—' : formatPKR(Math.abs(projectedBalance))}</dd>
+          </div>
+        </dl>
+      </section>
+    </form>
+  </Modal>;
+}
+
+export function CustomerPaymentsView() {
+  const { data } = useErp();
+  const [form, setForm] = useState<{ edit?: CustomerReceipt } | null>(null);
+  const payments = [...data.customerReceipts].sort((a, b) => b.date.localeCompare(a.date));
+  const customers = new Map(data.dealers.map(dealer => [dealer.id, dealer.name]));
+  const tiles = [
+    { label: 'Payments recorded', value: formatQty(payments.length), icon: Receipt },
+    { label: 'Total received', value: formatPKR(payments.reduce((sum, payment) => sum + payment.amount, 0)), icon: Banknote },
+    { label: 'Customers who paid', value: formatQty(new Set(payments.map(payment => payment.dealerId)).size), icon: Users },
+  ];
+
+  return <div className="space-y-5">
+    <PageHeader title="Customer payments" subtitle="Record payments against sales invoices and review payments received."
+      actions={<button type="button" className={primaryBtnClass} onClick={() => setForm({})}>
+        <Plus className="size-4" aria-hidden="true" /> Record payment
+      </button>} />
+    <section aria-label="Customer payment summary" className="grid gap-3 sm:grid-cols-3">
+      {tiles.map(({ label, value, icon: Icon }) => <Card key={label} className="space-y-2 p-4">
+        <p className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4" aria-hidden="true" />{label}</p>
+        <p className="text-xl font-semibold tabular-nums">{value}</p>
+      </Card>)}
+    </section>
+    <Card className="overflow-hidden">
+      <h2 className="border-b border-[var(--erp-card-border)] px-4 py-3 text-base font-semibold">Payments received</h2>
+      {payments.length ? <div className="overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="border-b border-[var(--erp-card-border)] bg-[#FAFAFC] text-[#62626B] dark:bg-[#181A22] dark:text-[#A1A1AA]">
+            <tr>{['Receipt', 'Date', 'Customer', 'Invoice', 'Method', 'Reference', 'Amount', 'Actions'].map(label =>
+              <th key={label} scope="col" className={'whitespace-nowrap px-4 py-3 font-medium' + (label === 'Amount' ? ' text-right' : '')}>{label}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--erp-card-border)]">
+            {payments.map(payment => <tr key={payment.id}>
+              <td className="whitespace-nowrap px-4 py-3 font-semibold">{payment.receiptNumber}</td>
+              <td className="whitespace-nowrap px-4 py-3">{payment.date}</td>
+              <td className="px-4 py-3">{customers.get(payment.dealerId) ?? '—'}</td>
+              <td className="whitespace-nowrap px-4 py-3">{payment.invoiceNumber}{payment.manualInvoice && <span className={muted + ' block'}>Manual reference</span>}</td>
+              <td className="whitespace-nowrap px-4 py-3">{payment.method}</td>
+              <td className="px-4 py-3">{payment.reference || '—'}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatPKR(payment.amount)}</td>
+              <td className="px-4 py-3"><IconAction icon={Pencil} label={'Edit ' + payment.receiptNumber} hint="Edit customer payment"
+                className="text-indigo-700 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-100"
+                iconClassName="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110"
+                onClick={() => setForm({ edit: payment })} /></td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div> : <EmptyState title="No payments recorded yet" description="Recorded customer payments will appear here." />}
+    </Card>
+    {form && <CustomerPaymentForm edit={form.edit} onClose={() => setForm(null)} />}
+  </div>;
+}

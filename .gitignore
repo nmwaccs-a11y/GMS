@@ -1,0 +1,13 @@
+node_modules/
+.next/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Local design references and generated framework files
+.aistudio/
+public/assets/aistudio/
+next-env.d.ts
+*.tsbuildinfo

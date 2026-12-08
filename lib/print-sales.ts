@@ -1,0 +1,74 @@
+import { formatQty } from '@/lib/erp-engine';
+import type { ErpSeedData } from '@/lib/erp-seed';
+import type { SalesInvoice, SalesOrder, SalesReturn } from '@/lib/erp-types';
+import { purchaseMoney as money, type PrintLine, type PurchaseDocument } from '@/lib/print-purchase';
+import { dispatchDate, invoiceBalance, invoiceOrderReferences, salesAmount, salesOrderLines } from '@/lib/sales';
+
+const field = (label: string, value: string) => ({ label, value });
+
+function printedLine(data: ErpSeedData, itemId: string, quantity: number, rate: number, total: number): PrintLine {
+  const item = data.items.find(entry => entry.id === itemId);
+  return { material: item?.name ?? 'Finished fan', sku: item?.sku, quantity: formatQty(quantity) + ' fans', rate: money(rate), amount: money(total) };
+}
+
+export function salesOrderDocument(data: ErpSeedData, order: SalesOrder): PurchaseDocument {
+  const lines = salesOrderLines(order);
+  return {
+    title: 'Sales order', reference: order.number, date: order.date, partyLabel: 'Customer', itemLabel: 'Fan model',
+    supplier: data.dealers.find(dealer => dealer.id === order.dealerId),
+    details: order.deliveryDate ? [field('Expected delivery', order.deliveryDate)] : [],
+    lines: lines.map(line => printedLine(data, line.itemId, line.quantity, line.unitPrice, line.quantity * line.unitPrice)),
+    total: field('Order total', money(lines.reduce((sum, line) => sum + salesAmount(line.quantity * line.unitPrice), 0))),
+    signature: 'Authorized signature',
+  };
+}
+
+export function salesInvoiceDocument(data: ErpSeedData, invoice: SalesInvoice, dispatchNote = false): PurchaseDocument {
+  const dispatch = data.dispatches.find(entry => entry.invoiceNumber === invoice.invoiceNumber);
+  const details = dispatchNote ? [field('Sales invoice', invoice.invoiceNumber)] : [field('Due date', invoice.dueDate)];
+  const references = invoiceOrderReferences(data, invoice);
+  if (references.length) details.push(field('Sales order references', references.join(', ')));
+  if (dispatchNote) {
+    const status = dispatch?.status ?? invoice.dispatchStatus;
+    details.push(field('Dispatch status', { ready_to_ship: 'Ready to ship', dispatched: 'Dispatched', delivered: 'Delivered' }[status]));
+    const vehicle = dispatch?.vehicleNumber === 'Pending Loading' ? '' : dispatch?.vehicleNumber;
+    const driver = dispatch?.driverName ?? invoice.driverName;
+    if (vehicle || invoice.vehicleNumber) details.push(field('Vehicle number', vehicle || invoice.vehicleNumber || ''));
+    if (driver) details.push(field('Driver', driver));
+    if (dispatch?.biltyNumber && dispatch.biltyNumber !== 'Pending Gate Pass') details.push(field('Transport receipt', dispatch.biltyNumber));
+  }
+  const balance = invoiceBalance(data, invoice);
+  const returnCredits = salesAmount(invoice.totalAmount - invoice.paidAmount - balance);
+  const breakdown = [field('Subtotal', money(invoice.subtotal))];
+  if (invoice.discount) breakdown.push(field('Discount', money(-invoice.discount)));
+  if (!dispatchNote) {
+    breakdown.push(field('Invoice total', money(invoice.totalAmount)));
+    if (invoice.paidAmount) breakdown.push(field('Payments', money(-invoice.paidAmount)));
+    if (returnCredits) breakdown.push(field('Return credits', money(-returnCredits)));
+  }
+  return {
+    title: dispatchNote ? 'Dispatch note' : 'Sales invoice', reference: dispatchNote ? dispatch?.dispatchNumber ?? invoice.invoiceNumber : invoice.invoiceNumber,
+    date: dispatchNote ? dispatchDate(data, invoice) ?? invoice.date : invoice.date,
+    supplier: data.dealers.find(dealer => dealer.id === invoice.dealerId), partyLabel: dispatchNote ? 'Deliver to' : 'Customer', itemLabel: 'Fan model', details,
+    lines: invoice.lines.map(line => ({ ...printedLine(data, line.itemId, line.qty, line.unitPrice, line.lineTotal),
+      detail: line.orderId ? data.salesOrders?.find(order => order.id === line.orderId)?.number : line.externalOrderReference })),
+    breakdown, total: dispatchNote ? field('Shipment value', money(invoice.totalAmount)) : field(balance < 0 ? 'Customer credit' : 'Balance due', money(Math.abs(balance))),
+    note: dispatchNote ? field('Delivery acknowledgment', [invoice.notes, 'Delivery copy only. Use the referenced sales invoice for billing.'].filter(Boolean).join('\n'))
+      : invoice.notes ? field('Notes', invoice.notes) : undefined,
+    signature: dispatchNote ? 'Received by customer' : undefined,
+  };
+}
+
+export function salesReturnDocument(data: ErpSeedData, rows: { entry: SalesReturn; invoice?: SalesInvoice }[]): PurchaseDocument {
+  const { entry, invoice } = rows[0];
+  return {
+    title: 'Sales return', reference: entry.number, date: entry.date, partyLabel: 'Customer', itemLabel: 'Fan model',
+    supplier: data.dealers.find(dealer => dealer.id === (entry.manual?.partyId ?? invoice?.dealerId)),
+    details: [],
+    lines: rows.map(({ entry, invoice }) => ({
+      ...printedLine(data, entry.manual?.itemId ?? invoice?.lines[entry.lineIndex ?? -1]?.itemId ?? '', entry.quantity, entry.credit / entry.quantity, entry.credit),
+      detail: (entry.manual?.reference ?? invoice?.invoiceNumber ?? '—') + ' · ' + entry.reason,
+    })),
+    total: field('Total credit', money(rows.reduce((sum, row) => sum + row.entry.credit, 0))),
+  };
+}

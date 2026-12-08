@@ -1,0 +1,154 @@
+'use client';
+
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Check, ChevronDown, Search } from 'lucide-react';
+import { inputClass } from './Primitives';
+import { cn } from '@/lib/utils';
+
+export const fieldControlClass = cn(inputClass, 'field-control min-h-10 rounded-lg');
+
+type Option = { value: string; label: string; detail?: string; selectedLabel?: string };
+
+export function SearchableDropdown({
+  id, 'aria-label': ariaLabel, className, triggerClassName, triggerContent, placeholder = 'Choose an option',
+  searchPlaceholder = 'Search options', emptyMessage = 'No matching results', disabled, options, value, onChange,
+}: {
+  id?: string;
+  'aria-label'?: string;
+  className?: string;
+  triggerClassName?: string;
+  triggerContent?: ReactNode;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyMessage?: string;
+  disabled?: boolean;
+  options: Option[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const listId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const selected = options.find(option => option.value === value);
+  const matches = options.filter(option => (option.label + ' ' + (option.detail ?? '')).toLowerCase().includes(query.trim().toLowerCase()));
+
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const panel = popup.current;
+    if (!open || !button || !panel) return;
+    if (!panel.showPopover) {
+      search.current?.focus({ preventScroll: true });
+      return;
+    }
+    function position() {
+      if (!button || !panel) return;
+      const bounds = button.getBoundingClientRect();
+      const width = Math.min(Math.max(bounds.width, 240), window.innerWidth - 16);
+      const below = window.innerHeight - bounds.bottom - 12;
+      const above = bounds.top - 12;
+      const opensAbove = below < 205 && above > below;
+      panel.style.position = 'fixed';
+      panel.style.margin = '0';
+      panel.style.left = Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8)) + 'px';
+      panel.style.right = 'auto';
+      panel.style.width = width + 'px';
+      panel.style.maxHeight = Math.max(0, opensAbove ? above : below) + 'px';
+      panel.style.top = opensAbove ? 'auto' : bounds.bottom + 4 + 'px';
+      panel.style.bottom = opensAbove ? window.innerHeight - bounds.top + 4 + 'px' : 'auto';
+    }
+    position();
+    panel.showPopover();
+    search.current?.focus({ preventScroll: true });
+    function handleScroll(event: Event) {
+      if (event.target instanceof Node && button && event.target.contains(button)) position();
+    }
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', position);
+    return () => {
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', position);
+      if (panel.matches(':popover-open')) panel.hidePopover();
+    };
+  }, [open]);
+
+  function openPicker() {
+    setQuery('');
+    setActive(Math.max(0, options.findIndex(option => option.value === value)));
+    setOpen(true);
+  }
+
+  function closePicker() {
+    trigger.current?.focus();
+    setOpen(false);
+  }
+
+  function select(option: Option) {
+    onChange(option.value);
+    closePicker();
+  }
+
+  function handleSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closePicker();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (matches[active]) select(matches[active]);
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!matches.length) return;
+      const next = (active + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+      setActive(next);
+      event.currentTarget.ownerDocument.getElementById(listId + '-' + next)?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  return (
+    <div className={cn('relative min-w-0', className)} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <button ref={trigger} id={id} type="button" disabled={disabled} aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
+        className={cn(fieldControlClass, 'flex items-center justify-between gap-2 text-left', triggerClassName)}
+        onClick={() => open ? closePicker() : openPicker()}
+        onKeyDown={event => {
+          if (event.key === 'ArrowDown' && !open) {
+            event.preventDefault();
+            openPicker();
+          }
+        }}>
+        {triggerContent ?? <span className={selected ? 'truncate' : 'truncate text-[#71717A] dark:text-[#A1A1AA]'}>{selected?.selectedLabel ?? selected?.label ?? placeholder}</span>}
+        <ChevronDown aria-hidden="true" className={open ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0 text-[#71717A] dark:text-[#A1A1AA]'} />
+      </button>
+      {open && (
+        <div ref={popup} popover="manual" className="absolute inset-x-0 top-full z-20 mt-1 min-w-0 overflow-y-auto rounded-lg border border-[#E4E4E9] bg-white p-1.5 text-[#111114] shadow-lg dark:border-[#2C2F3C] dark:bg-[#1A1C23] dark:text-white">
+          <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-4 -translate-y-1/2 text-[#71717A]" />
+            <input ref={search} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
+              aria-activedescendant={matches.length ? listId + '-' + active : undefined}
+              placeholder={searchPlaceholder} className={fieldControlClass + ' pl-8'} value={query}
+              onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={handleSearchKey} />
+          </div>
+          <div id={listId} role="listbox" aria-label={placeholder} className="mt-1 max-h-36 overflow-y-auto">
+            {matches.map((option, index) => (
+              <div key={option.value} id={listId + '-' + index} role="option" aria-selected={option.value === value}
+                onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => select(option)}
+                className={'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] ' + (active === index ? 'bg-[var(--accent-soft)]' : '')}>
+                <span className="min-w-0">
+                  <span className="block leading-snug">{option.label}</span>
+                  {option.detail && <span className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{option.detail}</span>}
+                </span>
+                {option.value === value && <Check aria-hidden="true" className="size-4 shrink-0" />}
+              </div>
+            ))}
+          </div>
+          {!matches.length && <p role="status" className="px-2.5 py-2 text-xs text-[#62626B] dark:text-[#A1A1AA]">{emptyMessage}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

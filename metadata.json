@@ -1,0 +1,6 @@
+{
+  "name": "GMS Fans ERP",
+  "description": "Desktop-first manufacturing ERP for GMS Fans covering item catalog, multi-level BOMs, copper purchasing, motor winding, fan assembly, attendance, Thursday theka payroll, dealer sales, and profit & loss accounting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

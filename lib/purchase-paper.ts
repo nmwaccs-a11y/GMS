@@ -1,0 +1,126 @@
+import type { PurchaseDocument } from '@/lib/print-purchase';
+
+type CompanyHeader = { name: string; address: string };
+
+const sheetStyles = `
+  .gms-paper, .gms-paper * { box-sizing: border-box; }
+  .gms-paper { width: 100%; margin: 0; padding: 32px; background: #fff; color: #17171b; font: 14px/1.45 Arial, Helvetica, sans-serif; overflow-wrap: break-word; }
+  .gms-paper h1, .gms-paper h2, .gms-paper p, .gms-paper dl, .gms-paper dd { margin: 0; }
+  .gms-paper h1, .gms-paper h2 { font-size: 20px; font-weight: 700; line-height: 1.2; }
+  .gms-paper .paper-head { display: table; width: 100%; table-layout: fixed; padding: 0 0 20px; border-bottom: 2px solid #27272a; }
+  .gms-paper .paper-head > div { display: table-cell; width: 58%; padding-right: 16px; vertical-align: top; }
+  .gms-paper .paper-head > div + div { width: 42%; padding: 0; text-align: right; }
+  .gms-paper .paper-head p { margin-top: 5px; }
+  .gms-paper .paper-label { color: #52525b; font-size: 10px; font-weight: bold; letter-spacing: .05em; text-transform: uppercase; }
+  .gms-paper .paper-muted { color: #52525b; font-size: 12px; }
+  .gms-paper .paper-party { margin: 18px 0 14px; }
+  .gms-paper .paper-party strong { display: block; margin: 2px 0; }
+  .gms-paper .paper-meta { margin: 0 0 16px; }
+  .gms-paper .paper-meta > div { display: inline-block; width: 33.33%; padding: 0 12px 10px 0; vertical-align: top; }
+  .gms-paper .paper-meta dd { margin-top: 3px; }
+  .gms-paper .paper-lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .gms-paper .paper-lines th, .gms-paper .paper-lines td { padding: 10px 6px; border-bottom: 1px solid #dedee3; vertical-align: top; text-align: right; font-variant-numeric: tabular-nums; }
+  .gms-paper .paper-lines th { background: #f5f5f7; border-bottom-color: #27272a; }
+  .gms-paper .paper-lines th:first-child, .gms-paper .paper-lines td:first-child { width: 46%; padding-left: 10px; text-align: left; }
+  .gms-paper .paper-lines td:last-child, .gms-paper .paper-lines th:last-child { padding-right: 10px; }
+  .gms-paper .paper-lines th:nth-child(2) { width: 14%; }
+  .gms-paper .paper-lines th:nth-child(3), .gms-paper .paper-lines th:nth-child(4) { width: 20%; }
+  .gms-paper .paper-lines small { display: block; margin-top: 3px; }
+  .gms-paper .paper-totals { margin: 18px 0 0 auto; max-width: 320px; }
+  .gms-paper .paper-totals > div { display: table; width: 100%; table-layout: fixed; padding: 5px 0; }
+  .gms-paper .paper-totals dt, .gms-paper .paper-totals dd { display: table-cell; vertical-align: top; }
+  .gms-paper .paper-totals dd { width: 44%; text-align: right; font-variant-numeric: tabular-nums; }
+  .gms-paper .paper-totals .paper-total { margin-top: 5px; padding: 9px 0; border-top: 1px solid #27272a; font-weight: bold; }
+  .gms-paper .paper-footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #dedee3; }
+  .gms-paper .paper-note { white-space: pre-wrap; margin-top: 5px; }
+  .gms-paper .paper-signature { margin-top: 32px; margin-left: auto; max-width: 180px; padding-top: 5px; border-top: 1px solid #8c8c94; text-align: center; }
+  @media screen and (max-width: 500px) {
+    .gms-paper { padding: 16px; font-size: 12px; }
+    .gms-paper h1, .gms-paper h2 { font-size: 16px; }
+    .gms-paper .paper-meta > div { width: 50%; }
+    .gms-paper .paper-lines th, .gms-paper .paper-lines td { padding-left: 3px; padding-right: 3px; }
+  }
+  @media print {
+    @page { size: A4; margin: 14mm; }
+    .gms-paper { padding: 0; }
+    .gms-paper tr, .gms-paper .paper-head, .gms-paper .paper-totals, .gms-paper .paper-signature { break-inside: avoid; }
+  }
+`;
+
+const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escape = (value: string) => value.replace(/[&<>"']/g, (character) => entities[character]);
+
+const previewStyles = `
+  @media screen {
+    html { overflow: hidden; }
+    .gms-paper { padding: 20px; }
+    .gms-paper .paper-head { padding-bottom: 12px; }
+    .gms-paper .paper-party { margin: 11px 0 8px; }
+    .gms-paper .paper-meta { margin-bottom: 8px; }
+    .gms-paper .paper-meta > div { padding-bottom: 6px; }
+    .gms-paper .paper-lines th, .gms-paper .paper-lines td { padding-top: 7px; padding-bottom: 7px; }
+    .gms-paper .paper-totals { margin-top: 10px; }
+    .gms-paper .paper-footer { margin-top: 14px; padding-top: 10px; }
+    .gms-paper .paper-signature { margin-top: 18px; }
+  }
+  @media screen and (max-width: 500px) {
+    .gms-paper { padding: 12px; }
+  }
+`;
+
+export function purchaseFileName(record: PurchaseDocument) {
+  return (record.title + '-' + record.reference).replace(/[^a-zA-Z0-9-]+/g, '-') + '.pdf';
+}
+
+function paperMarkup(record: PurchaseDocument, company: CompanyHeader) {
+  const { title, reference, date, supplier, details, breakdown, total, note, signature, partyLabel = 'Supplier', itemLabel = 'Material' } = record;
+  const lines = 'lines' in record ? record.lines : [record.line];
+  return `<article class="gms-paper">
+    <header class="paper-head">
+      <div><h2>${escape(company.name)}</h2><p class="paper-muted">${escape(company.address)}</p></div>
+      <div><h1>${escape(title)}</h1><p><strong>${escape(reference)}</strong></p><p class="paper-muted">${escape(date)}</p></div>
+    </header>
+    <section class="paper-party">
+      <p class="paper-label">${escape(partyLabel)}</p><strong>${escape(supplier?.name ?? '—')}</strong>
+      ${supplier ? `<p class="paper-muted">${escape([supplier.code, supplier.city].filter(Boolean).join(' · '))}</p>` : ''}
+    </section>
+    <dl class="paper-meta">${details.map(({ label, value }) =>
+      `<div><dt class="paper-label">${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
+    <table class="paper-lines">
+      <thead><tr><th scope="col" class="paper-label">${escape(itemLabel)}</th><th scope="col" class="paper-label">Quantity</th><th scope="col" class="paper-label">Unit price</th><th scope="col" class="paper-label">Amount</th></tr></thead>
+      <tbody>${lines.map(line => `<tr><td><strong>${escape(line.material)}</strong>${line.sku ? `<small class="paper-muted">${escape(line.sku)}</small>` : ''}${line.detail ? `<small class="paper-muted">${escape(line.detail)}</small>` : ''}</td>
+        <td>${escape(line.quantity)}</td><td>${escape(line.rate)}</td><td>${escape(line.amount)}</td></tr>`).join('')}</tbody>
+    </table>
+    <dl class="paper-totals">${(breakdown ?? []).map(({ label, value }) =>
+      `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}
+      <div class="paper-total"><dt>${escape(total.label)}</dt><dd>${escape(total.value)}</dd></div>
+    </dl>
+    ${note || signature ? `<footer class="paper-footer">
+      ${note ? `<p class="paper-label">${escape(note.label)}</p><p class="paper-note">${escape(note.value)}</p>` : ''}
+      ${signature ? `<p class="paper-label paper-signature">${escape(signature)}</p>` : ''}
+    </footer>` : ''}
+  </article>`;
+}
+
+export function purchasePaperHtml(record: PurchaseDocument, company: CompanyHeader) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${escape(purchaseFileName(record).slice(0, -4))}</title><style>body { margin: 0; background: #fff; }${sheetStyles}${previewStyles}</style></head>
+    <body>${paperMarkup(record, company)}</body></html>`;
+}
+
+export async function purchasePdfFile(record: PurchaseDocument, company: CompanyHeader) {
+  const { jsPDF } = await import('jspdf');
+  const filename = purchaseFileName(record);
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
+  pdf.setProperties({ title: record.title + ' ' + record.reference, author: company.name });
+  const paper = document.createElement('div');
+  paper.innerHTML = '<style>' + sheetStyles + '</style>' + paperMarkup(record, company);
+  await pdf.html(paper, {
+    margin: [7, 6, 7, 6],
+    width: 198,
+    windowWidth: 720,
+    autoPaging: 'text',
+    html2canvas: { windowWidth: 720, logging: false },
+  });
+  return new File([pdf.output('blob')], filename, { type: 'application/pdf' });
+}

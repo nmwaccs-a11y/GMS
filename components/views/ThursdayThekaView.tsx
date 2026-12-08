@@ -1,0 +1,276 @@
+'use client';
+
+import { useId, useState, type FormEvent } from 'react';
+import { Banknote, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Pencil, RotateCcw } from 'lucide-react';
+import { Card, EmptyState, Modal, PageHeader, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { IconAction } from '@/components/ui/IconAction';
+import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
+import { formatPayRate } from '@/lib/employee-records';
+import { getRolePermissions } from '@/lib/erp-engine';
+import { useErp } from '@/lib/erp-store';
+import type { ThekaPayrollLine } from '@/lib/erp-types';
+import { factoryDate, shiftDate } from '@/lib/procurement';
+import { batchPayDate, thekaApprovalIssue, thekaCrewSplit, thekaCycleExceptions, thursdayOnOrAfter, type ThekaAction } from '@/lib/theka-payroll';
+import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
+
+const dateFormat = new Intl.DateTimeFormat('en-PK', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+function displayDate(date: string) { return dateFormat.format(new Date(date + 'T00:00:00Z')); }
+
+type Dialog =
+  | { type: 'details'; id: string }
+  | { type: 'adjust' | 'pay' | 'reopen'; id: string }
+  | { type: 'approve'; ids: string[] }
+  | { type: 'resolve'; id: string };
+
+export function ThursdayThekaView() {
+  const { data, liveThekaLines, role, navigate } = useErp();
+  const perms = getRolePermissions(role);
+  const today = factoryDate();
+  const current = thursdayOnOrAfter(today);
+  const [payDate, setPayDate] = useState(() => liveThekaLines
+    .filter(line => line.payDate && line.payDate <= today && line.paymentStatus === 'unpaid' && line.netPay > 0)
+    .reduce((latest, line) => line.payDate! > latest ? line.payDate! : latest, '') || current);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const lines = liveThekaLines.filter(line => line.payDate === payDate);
+  const exceptions = thekaCycleExceptions(data, payDate);
+  const pendingBatches = data.productionRuns.filter(run => run.status === 'pending_approval' && batchPayDate(run.date) === payDate);
+  const approvalIssues = new Map(lines.map(line => [line.id, thekaApprovalIssue(data, line, today)]));
+  const approvable = lines.filter(line => !approvalIssues.get(line.id));
+  const selected = dialog && 'id' in dialog ? lines.find(line => line.id === dialog.id) : undefined;
+  const reviewing = dialog?.type === 'resolve' ? exceptions.find(entry => entry.id === dialog.id) : undefined;
+  const approvalLines = dialog?.type === 'approve' ? lines.filter(line => dialog.ids.includes(line.id)) : [];
+  const unpaid = lines.filter(line => line.paymentStatus === 'unpaid');
+  const close = () => setDialog(null);
+  const canManage = perms.canViewPayrollTotals;
+
+  return <div className="space-y-5">
+    <PageHeader title="Thursday piecework pay" subtitle="Review production earnings, approve weekly crew pay, and record payouts."
+      actions={<>
+        {canManage && <button type="button" className={secondaryBtnClass} onClick={() => navigate('finance', 'payments')}>Finance payments</button>}
+        {perms.canApprovePayroll && <button type="button" className={primaryBtnClass} disabled={!approvable.length}
+          onClick={() => setDialog({ type: 'approve', ids: approvable.map(line => line.id) })}>
+          <CheckCircle2 className="size-4" aria-hidden="true" /> Approve ready crews
+        </button>}
+      </>} />
+
+    <Card className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5">
+      <div className="flex items-start gap-3">
+        <CalendarDays className="mt-0.5 size-5 text-[var(--erp-chart-caption)]" aria-hidden="true" />
+        <div>
+          <h2 className="text-base font-semibold">Payday {displayDate(payDate)}</h2>
+          <p className="mt-1 text-sm text-[var(--erp-chart-caption)]">
+            Work from {displayDate(shiftDate(payDate, -7))} to {displayDate(shiftDate(payDate, -1))}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <button type="button" aria-label="Previous pay week" className={secondaryBtnClass}
+          onClick={() => setPayDate(shiftDate(payDate, -7))}><ChevronLeft className="size-4" /></button>
+        <label className="space-y-1 text-sm font-medium">Payday
+          <input type="date" value={payDate} className={inputClass}
+            onChange={event => { if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setPayDate(thursdayOnOrAfter(event.target.value)); }} />
+        </label>
+        <button type="button" aria-label="Next pay week" className={secondaryBtnClass}
+          onClick={() => setPayDate(shiftDate(payDate, 7))}><ChevronRight className="size-4" /></button>
+        <button type="button" className={secondaryBtnClass} onClick={() => setPayDate(current)}>Current cycle</button>
+      </div>
+    </Card>
+
+    {canManage && <div className="grid gap-3 sm:grid-cols-3">
+      {[
+        ['Gross earnings', lines.reduce((total, line) => total + line.grossEarnings, 0)],
+        ['Net pay', lines.reduce((total, line) => total + line.netPay, 0)],
+        ['Unpaid this cycle', unpaid.reduce((total, line) => total + line.netPay, 0)],
+      ].map(([label, value]) => <Card key={label} className="p-4">
+        <h2 className="text-sm text-[var(--erp-chart-caption)]">{label}</h2>
+        <p className="mt-1 text-xl font-semibold tabular-nums">{formatPayRate(Number(value))}</p>
+      </Card>)}
+    </div>}
+
+    <Card className="overflow-x-auto">
+      {lines.length ? <table className="w-full text-left text-sm">
+        <thead className="bg-[var(--field-surface-muted)] text-[var(--erp-chart-caption)]">
+          <tr>{['Crew', 'Accepted units', 'Gross earnings', 'Adjustment', 'Net pay', 'Status', 'Actions'].map(label =>
+            <th key={label} scope="col" className="whitespace-nowrap px-4 py-3 font-medium last:text-right">{label}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--erp-card-border)]">
+          {lines.map(line => {
+            const status = line.paymentStatus !== 'unpaid' ? 'paid' : line.approvalStatus;
+            const issue = approvalIssues.get(line.id);
+            const canEdit = canManage && status === 'pending' && line.batchNumbers.length > 0;
+            return <tr key={line.id}>
+              <th scope="row" className="min-w-44 px-4 py-3 text-left font-medium">
+                <button type="button" className="text-left font-semibold hover:underline" onClick={() => setDialog({ type: 'details', id: line.id })}>
+                  {line.crewName}
+                </button>
+                <span className="mt-0.5 block text-xs font-normal text-[var(--erp-chart-caption)]">{line.operation} · {line.batchNumbers.length} batches</span>
+              </th>
+              <td className="px-4 py-3 tabular-nums">{line.approvedUnits.toLocaleString()}</td>
+              <td className="whitespace-nowrap px-4 py-3 tabular-nums">{canManage ? formatPayRate(line.grossEarnings) : '—'}</td>
+              <td className="whitespace-nowrap px-4 py-3 tabular-nums">{canManage && line.adjustments ? formatPayRate(line.adjustments) : '—'}</td>
+              <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">{canManage ? formatPayRate(line.netPay) : 'Restricted'}</td>
+              <td className="px-4 py-3">
+                <StatusLabel status={status} label={status === 'paid' ? 'Paid' : status === 'approved' ? 'Approved' : 'Pending review'} />
+                {line.paymentRef && <p className="mt-1 text-xs text-[var(--erp-chart-caption)]">{line.paymentRef} · {line.paidDate}</p>}
+                {status === 'approved' && line.netPay === 0 && <p className="mt-1 text-xs text-[var(--erp-chart-caption)]">No payout due</p>}
+                {status === 'pending' && issue && <p className="mt-1 min-w-32 text-xs text-[var(--erp-chart-caption)]">{issue}</p>}
+              </td>
+              <td className="px-4 py-3 align-top">
+                <div className="flex items-center justify-end gap-2">
+                  {status === 'pending' && perms.canApprovePayroll && !issue && <button type="button" className={secondaryBtnClass}
+                    onClick={() => setDialog({ type: 'approve', ids: [line.id] })}>Approve</button>}
+                  {status === 'approved' && canManage && line.netPay > 0 && <button type="button" className={primaryBtnClass}
+                    onClick={() => setDialog({ type: 'pay', id: line.id })}><Banknote className="size-4" aria-hidden="true" /> Record payout</button>}
+                  {status === 'approved' && perms.canApprovePayroll && line.approvedAt && <IconAction icon={RotateCcw}
+                    label={`Reopen payroll for ${line.crewName}`} hint="Reopen payroll"
+                    onClick={() => setDialog({ type: 'reopen', id: line.id })} />}
+                  {canEdit && <IconAction icon={Pencil} label={`Edit adjustment for ${line.crewName}`} hint="Edit payroll adjustment"
+                    className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setDialog({ type: 'adjust', id: line.id })} />}
+                </div>
+              </td>
+            </tr>;
+          })}
+        </tbody>
+      </table> : <EmptyState title="No piecework earnings for this cycle" description="Posted production batches appear in the week they were completed." />}
+    </Card>
+
+    {(exceptions.length > 0 || pendingBatches.length > 0) && <Card className="space-y-3 p-4 sm:px-5">
+      <h2 className="text-base font-semibold">Payroll exceptions</h2>
+      {pendingBatches.filter(batch => !exceptions.some(entry => entry.affectedBatch === batch.batchNumber)).map(batch => (
+        <div key={batch.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--erp-card-border)] p-3">
+          <div><p className="text-sm font-medium">{batch.crewName}</p>
+            <p className="mt-1 text-sm text-[var(--erp-chart-caption)]">{batch.batchNumber} is waiting for production approval.</p></div>
+          <button type="button" className={secondaryBtnClass} onClick={() => navigate('production', 'production_runs', { selectedId: batch.id })}>Open batch</button>
+        </div>
+      ))}
+      {exceptions.map(exception => {
+        const batch = data.productionRuns.find(run => run.batchNumber === exception.affectedBatch);
+        return <div key={exception.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--erp-card-border)] p-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">{exception.crewName}</p>
+            <p className="mt-1 text-sm text-[var(--erp-chart-caption)]">{exception.description}</p>
+            {exception.resolved && <p className="mt-1 text-xs text-[var(--erp-success)]">Reviewed{exception.resolutionNote ? ' · ' + exception.resolutionNote : ''}</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {batch && <button type="button" className={secondaryBtnClass}
+              onClick={() => navigate('production', 'production_runs', { selectedId: batch.id })}>Open batch</button>}
+            {exception.type === 'missing_rate' && !exception.resolved && <button type="button" className={secondaryBtnClass}
+              onClick={() => navigate('hr_payroll', 'piece_rates')}>Open piece rates</button>}
+            {canManage && !exception.resolved && exception.type !== 'unapproved_output' && <button type="button"
+              className={secondaryBtnClass} onClick={() => setDialog({ type: 'resolve', id: exception.id })}>Review exception</button>}
+          </div>
+        </div>;
+      })}
+    </Card>}
+
+    {dialog?.type === 'details' && selected && <CrewDetails line={selected} onClose={close} />}
+    {dialog && dialog.type !== 'details' && (selected || reviewing || approvalLines.length > 0) &&
+      <ThekaDialog dialog={dialog} line={selected} approvalLines={approvalLines} exceptionText={reviewing?.description}
+        payDate={payDate} today={today} onClose={close} />}
+  </div>;
+}
+
+function CrewDetails({ line, onClose }: { line: ThekaPayrollLine; onClose: () => void }) {
+  const { data, role, navigate } = useErp();
+  const canView = getRolePermissions(role).canViewPayrollTotals;
+  const members = thekaCrewSplit(line, data.employees);
+  return <Modal open compact maxWidth="max-w-3xl" onClose={onClose} title={line.crewName}
+    subtitle={line.payDate ? 'Payday ' + displayDate(line.payDate) : undefined}>
+    <div className="space-y-4">
+      <PayrollFormSection title="Production batches" icon={ClipboardList}>
+        {line.batchNumbers.length ? <ul className="divide-y divide-[var(--erp-card-border)]">
+          {line.batchNumbers.map(number => {
+            const batch = data.productionRuns.find(entry => entry.batchNumber === number);
+            return <li key={number} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              {batch ? <button type="button" className="font-medium underline underline-offset-2"
+                onClick={() => { onClose(); navigate('production', 'production_runs', { selectedId: batch.id }); }}>{number}</button> : <span>{number}</span>}
+              {batch && <span className="text-[var(--erp-chart-caption)]">
+                {batch.goodQty} accepted{canView ? ' · ' + formatPayRate(batch.directLaborCost) : ''}
+              </span>}
+            </li>;
+          })}
+        </ul> : <p className="text-sm text-[var(--erp-chart-caption)]">No posted batches for this crew in this cycle.</p>}
+      </PayrollFormSection>
+      {canView && <PayrollFormSection title={line.crewSplits ? 'Approved crew split' : 'Crew split preview'} icon={Banknote}>
+        {members.length ? <dl className="divide-y divide-[var(--erp-card-border)]">
+          {members.map(member => <PayrollPreviewRow key={member.employeeId} label={member.employeeName}>
+            {member.splitPct}% · {formatPayRate(member.netShare)}
+          </PayrollPreviewRow>)}
+        </dl> : <p className="text-sm text-[var(--erp-chart-caption)]">No crew members assigned.</p>}
+        {line.adjustmentReason && <p className="text-sm text-[var(--erp-chart-caption)]">{line.adjustmentReason}</p>}
+        {line.reopenReason && <p className="text-sm text-[var(--erp-chart-caption)]">Reopened: {line.reopenReason}</p>}
+      </PayrollFormSection>}
+    </div>
+  </Modal>;
+}
+
+function ThekaDialog({ dialog, line, approvalLines, exceptionText, payDate, today, onClose }: {
+  dialog: Exclude<Dialog, { type: 'details' }>; line?: ThekaPayrollLine; approvalLines: ThekaPayrollLine[];
+  exceptionText?: string; payDate: string; today: string; onClose: () => void;
+}) {
+  const { saveThekaAction } = useErp();
+  const id = useId();
+  const [amount, setAmount] = useState(String(line?.adjustments ?? 0));
+  const [reason, setReason] = useState(dialog.type === 'adjust' ? line?.adjustmentReason ?? '' : '');
+  const [method, setMethod] = useState<'Cash' | 'Bank Transfer'>('Cash');
+  const [date, setDate] = useState(today);
+  const [error, setError] = useState('');
+  const title = { adjust: 'Edit payroll adjustment', approve: 'Approve piecework payroll', pay: 'Record crew payout',
+    reopen: 'Reopen payroll', resolve: 'Review payroll exception' }[dialog.type];
+  const saveLabel = { adjust: 'Save adjustment', approve: 'Approve payroll', pay: 'Record payout',
+    reopen: 'Reopen payroll', resolve: 'Mark reviewed' }[dialog.type];
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    let action: ThekaAction;
+    if (dialog.type === 'approve') action = { type: 'approve', payDate, lineIds: dialog.ids };
+    else if (dialog.type === 'resolve') action = { type: 'resolve', payDate, exceptionId: dialog.id, reason };
+    else if (dialog.type === 'adjust') action = { type: 'adjust', payDate, lineId: dialog.id, amount: Number(amount), reason };
+    else if (dialog.type === 'pay') action = { type: 'pay', payDate, lineId: dialog.id, method, date };
+    else action = { type: 'reopen', payDate, lineId: dialog.id, reason };
+    const result = saveThekaAction(action);
+    if (result) setError(result.error);
+    else onClose();
+  }
+
+  return <PayrollConfigDialog formId={id} title={title} subtitle={line?.crewName ?? 'Payday ' + displayDate(payDate)}
+    saveLabel={saveLabel} error={error} onClose={onClose} onSubmit={submit}
+    preview={<PayrollPreview title={dialog.type === 'resolve' ? 'Exception' : 'Payroll preview'}>
+      {exceptionText ? <p className="text-sm leading-relaxed text-[var(--erp-chart-caption)]">{exceptionText}</p> : <dl className="divide-y divide-[var(--erp-card-border)]">
+        <PayrollPreviewRow label="Payday">{displayDate(payDate)}</PayrollPreviewRow>
+        {line && <PayrollPreviewRow label="Gross earnings">{formatPayRate(line.grossEarnings)}</PayrollPreviewRow>}
+        {dialog.type === 'approve' && approvalLines.map(entry => <PayrollPreviewRow key={entry.id} label={entry.crewName}>
+          {formatPayRate(entry.netPay)}
+        </PayrollPreviewRow>)}
+        <PayrollPreviewRow label="Net pay">{formatPayRate(dialog.type === 'approve'
+          ? approvalLines.reduce((sum, entry) => sum + entry.netPay, 0)
+          : dialog.type === 'adjust' ? (line?.grossEarnings ?? 0) + (Number(amount) || 0) : line?.netPay ?? 0)}</PayrollPreviewRow>
+      </dl>}
+    </PayrollPreview>}>
+    <PayrollFormSection title={title} icon={dialog.type === 'pay' ? Banknote : ClipboardList}>
+      {dialog.type === 'adjust' && <label className="block space-y-1 text-sm font-medium">Adjustment (PKR)
+        <input type="number" value={amount} onChange={event => setAmount(event.target.value)} step="0.01" className={inputClass} required />
+        <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Enter a positive amount for a bonus or a negative amount for a deduction.</span>
+      </label>}
+      {(dialog.type === 'adjust' || dialog.type === 'resolve' || dialog.type === 'reopen') && <label className="block space-y-1 text-sm font-medium">
+        {dialog.type === 'resolve' ? 'Review outcome' : 'Reason'}
+        <textarea value={reason} onChange={event => setReason(event.target.value)} rows={3} className={inputClass}
+          required={dialog.type !== 'adjust' || Number(amount) !== 0} />
+      </label>}
+      {dialog.type === 'approve' && <p className="text-sm text-[var(--erp-chart-caption)]">
+        Approval fixes each crew’s amount, production batches, and member split for this cycle.
+      </p>}
+      {dialog.type === 'pay' && <>
+        <div className="space-y-1 text-sm font-medium">
+          <label htmlFor="theka-payment-method">Payment method</label>
+          <SearchableDropdown id="theka-payment-method" value={method} onChange={value => setMethod(value as 'Cash' | 'Bank Transfer')}
+            options={[{ value: 'Cash', label: 'Cash' }, { value: 'Bank Transfer', label: 'Bank transfer' }]} />
+        </div>
+        <label className="block space-y-1 text-sm font-medium">Payment date
+          <input type="date" value={date} min={payDate} max={today} onChange={event => setDate(event.target.value)} className={inputClass} required />
+        </label>
+        <p className="text-sm text-[var(--erp-chart-caption)]">Record the payout after disbursement. The ERP posts the payment voucher and journal in Finance.</p>
+      </>}
+    </PayrollFormSection>
+  </PayrollConfigDialog>;
+}

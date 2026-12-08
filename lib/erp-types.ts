@@ -1,0 +1,559 @@
+export type UserRole =
+  | 'owner_admin'
+  | 'production_supervisor'
+  | 'accounts_officer'
+  | 'dispatch_clerk';
+
+export type PeriodId = 'nov_2026' | 'q4_2026' | 'fy_2026_27';
+
+export type NavSectionId =
+  | 'dashboard'
+  | 'catalog'
+  | 'purchasing'
+  | 'inventory'
+  | 'production'
+  | 'sales'
+  | 'hr_payroll'
+  | 'finance'
+  | 'settings';
+
+export type SubPageId =
+  // Dashboard
+  | 'overview'
+  // Catalog
+  | 'items'
+  | 'units_categories'
+  | 'boms'
+  // Purchasing & Inventory
+  | 'suppliers'
+  | 'purchase_orders'
+  | 'goods_receipts'
+  | 'purchase_invoices'
+  | 'debit_notes'
+  | 'supplier_materials'
+  | 'stock'
+  | 'stock_movements'
+  | 'scrap_adjustments'
+  // Production
+  | 'production_runs'
+  | 'motor_winding'
+  | 'fan_assembly'
+  | 'quality_wastage'
+  // Sales
+  | 'customers_dealers'
+  | 'sales_orders'
+  | 'sales_invoices'
+  | 'sales_returns'
+  | 'finished_goods_to_customers'
+  | 'dispatch'
+  | 'customer_receipts'
+  // HR & Payroll
+  | 'employees'
+  | 'attendance'
+  | 'shifts_leave'
+  | 'pay_agreements'
+  | 'piece_rates'
+  | 'thursday_theka'
+  | 'other_payroll'
+  // Finance & Reports
+  | 'accounts'
+  | 'expenses'
+  | 'payments'
+  | 'general_ledger'
+  | 'profit_loss'
+  | 'inventory_valuation'
+  | 'cogs'
+  | 'receivables_payables'
+  // Settings
+  | 'factory_setup'
+  | 'users_roles'
+  | 'approval_rules'
+  | 'accounting_periods';
+
+export type BaseUnit = 'kg' | 'pcs' | 'unit' | 'set';
+
+export type ItemRole =
+  | 'raw_material'
+  | 'subassembly'
+  | 'finished_good'
+  | 'recoverable_scrap';
+
+export type ItemStatus = 'active' | 'inactive' | 'draft';
+
+export interface CatalogItem {
+  id: string;
+  sku: string;
+  name: string;
+  role: ItemRole;
+  category: string;
+  baseUnit: BaseUnit;
+  status: ItemStatus;
+  onHand: number;
+  weightedAvgCost: number; // PKR per baseUnit
+  reorderLevel: number;
+  specNote?: string;
+}
+
+export type ConsumptionMode = 'measured_weight' | 'actual_issue' | 'auto_backflush';
+
+export interface BomLine {
+  id: string;
+  componentItemId: string;
+  qtyPerParent: number;
+  unit: BaseUnit;
+  consumptionMode: ConsumptionMode;
+  allowancePct: number;
+}
+
+export interface BomRevision {
+  id: string;
+  code: string;
+  parentItemId: string;
+  level: 1 | 2; // 1 = Winding (Materials -> Wound Motor), 2 = Assembly (Wound Motor + Parts -> Finished Fan)
+  revision: string;
+  status: 'active' | 'draft' | 'archived';
+  effectiveDate: string;
+  notes: string;
+  lines: BomLine[];
+}
+
+export interface Supplier {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  specialty: string;
+  phone: string;
+  payableBalance: number;
+  paymentTermsDays: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  date: string;
+  expectedDate: string;
+  status: 'open' | 'partially_received' | 'received';
+  itemId: string;
+  orderedQty: number;
+  unitPrice: number;
+}
+
+export interface GoodsReceipt {
+  id: string;
+  deliveryId?: string;
+  grnNumber: string;
+  poNumber: string;
+  supplierId: string;
+  date: string;
+  itemId: string;
+  orderedQty: number;
+  receivedQty: number;
+  grossWeightKg?: number;
+  tareWeightKg?: number;
+  measuredNetWeightKg?: number;
+  vehicleNumber?: string;
+  driverName?: string;
+  unitPrice: number;
+  landedCost: number;
+  status: 'draft' | 'posted';
+  notes: string;
+}
+
+export interface PurchaseInvoice {
+  id: string;
+  invoiceNumber: string;
+  supplierReference?: string;
+  receiptNumbers?: string[];
+  vehicleNumber?: string;
+  driverName?: string;
+  notes?: string;
+  supplierId: string;
+  poNumber: string;
+  grnNumber: string;
+  date: string;
+  dueDate: string;
+  subtotal: number;
+  landedCost: number;
+  totalAmount: number;
+  paidAmount: number;
+  matchStatus: 'matched' | 'variance_review' | 'pending';
+  status: 'unpaid' | 'partial' | 'paid';
+}
+
+export type ManualReturnReference = { partyId: string; itemId: string; reference: string; rate: number };
+
+export type PurchaseReturn = {
+  id: string;
+  number: string;
+  date: string;
+  quantity: number;
+  credit: number;
+  reason: string;
+} & ({ receiptId: string; invoiceId?: string; manual?: never } | { manual: ManualReturnReference; receiptId?: never; invoiceId?: never });
+
+export type MovementSource =
+  | 'goods_receipt'
+  | 'purchase_return'
+  | 'motor_winding'
+  | 'fan_assembly'
+  | 'sales_invoice'
+  | 'sales_return'
+  | 'scrap_adjustment';
+
+export interface StockMovement {
+  id: string;
+  date: string;
+  itemId: string;
+  direction: 'in' | 'out';
+  quantity: number;
+  unit: BaseUnit;
+  unitCost: number;
+  totalValue: number;
+  sourceType: MovementSource;
+  sourceRef: string;
+  notes: string;
+  averageCostBefore?: number;
+}
+
+export type ProductionStatus = 'draft' | 'pending_approval' | 'posted' | 'reversed';
+
+export interface ProductionConsumptionLine {
+  itemId: string;
+  proposedQty: number;
+  actualQty: number;
+  extraRejectedQty: number;
+  unit: BaseUnit;
+  unitCost: number;
+}
+
+export interface ProductionRun {
+  id: string;
+  batchNumber: string;
+  stage: 'winding' | 'assembly';
+  date: string;
+  outputItemId: string;
+  bomId: string;
+  crewId: string;
+  crewName: string;
+  plannedQty: number;
+  goodQty: number;
+  rejectQty: number;
+  plannedCopperKg?: number;
+  actualCopperKg?: number;
+  recoverableScrapKg?: number;
+  scrapLines?: ProductionScrapLine[];
+  consumptionLines: ProductionConsumptionLine[];
+  pieceRate: number;
+  directLaborCost: number;
+  materialCost: number;
+  scrapCredit: number;
+  unitOutputCost: number;
+  status: ProductionStatus;
+  notes?: string;
+}
+
+export interface ProductionScrapLine {
+  itemId: string;
+  quantity: number;
+  unit: BaseUnit;
+  unitCost: number;
+}
+
+export type EarningMethod =
+  | 'monthly_salary'
+  | 'daily_wage'
+  | 'fixed_weekly'
+  | 'theka_piece_rate';
+
+export type PaymentSchedule = 'monthly' | 'weekly_thursday' | 'bi_weekly';
+
+export interface WorkShift {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface Employee {
+  id: string;
+  code: string;
+  name: string;
+  department: 'Motor Winding' | 'Fan Assembly' | 'Quality & Packing' | 'Store & Dispatch' | 'Accounts & Admin';
+  designation: string;
+  crewId?: string;
+  crewName?: string;
+  crewSplitPct?: number;
+  earningMethod: EarningMethod;
+  paymentSchedule: PaymentSchedule;
+  baseRate: number; // monthly salary, daily wage, weekly wage, or piece rate reference
+  shift: string; // Shift ID or legacy shift label
+  cnic: string;
+  bankName: string;
+  bankAccount: string;
+  phone: string;
+  startDate?: string;
+  status: 'active' | 'on_leave';
+}
+
+export type AttendanceCode = 'P' | 'A' | 'H' | 'L' | 'OT';
+
+export interface AttendanceTimes {
+  checkIn?: string;
+  checkOut?: string;
+  checkOutNextDay?: boolean;
+  scheduledMinutes?: number | null;
+}
+
+export interface AttendanceRecord {
+  employeeId: string;
+  days: Record<string, AttendanceCode>; // YYYY-MM-DD -> code
+  times?: Record<string, AttendanceTimes>;
+}
+
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  fromDate: string;
+  toDate: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+export interface PieceRateRule {
+  id: string;
+  operation: 'Motor Winding' | 'Fan Assembly' | 'Stator Varnishing' | 'Blade Balancing' | 'Final Packing';
+  modelCode: string;
+  modelName: string;
+  ratePerGoodUnit: number;
+  effectiveFrom: string;
+  status: 'active' | 'missing_rate';
+}
+
+export interface ThekaException {
+  id: string;
+  crewId: string;
+  crewName: string;
+  type: 'missing_rate' | 'unapproved_output' | 'disputed_count';
+  description: string;
+  affectedBatch?: string;
+  resolutionNote?: string;
+  resolved: boolean;
+}
+
+export interface CrewSplitAllocation {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  designation: string;
+  splitPct: number;
+  grossShare: number;
+  netShare: number;
+  bankAccount: string;
+}
+
+export interface ThekaPayrollLine {
+  id: string;
+  crewId: string;
+  crewName: string;
+  department: string;
+  operation: 'Motor Winding' | 'Fan Assembly' | 'Final Packing';
+  approvedUnits: number;
+  rate: number;
+  grossEarnings: number;
+  adjustments: number; // negative for deductions, positive for bonuses
+  payDate?: string;
+  adjustmentReason?: string;
+  adjustmentBaseline?: number;
+  approvedAt?: string;
+  reopenReason?: string;
+  adjustmentJournalRef?: string;
+  crewSplits?: CrewSplitAllocation[];
+  netPay: number;
+  batchNumbers: string[];
+  approvalStatus: 'pending' | 'approved';
+  paymentStatus: 'unpaid' | 'paid_cash' | 'paid_bank';
+  paidDate?: string;
+  paymentRef?: string;
+}
+
+export interface Dealer {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  territory: string;
+  creditLimit: number;
+  outstandingBalance: number;
+  overdueAmount: number;
+  phone: string;
+}
+
+export interface OrderLineReference {
+  orderId?: string;
+  externalOrderReference?: string;
+}
+
+export interface SalesInvoiceLine extends OrderLineReference {
+  itemId: string;
+  qty: number;
+  unitPrice: number;
+  unitCogs: number;
+  lineTotal: number;
+  lineCogs: number;
+}
+
+export interface SalesInvoiceDetails {
+  notes: string;
+  vehicleNumber: string;
+  driverName: string;
+}
+
+export interface SalesInvoiceCorrection {
+  id: string;
+  at: string;
+  role: UserRole;
+  reason: string;
+  before: SalesInvoiceDetails & { discount?: number; items?: string };
+  after: SalesInvoiceDetails & { discount?: number; items?: string };
+}
+
+export interface SalesInvoice {
+  id: string;
+  invoiceNumber: string;
+  dealerId: string;
+  salesOrderId?: string;
+  externalOrderReference?: string;
+  notes?: string;
+  vehicleNumber?: string;
+  driverName?: string;
+  detailCorrections?: SalesInvoiceCorrection[];
+  date: string;
+  dueDate: string;
+  lines: SalesInvoiceLine[];
+  subtotal: number;
+  discount: number;
+  totalAmount: number;
+  paidAmount: number;
+  totalCogs: number;
+  stockIssueRef: string;
+  dispatchStatus: 'ready_to_ship' | 'dispatched' | 'delivered';
+  status: 'draft' | 'posted';
+}
+
+export interface DispatchRecord {
+  id: string;
+  dispatchNumber: string;
+  invoiceNumber: string;
+  dealerId: string;
+  date: string;
+  dispatchedDate?: string;
+  vehicleNumber: string;
+  driverName?: string;
+  biltyNumber: string;
+  cartons: number;
+  status: 'ready_to_ship' | 'dispatched' | 'delivered';
+}
+
+export interface SalesOrderLine extends OrderLineReference {
+  itemId: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export type SalesOrder = {
+  id: string;
+  number: string;
+  dealerId: string;
+  date: string;
+  deliveryDate?: string;
+} & ({ lines: SalesOrderLine[] } | SalesOrderLine);
+
+export type SalesReturn = {
+  id: string;
+  number: string;
+  date: string;
+  quantity: number;
+  credit: number;
+  recoveredCost: number;
+  reason: string;
+} & ({ invoiceId: string; lineIndex: number; manual?: never } | { manual: ManualReturnReference; invoiceId?: never; lineIndex?: never });
+
+export interface CustomerReceipt {
+  id: string;
+  receiptNumber: string;
+  dealerId: string;
+  invoiceNumber: string;
+  manualInvoice?: boolean;
+  date: string;
+  amount: number;
+  method: 'Bank Transfer' | 'Cheque' | 'Cash';
+  reference: string;
+}
+
+export interface AccountCategory {
+  id: string;
+  name: string;
+  type: AccountHead['type'];
+}
+
+export interface AccountHead {
+  categoryId?: string;
+  liquidity?: 'cash' | 'bank';
+  code: string;
+  name: string;
+  type: 'Asset' | 'Liability' | 'Equity' | 'Revenue' | 'COGS' | 'Expense';
+  balance: number;
+}
+
+export interface ExpenseRecord {
+  id: string;
+  voucherNo: string;
+  date: string;
+  category: string;
+  description: string;
+  amount: number;
+  paymentStatus: 'paid' | 'payable';
+}
+
+export interface PaymentVoucher {
+  id: string;
+  voucherNo: string;
+  date: string;
+  payeeType: 'supplier' | 'thursday_theka' | 'expense';
+  payeeName: string;
+  linkedRef: string;
+  method: 'Cash' | 'Bank Transfer' | 'Cheque';
+  amount: number;
+  reconciled: boolean;
+}
+
+export interface JournalLine {
+  accountCode: string;
+  accountName: string;
+  debit: number;
+  credit: number;
+}
+
+export interface JournalEntry {
+  cashbook?: { kind: 'receipt' | 'payment'; cashCode: string; offsetCode: string; memo: string };
+  id: string;
+  entryNo: string;
+  date: string;
+  sourceRef: string;
+  description: string;
+  category: 'sales' | 'cogs' | 'production' | 'purchasing' | 'payroll' | 'expense' | 'receipt';
+  lines: JournalLine[];
+}
+
+export interface WalkthroughStatus {
+  itemCreated: boolean;
+  bomLinked: boolean;
+  wireReceived: boolean;
+  windingPosted: boolean;
+  assemblyPosted: boolean;
+  thekaReviewed: boolean;
+  dealerInvoiced: boolean;
+  pnlReviewed: boolean;
+}

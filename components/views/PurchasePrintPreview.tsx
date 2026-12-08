@@ -1,0 +1,95 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { MessageCircle, Printer } from 'lucide-react';
+import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { purchasePaperHtml, purchasePdfFile } from '@/lib/purchase-paper';
+import type { PurchaseDocument } from '@/lib/print-purchase';
+import { cn } from '@/lib/utils';
+
+export function PurchasePrintPreview({ record, company, onClose }: {
+  record: PurchaseDocument;
+  company: { name: string; address: string };
+  onClose: () => void;
+}) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const pdfRef = useRef<File | null>(null);
+  const [ready, setReady] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [feedback, setFeedback] = useState('');
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    const paper = frame?.contentDocument?.querySelector('.gms-paper');
+    if (!ready || !frame || !paper) return;
+    const resize = () => {
+      const borderHeight = frame.offsetHeight - frame.clientHeight;
+      frame.style.height = Math.ceil(paper.getBoundingClientRect().height) + borderHeight + 'px';
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(paper);
+    return () => observer.disconnect();
+  }, [ready]);
+
+  function print() {
+    const frameWindow = frameRef.current?.contentWindow;
+    if (!frameWindow || typeof frameWindow.print !== 'function') {
+      setFeedback('The browser could not open printing. Try again or download the PDF using WhatsApp PDF.');
+      return;
+    }
+    setFeedback('');
+    frameWindow.print();
+  }
+
+  async function sharePdf() {
+    setSharing(true);
+    setFeedback('');
+    try {
+      const file = pdfRef.current ?? await purchasePdfFile(record, company);
+      pdfRef.current = file;
+      if (!frameRef.current) return;
+      const shareData = { files: [file] };
+      if (navigator.canShare?.(shareData) && navigator.share) {
+        if (navigator.userActivation && !navigator.userActivation.isActive) {
+          setFeedback('The PDF is ready. Select WhatsApp PDF again to open sharing.');
+          return;
+        }
+        try {
+          await navigator.share(shareData);
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+        }
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setFeedback('PDF downloaded. Attach it to a WhatsApp chat.');
+    } catch {
+      setFeedback('The PDF could not be prepared. Try again or use Print to save it as PDF.');
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  return <Modal open compact maxWidth="max-w-3xl" bodyClassName="p-3 sm:p-4" title={record.title} subtitle={record.reference} onClose={onClose}
+    headerActions={<>
+      <button type="button" onClick={sharePdf} disabled={sharing || !ready}
+        className={cn(secondaryBtnClass, 'border-emerald-200 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950')}>
+        <MessageCircle className="size-4" aria-hidden="true" /> {sharing ? 'Preparing PDF…' : 'WhatsApp PDF'}
+      </button>
+      <button type="button" onClick={print} disabled={!ready} className={primaryBtnClass}>
+        <Printer className="size-4" aria-hidden="true" /> Print
+      </button>
+    </>}>
+    {feedback && <p role="status" className="mb-3 text-sm text-[#52525B] dark:text-[#D4D4D8]">{feedback}</p>}
+    <iframe ref={frameRef} srcDoc={purchasePaperHtml(record, company)} onLoad={() => setReady(true)}
+      title={record.title + ' ' + record.reference + ' document'} className="block min-h-28 w-full rounded-lg border border-[#E4E4E9] bg-white" />
+  </Modal>;
+}
