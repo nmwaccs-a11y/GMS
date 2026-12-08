@@ -1,6 +1,7 @@
 import { applyJournalDelta } from './journal-balances';
 import { computeWeightedAverageCost } from './erp-engine';
 import type { ErpSeedData } from './erp-seed';
+import { availableStock } from './item-master';
 import type { JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesOrder, SalesOrderLine, UserRole } from './erp-types';
 import { checkDate, documentNumber, orderLineKey, shiftDate } from './procurement';
 import { postReturnLines, validateManualReturn } from './return-notes';
@@ -170,7 +171,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     }) : invoice.lines;
     for (const [itemId, delta] of stockDeltas) {
       const item = data.items.find(entry => entry.id === itemId);
-      if (!item || delta > item.onHand) throw new Error('There are not enough fans in stock for the corrected quantity.');
+      if (!item || delta > availableStock(item)) throw new Error('There are not enough fans in stock for the corrected quantity.');
     }
     const subtotal = hasLineChanges ? salesAmount(lines.reduce((sum, line) => sum + line.lineTotal, 0)) : invoice.subtotal;
     const totalAmount = journal ? salesAmount(subtotal - discount) : invoice.totalAmount;
@@ -321,7 +322,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     }
     const totalQuantity = (quantities.get(itemId) ?? 0) + quantity;
     quantities.set(itemId, totalQuantity);
-    if (action.kind === 'invoice' && !action.draft && totalQuantity > item.onHand) throw new Error('There are only ' + item.onHand + ' fans in stock for ' + item.name + '.');
+    if (action.kind === 'invoice' && !action.draft && totalQuantity > availableStock(item)) throw new Error('There are only ' + availableStock(item) + ' fans in stock that are available for ' + item.name + '.');
     return { item, itemId, orderId, externalOrderReference, qty: quantity, unitPrice, unitCogs: item.weightedAvgCost, lineTotal, lineCogs: salesAmount(quantity * item.weightedAvgCost) };
   });
   if (action.kind === 'order') {

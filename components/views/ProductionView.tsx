@@ -8,8 +8,6 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
-  ArrowDownLeft,
-  ArrowUpRight,
   CheckCircle2,
   ClipboardList,
   Factory,
@@ -25,10 +23,12 @@ import {
   formatQty,
   getRolePermissions,
 } from '@/lib/erp-engine';
-import type { CatalogItem, ProductionConsumptionLine, ProductionRun } from '@/lib/erp-types';
+import type { CatalogItem, FanFamily, ProductionConsumptionLine, ProductionRun } from '@/lib/erp-types';
+import { FAN_FAMILIES, availableStock, fanFamily, itemKind, quantityStep, roundQuantity } from '@/lib/item-master';
+import { bomReleaseIssue, buildConsumption, canBuildItem, effectiveBom, type MaterialEntry } from '@/lib/manufacturing-boms';
 import { batchPieceRate } from '@/lib/piece-rates';
 import { factoryDate } from '@/lib/procurement';
-import { batchScrapLines, canEditProduction, nextProductionNumber, productionCorrectionBase, productionScrapValue, type ProductionInput } from '@/lib/production-records';
+import { batchScrapLines, canEditProduction, nextProductionNumber, productionScrapValue, type ProductionInput } from '@/lib/production-records';
 import {
   Card,
   EmptyState,
@@ -76,7 +76,7 @@ function ScrapEditor({ items, entries, onChange }: {
           options={options.filter(option => option.id === entry.itemId || !entries.some(line => line.itemId === option.id))
             .map(option => ({ value: option.id, label: option.name, detail: option.sku + ' · ' + option.baseUnit }))} />
         <label className="space-y-1"><span className="block">Quantity ({label})</span>
-          <QuantityInput className={inputClass} min={item?.baseUnit === 'kg' ? '0.01' : '1'} step={item?.baseUnit === 'kg' ? '0.01' : '1'}
+          <QuantityInput className={inputClass} min={String(quantityStep(item?.baseUnit ?? 'pcs'))} step={String(quantityStep(item?.baseUnit ?? 'pcs'))}
             value={entry.quantity} onQuantityChange={quantity => onChange(entries.map((line, i) => i === index ? { ...line, quantity } : line))} /></label>
         <button type="button" aria-label={`Remove scrap line ${index + 1}`} className="grid size-9 place-items-center rounded-lg text-[var(--erp-danger)] hover:bg-[var(--erp-danger-soft)]"
           onClick={() => onChange(entries.filter((_, i) => i !== index))}><Trash2 className="size-4" aria-hidden="true" /></button>
@@ -154,718 +154,176 @@ function StockShortage({ itemName, required, onHand, unit }: {
   </>;
 }
 
-function ProductionStockChecklist({ lines, availableItems }: {
-  lines: ProductionConsumptionLine[];
-  availableItems: Record<string, CatalogItem>;
-}) {
-  const requiredByItem = new Map<string, number>();
-  for (const line of lines) {
-    requiredByItem.set(line.itemId, (requiredByItem.get(line.itemId) ?? 0) + line.actualQty + line.extraRejectedQty);
-  }
-
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--erp-card-border)]">
-      <table className="w-full text-left text-xs">
-        <thead className="border-b border-[var(--erp-card-border)] bg-[var(--field-surface-muted)] text-[var(--erp-chart-caption)]">
-          <tr>
-            <th scope="col" className="px-3 py-2.5 font-medium">Component leaving stock</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">Planned</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">Actual</th>
-            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Stock after batch</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[var(--erp-card-border)]">
-          {lines.map(line => {
-            const item = availableItems[line.itemId];
-            const onHand = item?.onHand ?? 0;
-            const actual = line.actualQty + line.extraRejectedQty;
-            const required = requiredByItem.get(line.itemId) ?? actual;
-            const remaining = onHand - required;
-            return (
-              <tr key={line.itemId}>
-                <th scope="row" className="min-w-36 px-3 py-2.5 text-left font-medium">
-                  <span className="block">{item?.name ?? line.itemId}</span>
-                  {item && <span className="mt-0.5 block font-mono text-[11px] font-normal text-[var(--erp-chart-caption)]">{item.sku}</span>}
-                </th>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{formatQty(line.proposedQty, line.unit)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
-                  {formatQty(actual, line.unit)}
-                  {line.extraRejectedQty > 0 && <span className="mt-0.5 block text-[11px] font-normal text-[var(--erp-chart-caption)]">
-                    Includes {formatQty(line.extraRejectedQty, line.unit)} rejected
-                  </span>}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-                  {remaining < -0.000001
-                    ? <StockShortage itemName={item?.name ?? line.itemId} required={required} onHand={onHand} unit={line.unit} />
-                    : <span className="font-medium">{formatQty(Math.max(0, remaining), line.unit)} left</span>}
-                  <span className="mt-0.5 block text-[11px] text-[var(--erp-chart-caption)]">{formatQty(onHand, line.unit)} on hand</span>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 function ProductionBatchForm({ stage, editing, onClose }: {
   stage: ProductionRun['stage'];
   editing?: ProductionRun;
   onClose: () => void;
 }) {
-  const { data, role, createAndSaveProductionRun } = useErp();
+  const { data, role, navigate, createAndSaveProductionRun } = useErp();
   const perms = getRolePermissions(role);
-
-  const itemsById = useMemo(
-    () => Object.fromEntries(data.items.map((i) => [i.id, i])),
-    [data.items]
-  );
-
-  // Motor Winding Posting State
-  const preferredCopper =
-    data.items.find((i) => i.sku === 'RM-CU-24G') ??
-    data.items.find((i) => i.sku === 'RM-CU-26G') ??
-    data.items[0];
-  const winding = editing?.stage === 'winding' ? editing : undefined;
-  const assembly = editing?.stage === 'assembly' ? editing : undefined;
-  const [wdgCrewId, setWdgCrewId] = useState(winding?.crewId ?? 'crew-rasheed');
-  const [wdgCopperId, setWdgCopperId] = useState(winding?.consumptionLines.find(line => line.unit === 'kg')?.itemId ?? preferredCopper?.id ?? 'item-cu-26');
-  const [wdgPlannedMotors, setWdgPlannedMotors] = useState(winding?.plannedQty ?? 0);
-  const [wdgGoodMotors, setWdgGoodMotors] = useState(winding?.goodQty ?? 0);
-  const [wdgRejects, setWdgRejects] = useState(winding?.rejectQty ?? 0);
-  const [wdgPlannedCopperKg, setWdgPlannedCopperKg] = useState(winding?.plannedCopperKg ?? 0);
-  const [wdgActualCopperKg, setWdgActualCopperKg] = useState(winding?.actualCopperKg ?? 0);
-  const wdgPieceRate = batchPieceRate(data, 'winding', winding?.outputItemId ?? 'item-mtr-56', winding?.date ?? factoryDate(), winding);
-  const [wdgScrap, setWdgScrap] = useState<ScrapEntry[]>(() => winding ? batchScrapLines(winding, data.items) : []);
-
-  // Fan Assembly Posting State
-  const [asmModelId, setAsmModelId] = useState(assembly?.outputItemId ?? 'item-fan-56d');
-  const [asmBomId, setAsmBomId] = useState(
-    assembly?.bomId ?? data.boms.find(bom => bom.level === 2 && bom.parentItemId === asmModelId && bom.status === 'active')?.id ?? ''
-  );
-  const assemblyRecipes = data.boms.filter(bom => bom.level === 2 && (
-    (bom.parentItemId === asmModelId && bom.status === 'active') ||
-    (assembly?.outputItemId === asmModelId && bom.id === assembly.bomId)
-  ));
-
-  function changeAssemblyModel(modelId: string) {
-    setAsmModelId(modelId);
-    setAsmBomId(data.boms.find(bom => bom.level === 2 && bom.parentItemId === modelId && bom.status === 'active')?.id ?? '');
-  }
-  const [asmCrewId, setAsmCrewId] = useState(assembly?.crewId ?? 'crew-imran');
-  const [asmGoodFans, setAsmGoodFans] = useState(assembly?.goodQty ?? 0);
-  const [asmRejectFans, setAsmRejectFans] = useState(assembly?.rejectQty ?? 0);
-  const [asmExtraCapReject, setAsmExtraCapReject] = useState(assembly ? assembly.consumptionLines.find(line => line.itemId === 'item-cap-25')?.extraRejectedQty ?? 0 : 0);
-  const [asmScrap, setAsmScrap] = useState<ScrapEntry[]>(() => assembly ? batchScrapLines(assembly, data.items) : []);
-  const asmPieceRate = batchPieceRate(data, 'assembly', asmModelId, assembly?.date ?? factoryDate(), assembly);
-  const [saveError, setSaveError] = useState('');
-  const [correctionReason, setCorrectionReason] = useState('');
-  const correcting = editing?.status === 'posted';
-  const availableItems = useMemo(() => {
-    if (editing?.status !== 'posted') return itemsById;
-    try {
-      return Object.fromEntries(productionCorrectionBase(data, editing).data.items.map(item => [item.id, item]));
-    } catch {
-      return itemsById;
-    }
-  }, [data, editing, itemsById]);
-  const [batchNotes, setBatchNotes] = useState(editing?.notes ?? '');
   const isWinding = stage === 'winding';
-  const batchNumber = editing?.batchNumber ?? nextProductionNumber(data.productionRuns, stage, factoryDate());
-  const batchReference = (
-    <div className="space-y-0.5 sm:text-right">
-      <p className="text-xs text-[var(--erp-chart-caption)]">Batch number</p>
-      <p className="font-mono text-sm font-semibold">{batchNumber}</p>
-    </div>
-  );
-  const scrapValue = (entries: ScrapEntry[]) => productionScrapValue(entries.map(line => ({
-    ...line, unit: itemsById[line.itemId]?.baseUnit ?? 'kg', unitCost: itemsById[line.itemId]?.weightedAvgCost ?? 0,
-  })));
-  const windingScrapValue = scrapValue(wdgScrap);
-  const assemblyScrapValue = scrapValue(asmScrap);
+  const level = isWinding ? 1 : 2;
+  const date = editing?.date ?? factoryDate();
+  const items = useMemo(() => Object.fromEntries(data.items.map(item => [item.id, item])), [data.items]);
+  const [family, setFamily] = useState(editing && items[editing.outputItemId] ? fanFamily(items[editing.outputItemId]) ?? '' : '');
+  const [output, setOutput] = useState(editing?.outputItemId ?? '');
+  const [crewId, setCrewId] = useState(editing?.crewId ?? '');
+  const [good, setGood] = useState(editing?.goodQty ?? 0);
+  const [rejects, setRejects] = useState(editing?.rejectQty ?? 0);
+  const [planned, setPlanned] = useState(editing?.plannedQty);
+  const [notes, setNotes] = useState(editing?.notes ?? '');
+  const [varianceReason, setVarianceReason] = useState(editing?.varianceReason ?? '');
+  const [error, setError] = useState('');
+  const [scrap, setScrap] = useState<ScrapEntry[]>(() => editing ? batchScrapLines(editing, data.items) : []);
+  const [materialEntries, setMaterialEntries] = useState<Record<string, MaterialEntry>>(() => Object.fromEntries(
+    (editing?.consumptionLines ?? []).map(line => [line.itemId, {
+      issuedQty: line.issuedQty ?? line.actualQty + line.extraRejectedQty, returnedQty: line.returnedQty ?? 0,
+      extraRejectedQty: line.extraRejectedQty, receiptRef: line.receiptRef,
+    }]),
+  ));
+  const outputs = data.items.filter(item => canBuildItem(item, level) && (isWinding
+    ? !family || !item.profile?.compatibleFanIds?.length || item.profile.compatibleFanIds.some(id => items[id] && fanFamily(items[id]) === family)
+    : fanFamily(item) === family));
+  const bom = output ? effectiveBom(data.boms, output, level, date) : undefined;
+  const recipeIssue = bom ? bomReleaseIssue(bom, data.items, data.boms, date) : undefined;
+  const pinnedMismatch = editing?.outputItemId === output && !!bom && editing.bomId !== bom.id;
+  const [confirmedRecipe, setConfirmedRecipe] = useState('');
+  const batchNumber = editing?.batchNumber ?? nextProductionNumber(data.productionRuns, stage, date);
+  const activeRecipe = bom && !recipeIssue && (!pinnedMismatch || confirmedRecipe === bom.id) ? bom : undefined;
+  const lines = activeRecipe ? buildConsumption(activeRecipe, good, items, materialEntries) : [];
+  const pieceRate = batchPieceRate(data, stage, output, date, editing);
+  const scrapValue = productionScrapValue(scrap.map(line => ({ ...line, unit: items[line.itemId]?.baseUnit ?? 'kg', unitCost: items[line.itemId]?.weightedAvgCost ?? 0 })));
+  const cost = calculateProductionCosting({ goodQty: good, pieceRate, consumptionLines: lines, scrapValue });
+  const copper = lines.filter(line => items[line.itemId] && itemKind(items[line.itemId]) === 'wire');
+  const wirePlanned = roundQuantity(copper.reduce((sum, line) => sum + line.proposedQty, 0), 'kg');
+  const wireNet = roundQuantity(copper.reduce((sum, line) => sum + line.actualQty, 0), 'kg');
+  const crews = isWinding ? [
+    { id: 'crew-rasheed', name: 'Ustad Rasheed Winding Crew' }, { id: 'crew-nadeem', name: 'Nadeem Winding Crew B' },
+  ] : [{ id: 'crew-imran', name: 'Imran Assembly Line B' }, { id: 'crew-asif', name: 'Asif Assembly & Packing Crew' }];
+  const crew = crews.find(candidate => candidate.id === crewId) ?? (editing?.crewId === crewId
+    ? { id: editing.crewId, name: editing.crewName } : undefined);
+  const crewOptions = crew && !crews.some(candidate => candidate.id === crew.id) ? [...crews, crew] : crews;
 
-  const windingCrews = [
-    { id: 'crew-rasheed', name: 'Ustad Rasheed Winding Crew' },
-    { id: 'crew-nadeem', name: 'Nadeem Winding Crew B' },
-  ];
-  const assemblyCrews = [
-    { id: 'crew-imran', name: 'Imran Assembly Line B' },
-    { id: 'crew-asif', name: 'Asif Assembly & Packing Crew' },
-  ];
-
-  // Live Winding Consumption & Posting Preview
-  const wdgConsumptionLines: ProductionConsumptionLine[] = useMemo(() => {
-    const cu = itemsById[wdgCopperId] ?? preferredCopper;
-    const stator = itemsById['item-stator-108'];
-    const varnish = itemsById['item-varnish'];
-    if (winding && wdgCopperId === winding.consumptionLines.find(line => line.unit === 'kg')?.itemId &&
-      wdgPlannedCopperKg === winding.plannedCopperKg && wdgActualCopperKg === winding.actualCopperKg &&
-      wdgPlannedMotors === winding.plannedQty && wdgGoodMotors === winding.goodQty && wdgRejects === winding.rejectQty) {
-      return winding.consumptionLines;
-    }
-    return [
-      {
-        itemId: cu?.id ?? 'item-cu-26',
-        proposedQty: wdgPlannedCopperKg,
-        actualQty: wdgActualCopperKg,
-        extraRejectedQty: 0,
-        unit: 'kg',
-        unitCost: cu?.weightedAvgCost ?? 3275,
-      },
-      {
-        itemId: 'item-stator-108',
-        proposedQty: wdgPlannedMotors,
-        actualQty: wdgGoodMotors + wdgRejects,
-        extraRejectedQty: 0,
-        unit: 'pcs',
-        unitCost: stator?.weightedAvgCost ?? 620,
-      },
-      {
-        itemId: 'item-varnish',
-        proposedQty: wdgPlannedMotors,
-        actualQty: wdgGoodMotors + wdgRejects,
-        extraRejectedQty: 0,
-        unit: 'set',
-        unitCost: varnish?.weightedAvgCost ?? 95,
-      },
-    ];
-  }, [
-    itemsById,
-    preferredCopper,
-    wdgActualCopperKg,
-    wdgCopperId,
-    wdgGoodMotors,
-    wdgPlannedCopperKg,
-    wdgPlannedMotors,
-    wdgRejects,
-    winding,
-  ]);
-
-  const wdgCosting = useMemo(
-    () =>
-      calculateProductionCosting({
-        goodQty: wdgGoodMotors,
-        pieceRate: wdgPieceRate,
-        consumptionLines: wdgConsumptionLines,
-        scrapValue: windingScrapValue,
-      }),
-    [wdgConsumptionLines, wdgGoodMotors, wdgPieceRate, windingScrapValue]
-  );
-
-  // Live Assembly Consumption & Posting Preview
-  const selectedAsmBom = assemblyRecipes.find(bom => bom.id === asmBomId);
-  const buildAssemblyConsumption = (): ProductionConsumptionLine[] => {
-    if (assembly && asmBomId === assembly.bomId && asmGoodFans === assembly.goodQty) {
-      return assembly.consumptionLines.map(line => line.itemId === 'item-cap-25'
-        ? { ...line, extraRejectedQty: asmExtraCapReject }
-        : line);
-    }
-    if (!selectedAsmBom) return [];
-    return selectedAsmBom.lines.map((l) => {
-      const comp = itemsById[l.componentItemId];
-      const proposed = Math.round(l.qtyPerParent * asmGoodFans * 100) / 100;
-      const extraRej = l.componentItemId === 'item-cap-25' ? asmExtraCapReject : 0;
-      return {
-        itemId: l.componentItemId,
-        proposedQty: proposed,
-        actualQty: proposed,
-        extraRejectedQty: extraRej,
-        unit: l.unit,
-        unitCost: comp?.weightedAvgCost ?? 0,
-      };
-    });
-  };
-  const asmConsumptionLines = buildAssemblyConsumption();
-  const asmCosting = calculateProductionCosting({
-    goodQty: asmGoodFans,
-    pieceRate: asmPieceRate,
-    consumptionLines: asmConsumptionLines,
-    scrapValue: assemblyScrapValue,
-  });
-
-  const submitWinding = (targetStatus: ProductionInput['targetStatus']) => {
-    const crew = windingCrews.find((c) => c.id === wdgCrewId) ?? windingCrews[0];
-    const result = createAndSaveProductionRun({
-      editId: winding?.id,
-      correctionReason,
-      scrap: wdgScrap,
-      stage: 'winding',
-      outputItemId: winding?.outputItemId ?? 'item-mtr-56',
-      bomId: winding?.bomId ?? 'bom-mtr-56-r1',
-      crewId: crew.id,
-      crewName: crew.name,
-      plannedQty: wdgPlannedMotors,
-      goodQty: wdgGoodMotors,
-      rejectQty: wdgRejects,
-      plannedCopperKg: wdgPlannedCopperKg,
-      actualCopperKg: wdgActualCopperKg,
-      consumptionLines: wdgConsumptionLines,
-      pieceRate: wdgPieceRate,
-      targetStatus,
-      notes: batchNotes,
-    });
-    if ('error' in result) {
-      setSaveError(result.error);
-      return;
-    }
-    onClose();
-  };
-
-  const submitAssembly = (targetStatus: ProductionInput['targetStatus']) => {
-    if (!selectedAsmBom) {
-      setSaveError('Choose an assembly recipe for this fan model before saving.');
-      return;
-    }
-    const crew = assemblyCrews.find((c) => c.id === asmCrewId) ?? assemblyCrews[0];
-    const result = createAndSaveProductionRun({
-      editId: assembly?.id,
-      correctionReason,
-      scrap: asmScrap,
-      stage: 'assembly',
-      outputItemId: asmModelId,
-      bomId: asmBomId,
-      crewId: crew.id,
-      crewName: crew.name,
-      plannedQty: asmGoodFans + asmRejectFans,
-      goodQty: asmGoodFans,
-      rejectQty: asmRejectFans,
-      consumptionLines: asmConsumptionLines,
-      pieceRate: asmPieceRate,
-      targetStatus,
-      notes: batchNotes,
-    });
-    if ('error' in result) {
-      setSaveError(result.error);
-      return;
-    }
-    onClose();
-  };
-
-  const notesField = <label className="block space-y-1 text-sm font-medium">Batch notes
-    <textarea className={inputClass} rows={2} value={batchNotes} onChange={event => setBatchNotes(event.target.value)} />
-  </label>;
-  const correctionField = correcting && <label className="block space-y-1 text-sm font-medium">Reason for correction
-    <textarea className={inputClass} rows={2} value={correctionReason}
-      onChange={event => setCorrectionReason(event.target.value)} />
-  </label>;
-
-  const submit = isWinding ? submitWinding : submitAssembly;
-  const goodQty = isWinding ? wdgGoodMotors : asmGoodFans;
-  const pieceRate = isWinding ? wdgPieceRate : asmPieceRate;
-  const footer = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {saveError && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)]">{saveError}</p>}
-      {pieceRate <= 0 && <p className="basis-full text-sm text-[var(--erp-danger)]">Set an effective piece rate for this output model before posting.</p>}
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      {editing ? (
-        <button type="button" className={primaryBtnClass}
-          disabled={correcting && !correctionReason.trim()}
-          onClick={() => submit(editing.status === 'reversed' ? 'draft' : editing.status)}>
-          Update batch
-        </button>
-      ) : (
-        <>
-          <button type="button" className={secondaryBtnClass} onClick={() => submit('draft')}>Save draft</button>
-          <button type="button" className={secondaryBtnClass} disabled={goodQty <= 0} onClick={() => submit('pending_approval')}>Send for approval</button>
-          {perms.canApproveProduction && <button type="button" className={primaryBtnClass}
-            disabled={goodQty <= 0} onClick={() => submit('posted')}>
-            <CheckCircle2 className="size-4" /> Post batch
-          </button>}
-        </>
-      )}
-    </div>
-  );
-
-  if (isWinding) {
-    const copperVariance = Math.round((wdgActualCopperKg - wdgPlannedCopperKg) * 100) / 100;
-    const hasShortage = wdgConsumptionLines.some(
-      (l) => l.actualQty + l.extraRejectedQty - (availableItems[l.itemId]?.onHand ?? 0) > 0.000001
-    );
-
-    return (
-      <Modal open onClose={onClose} expandable compact maxWidth="max-w-7xl"
-        title={editing ? 'Edit motor winding batch' : 'Record motor winding'}
-        subtitle="Review material use, recovered scrap and motor output before posting." headerActions={batchReference} footer={footer}>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Left: Winding Entry Form */}
-          <Card className="min-w-0 space-y-4 p-4 sm:p-5 lg:col-span-7">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold text-[#111114] dark:text-white">
-                Winding Batch Details
-              </h2>
-              {!editing && <button
-                type="button"
-                onClick={() => {
-                  const c24 = data.items.find((i) => i.sku === 'RM-CU-24G');
-                  if (c24) setWdgCopperId(c24.id);
-                  setWdgCrewId('crew-rasheed');
-                  setWdgPlannedMotors(100);
-                  setWdgGoodMotors(98);
-                  setWdgRejects(2);
-                  setWdgPlannedCopperKg(48.0);
-                  setWdgActualCopperKg(49.2);
-                  setWdgScrap(data.items.some(item => item.id === 'item-scrap-cu' && item.status === 'active') ? [{ itemId: 'item-scrap-cu', quantity: 0.9 }] : []);
-                }}
-                className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
-              >
-                Use sample batch
-              </button>}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="wdg-crew" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                  Winding Worker / Crew
-                </label>
-                <SearchableDropdown id="wdg-crew" placeholder="Choose a winding crew" value={wdgCrewId}
-                  onChange={setWdgCrewId}
-                  options={windingCrews.map(crew => ({ value: crew.id, label: crew.name }))} />
-              </div>
-              <div>
-                <label htmlFor="wdg-copper" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                  Copper wire
-                </label>
-                <SearchableDropdown id="wdg-copper" placeholder="Choose copper wire" value={wdgCopperId}
-                  onChange={setWdgCopperId}
-                  options={data.items.filter(item => item.baseUnit === 'kg' && item.role === 'raw_material').map(item => ({ value: item.id, label: item.sku, detail: `${item.name} · ${item.onHand} kg in stock` }))} />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              <div>
-                <label htmlFor="wdg-planned-m" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                  Planned Motors
-                </label>
-                <QuantityInput
-                  id="wdg-planned-m"
-                  value={wdgPlannedMotors}
-                  onQuantityChange={n => {
-                    setWdgPlannedMotors(n);
-                    setWdgPlannedCopperKg(Math.round(n * 0.48 * 100) / 100);
-                  }}
-                  className={cn(inputClass, 'font-mono')}
-                />
-              </div>
-              <div>
-                <label htmlFor="wdg-good-m" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                  Accepted motors
-                </label>
-                <QuantityInput
-                  id="wdg-good-m"
-                  value={wdgGoodMotors}
-                  onQuantityChange={setWdgGoodMotors}
-                  className={cn(inputClass, 'font-mono font-semibold')}
-                />
-              </div>
-              <div>
-                <label htmlFor="wdg-rej" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                  Rejected Coils
-                </label>
-                <QuantityInput
-                  id="wdg-rej"
-                  value={wdgRejects}
-                  onQuantityChange={setWdgRejects}
-                  className={cn(inputClass, 'font-mono')}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-3 p-3.5 rounded-xl bg-[#FAFAFC] dark:bg-[#181A22] border border-[#EBEBF0] dark:border-[#262833]">
-              <div>
-                <label htmlFor="wdg-plan-cu" className="block text-[11px] text-[#71717A] mb-1">
-                  Planned Copper (kg)
-                </label>
-                <QuantityInput
-                  id="wdg-plan-cu"
-                  step="0.1"
-                  value={wdgPlannedCopperKg}
-                  onQuantityChange={setWdgPlannedCopperKg}
-                  className={cn(inputClass, 'font-mono')}
-                />
-              </div>
-              <div>
-                <label htmlFor="wdg-act-cu" className="block text-[11px] text-[#71717A] mb-1">
-                  Actual Copper (kg)
-                </label>
-                <QuantityInput
-                  id="wdg-act-cu"
-                  step="0.1"
-                  value={wdgActualCopperKg}
-                  onQuantityChange={setWdgActualCopperKg}
-                  className={cn(inputClass, 'font-mono font-semibold')}
-                />
-              </div>
-              <div>
-                <div className="text-[11px] text-[#71717A] mb-1">Copper Variance</div>
-                <div
-                  className={cn(
-                    'px-3 py-2 rounded-xl text-xs font-mono font-semibold tabular-nums',
-                    copperVariance > 2
-                      ? 'bg-[var(--erp-danger-soft)] text-[var(--erp-danger)]'
-                      : 'bg-white dark:bg-[#14151A] text-[#52525B] dark:text-[#D4D4DC] border border-[#EBEBF0] dark:border-[#262833]'
-                  )}
-                >
-                  {copperVariance >= 0 ? `+${copperVariance}` : copperVariance} kg
-                </div>
-              </div>
-            </div>
-
-            <ScrapEditor items={data.items} entries={wdgScrap} onChange={setWdgScrap} />
-
-            <ProductionStockChecklist lines={wdgConsumptionLines} availableItems={availableItems} />
-          </Card>
-
-          {/* Right: Live Posting Preview (Stock Out + Stock In + Unit Cost + State Actions) */}
-          <Card className="min-w-0 space-y-4 p-4 sm:p-5 lg:col-span-5">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[#111114] dark:text-white">
-                Posting Preview
-              </h2>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Check the stock changes and cost before you save.
-              </p>
-            </div>
-
-            {/* Leaving Stock */}
-            <div className="space-y-1.5">
-              <div className="text-[11.5px] font-semibold text-[var(--erp-danger)] flex items-center gap-1">
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                Leaving Raw Material Store
-              </div>
-              <div className="rounded-xl border border-[#EBEBF0] dark:border-[#262833] divide-y divide-[#F0F0F4] dark:divide-[#20222C] text-xs">
-                {wdgConsumptionLines.map((l) => (
-                  <div key={l.itemId} className="px-3.5 py-2 flex justify-between tabular-nums">
-                    <span className="text-[#52525B] dark:text-[#A1A1AA]">
-                      {itemsById[l.itemId]?.sku}
-                    </span>
-                    <span className="font-mono font-semibold text-[var(--erp-danger)]">
-                      −{l.actualQty} {l.unit}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Entering Stock */}
-            <div className="space-y-1.5">
-              <div className="text-[11.5px] font-semibold text-[var(--erp-success)] flex items-center gap-1">
-                <ArrowDownLeft className="w-3.5 h-3.5" />
-                Entering Subassembly &amp; Scrap Store
-              </div>
-              <div className="rounded-xl border border-[#EBEBF0] dark:border-[#262833] divide-y divide-[#F0F0F4] dark:divide-[#20222C] text-xs">
-                <div className="px-3.5 py-2 flex justify-between tabular-nums">
-                  <span className="font-medium text-[#111114] dark:text-white">
-                    SA-MTR-56 · Wound Motor 56&quot;
-                  </span>
-                  <span className="font-mono font-semibold text-[var(--erp-success)]">
-                    +{wdgGoodMotors} unit
-                  </span>
-                </div>
-                {wdgScrap.filter(line => line.itemId && line.quantity > 0).map(line => (
-                  <div key={line.itemId} className="px-3.5 py-2 flex justify-between tabular-nums">
-                    <span className="text-[#52525B] dark:text-[#A1A1AA]">
-                      {itemsById[line.itemId]?.name}
-                    </span>
-                    <span className="font-mono font-semibold text-[var(--erp-success)]">
-                      +{formatQty(line.quantity, itemsById[line.itemId]?.baseUnit ?? 'kg')}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Cost Build-up */}
-            <div className="p-3.5 rounded-xl bg-[#FAFAFC] dark:bg-[#181A22] border border-[#EBEBF0] dark:border-[#262833] space-y-1.5 text-xs tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-[#71717A]">Direct Material Consumed</span>
-                <span className="font-mono">{formatPKR(wdgCosting.materialCost)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#71717A]">
-                  Direct Winding Theka ({wdgGoodMotors} × PKR {wdgPieceRate})
-                </span>
-                <span className="font-mono text-[var(--accent-ink)] font-medium">
-                  +{formatPKR(wdgCosting.directLaborCost)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#71717A]">Less: Recoverable Scrap Credit</span>
-                <span className="font-mono text-[var(--erp-success)]">−{formatPKR(wdgCosting.scrapCredit)}</span>
-              </div>
-              <div className="pt-2 mt-1 border-t border-[#E6E6EC] dark:border-[#2A2D3A] flex justify-between font-semibold text-sm">
-                <span>Wound Motor Unit Cost</span>
-                <span className="font-mono text-[#111114] dark:text-white">
-                  {formatPKR(wdgCosting.unitOutputCost)}
-                </span>
-              </div>
-            </div>
-
-            {hasShortage && (
-              <div className="flex items-start gap-2 rounded-xl bg-[var(--erp-danger-soft)] p-3 text-xs text-[var(--erp-danger)]">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Some materials are short. Check the highlighted rows before posting.
-                </span>
-              </div>
-            )}
-
-            {notesField}
-            {correctionField}
-          </Card>
-        </div>
-      </Modal>
-    );
+  function selectOutput(id: string) {
+    setOutput(id);
+    setMaterialEntries({});
+    setConfirmedRecipe('');
+    setError('');
   }
 
-  const hasShortage = asmConsumptionLines.some(
-    (l) => l.actualQty + l.extraRejectedQty - (availableItems[l.itemId]?.onHand ?? 0) > 0.000001
+  function changeLine<K extends keyof MaterialEntry>(id: string, field: K, value: MaterialEntry[K]) {
+    setMaterialEntries(previous => ({ ...previous, [id]: { ...previous[id], [field]: value } }));
+  }
+
+  function submit(targetStatus: ProductionInput['targetStatus']) {
+    if (!activeRecipe || !crew) return setError('Choose an output with an effective recipe and a crew.');
+    const result = createAndSaveProductionRun({
+      editId: editing?.id, targetStatus, stage, outputItemId: output, bomId: activeRecipe.id, crewId: crew.id,
+      crewName: crew.name, goodQty: good, plannedQty: planned ?? good + rejects, rejectQty: rejects,
+      consumptionLines: lines, pieceRate, scrap, notes, varianceReason,
+    });
+    if ('error' in result) setError(result.error);
+    else onClose();
+  }
+
+  const canSave = !!activeRecipe && !!crew && good > 0;
+  const inputQuantity = (line: ProductionConsumptionLine, field: keyof MaterialEntry, label: string) => (
+    <label className="min-w-0 space-y-1 text-xs"><span className="block">{label} ({line.unit})</span>
+      <input aria-label={label + ' for ' + items[line.itemId].name} className={inputClass} type="number" min="0" step={quantityStep(line.unit)}
+        value={materialEntries[line.itemId]?.[field] ?? ''} onChange={event =>
+          changeLine(line.itemId, field, event.target.value === '' ? undefined : Number(event.target.value))} />
+    </label>
   );
 
-  return (
-    <Modal open onClose={onClose} expandable compact maxWidth="max-w-7xl"
-      title={editing ? 'Edit fan assembly batch' : 'Record fan assembly'}
-      subtitle="Review components, recovered scrap and finished fan output before posting." headerActions={batchReference} footer={footer}>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <Card className="min-w-0 space-y-4 p-4 sm:p-5 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold text-[#111114] dark:text-white">
-              Assembly Run Configuration
-            </h2>
-            {!editing && <button
-              type="button"
-              onClick={() => {
-                changeAssemblyModel('item-fan-56d');
-                setAsmCrewId('crew-imran');
-                setAsmGoodFans(95);
-                setAsmRejectFans(1);
-                setAsmExtraCapReject(1);
-                setAsmScrap([]);
-              }}
-              className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
-            >
-              Use sample batch
-            </button>}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="asm-model" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                Fan Model
-              </label>
-              <SearchableDropdown id="asm-model" placeholder="Choose a fan model" value={asmModelId}
-                onChange={changeAssemblyModel}
-                options={data.items.filter(item => item.role === 'finished_good').map(item => ({ value: item.id, label: item.name, detail: item.sku }))} />
-            </div>
-            <div>
-              <label htmlFor="asm-bom" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                Recipe version
-              </label>
-              <SearchableDropdown id="asm-bom" placeholder="Choose a recipe revision" value={asmBomId}
-                onChange={setAsmBomId}
-                options={assemblyRecipes.map(bom => ({ value: bom.id, label: bom.code, detail: bom.revision + ' · ' + bom.status }))} />
-            </div>
-          </div>
-
-          {!assemblyRecipes.length && <p className="text-sm text-[var(--erp-danger)]">
-            This fan model needs an active assembly recipe before a batch can be recorded.
-          </p>}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-            <div className="sm:col-span-2">
-              <label htmlFor="asm-crew" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                Assembly Crew
-              </label>
-              <SearchableDropdown id="asm-crew" placeholder="Choose an assembly crew" value={asmCrewId}
-                onChange={setAsmCrewId}
-                options={assemblyCrews.map(crew => ({ value: crew.id, label: crew.name }))} />
-            </div>
-            <div>
-              <label htmlFor="asm-good" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                Good Output (Fans)
-              </label>
-              <QuantityInput
-                id="asm-good"
-                value={asmGoodFans}
-                onQuantityChange={setAsmGoodFans}
-                className={cn(inputClass, 'font-mono font-semibold')}
-              />
-            </div>
-            <label className="space-y-1">
-              <span className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA]">Rejected fans</span>
-              <QuantityInput min={0} value={asmRejectFans} className={cn(inputClass, 'font-mono')}
-                onQuantityChange={setAsmRejectFans} />
-            </label>
-            <div>
-              <label htmlFor="asm-extra-cap" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
-                Extra Rejected Caps
-              </label>
-              <QuantityInput
-                id="asm-extra-cap"
-                min={0}
-                value={asmExtraCapReject}
-                onQuantityChange={setAsmExtraCapReject}
-                className={cn(inputClass, 'font-mono')}
-              />
-            </div>
-          </div>
-
-          <ScrapEditor items={data.items} entries={asmScrap} onChange={setAsmScrap} />
-
-          <ProductionStockChecklist lines={asmConsumptionLines} availableItems={availableItems} />
-        </Card>
-
-        <Card className="min-w-0 space-y-4 p-4 sm:p-5 lg:col-span-5">
-          <h2 className="text-[15px] font-semibold text-[#111114] dark:text-white">
-            Assembly Posting Preview
-          </h2>
-
-          <div className="rounded-xl border border-[#EBEBF0] dark:border-[#262833] p-3.5 space-y-2 text-xs tabular-nums">
-            <div className="flex justify-between">
-              <span className="text-[#71717A]">Wound Motors &amp; Parts Out</span>
-              <span className="font-mono font-semibold text-[var(--erp-danger)]">
-                −{asmConsumptionLines.length} SKUs ({formatPKR(asmCosting.materialCost)})
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#71717A]">
-                Direct Assembly Theka ({asmGoodFans} × PKR {asmPieceRate})
-              </span>
-              <span className="font-mono font-semibold text-[var(--accent-ink)]">
-                +{formatPKR(asmCosting.directLaborCost)}
-              </span>
-            </div>
-            <div className="flex justify-between pt-2 border-t border-[#EBEBF0] dark:border-[#242630]">
-              <span className="font-semibold text-[var(--erp-success)]">
-                Finished Fans Entering Store
-              </span>
-              <span className="font-mono font-semibold text-[var(--erp-success)]">
-                +{asmGoodFans} units
-              </span>
-            </div>
-            {asmScrap.length > 0 && <div className="flex justify-between">
-              <span className="text-[#71717A]">Less: Recoverable Scrap Credit</span>
-              <span className="font-mono text-[var(--erp-success)]">−{formatPKR(asmCosting.scrapCredit)}</span>
-            </div>}
-            <div className="flex justify-between text-sm font-semibold pt-1">
-              <span>Finished Fan Unit Cost</span>
-              <span className="font-mono">{formatPKR(asmCosting.unitOutputCost)}</span>
-            </div>
-          </div>
-
-          {hasShortage && (
-            <div className="flex items-start gap-2 rounded-xl bg-[var(--erp-danger-soft)] p-3 text-xs text-[var(--erp-danger)]">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>Some components are short. Check the highlighted rows before posting.</span>
-            </div>
-          )}
-
-          {notesField}
-          {correctionField}
-        </Card>
+  return <Modal open onClose={onClose} expandable maxWidth="max-w-6xl"
+    title={isWinding ? 'Record motor winding' : 'Record fan assembly'}
+    subtitle={batchNumber + ' · ' + date}
+    footer={<div className="flex flex-wrap items-center justify-end gap-2">
+      {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)]">{error}</p>}
+      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+      <button type="button" className={secondaryBtnClass} disabled={!canSave} onClick={() => submit('draft')}>Save draft</button>
+      <button type="button" className={secondaryBtnClass} disabled={!canSave} onClick={() => submit('pending_approval')}>Submit for approval</button>
+      {perms.canApproveProduction && <button type="button" className={primaryBtnClass} disabled={!canSave} onClick={() => submit('posted')}>Post production</button>}
+    </div>}>
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="space-y-1 text-sm font-medium"><span className="block">Fan family {isWinding ? '(optional)' : ''}</span>
+          <select className={inputClass} value={family} onChange={event => { setFamily(event.target.value as FanFamily | ''); selectOutput(''); }}>
+            <option value="">{isWinding ? 'All motor models' : 'Choose a fan family'}</option>
+            {Object.entries(FAN_FAMILIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select></label>
+        <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor / stator model' : 'Fan model / variant'}</label>
+          <SearchableDropdown id="production-output" value={output} onChange={selectOutput}
+            placeholder={isWinding ? 'Choose a motor or stator' : family ? 'Choose a fan model' : 'Choose a family first'}
+            options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku }))} /></div>
+        <div className="space-y-1"><label htmlFor="production-crew" className="block text-sm font-medium">Crew</label>
+          <SearchableDropdown id="production-crew" value={crewId} onChange={setCrewId} placeholder="Choose a crew"
+            options={crewOptions.map(item => ({ value: item.id, label: item.name }))} /></div>
       </div>
-    </Modal>
-  );
+      {output && (!bom || recipeIssue) && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
+        <span>{recipeIssue ?? 'No approved recipe is effective for this item.'}</span>
+        <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('catalog', 'boms', { selectedId: output }); }}>Open BOMs</button>
+      </div>}
+      {pinnedMismatch && confirmedRecipe !== bom?.id && <div className="space-y-2 text-sm">
+        <p>The recipe saved on this draft differs from the effective revision. Review and enter the materials again.</p>
+        <button className={secondaryBtnClass} onClick={() => { setMaterialEntries({}); setConfirmedRecipe(bom?.id ?? ''); }}>Use effective revision</button>
+      </div>}
+      {activeRecipe && <>
+        <div className="grid items-end gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 sm:grid-cols-4">
+          <div className="text-sm"><span className="block text-xs">BOM revision</span><strong>{activeRecipe.code} · {activeRecipe.revision}</strong></div>
+          <label className="space-y-1 text-sm"><span className="block">Accepted {isWinding ? 'motors / stators' : 'fans'}</span>
+            <QuantityInput value={good} min="0" step="1" onQuantityChange={setGood} className={inputClass} /></label>
+          <label className="space-y-1 text-sm"><span className="block">Rejected units</span>
+            <QuantityInput value={rejects} min="0" step="1" onQuantityChange={setRejects} className={inputClass} /></label>
+          {isWinding && <label className="space-y-1 text-sm"><span className="block">Planned output</span>
+            <input type="number" min="1" step="1" value={planned ?? ''} placeholder={String(good + rejects)} className={inputClass}
+              onChange={event => setPlanned(event.target.value ? Number(event.target.value) : undefined)} /></label>}
+        </div>
+        <section className="overflow-x-auto rounded-lg border border-[var(--erp-card-border)]">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead><tr>{['Component', 'BOM quantity', 'Issue / return', 'Net used', 'Available / shortage'].map(label =>
+              <th key={label} scope="col" className="p-3 text-xs font-medium">{label}</th>)}</tr></thead>
+            <tbody className="divide-y divide-[var(--erp-card-border)]">{lines.map((line, index) => {
+              const item = items[line.itemId];
+              const method = activeRecipe.lines[index].consumptionMode;
+              const used = roundQuantity(line.actualQty + line.extraRejectedQty, line.unit);
+              const available = availableStock(item);
+              const sources = itemKind(item) === 'wire' || itemKind(item) === 'motor' ? data.stockMovements.filter(move =>
+                move.itemId === item.id && move.direction === 'in' && move.date <= date && !move.sourceRef.endsWith(' (REV)') &&
+                (move.sourceType === 'goods_receipt' || move.sourceType === 'motor_winding') &&
+                !data.productionRuns.some(run => run.batchNumber === move.sourceRef && run.status === 'reversed')) : [];
+              return <tr key={line.itemId}>
+                <td className="p-3"><strong>{item.name}</strong><div className="text-xs">{item.sku}</div>
+                  {sources.length > 0 && <select aria-label={'Source lot for ' + item.name} className={inputClass + ' mt-1 text-xs'} value={line.receiptRef ?? ''}
+                    onChange={event => changeLine(line.itemId, 'receiptRef', event.target.value || undefined)}>
+                    <option value="">Link source receipt / batch</option>
+                    {sources.map(move => <option key={move.id} value={move.sourceRef}>{move.sourceRef}{move.lot ? ' · ' + move.lot : ''}</option>)}
+                  </select>}</td>
+                <td className="p-3">{formatQty(line.proposedQty, line.unit)}</td>
+                <td className="p-3">{method === 'auto_backflush' ? inputQuantity(line, 'extraRejectedQty', 'Extra used') :
+                  <div className="grid grid-cols-2 gap-2">{inputQuantity(line, 'issuedQty', 'Issued')}{inputQuantity(line, 'returnedQty', 'Returned')}</div>}</td>
+                <td className="p-3">{formatQty(used, line.unit)}</td>
+                <td className="p-3">{formatQty(available, line.unit)}
+                  {used > available + 1e-9 && <div><StockShortage itemName={item.name} required={used} onHand={available} unit={line.unit} /></div>}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </section>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span className="block">Material variance reason</span>
+            <input className={inputClass} value={varianceReason} onChange={event => setVarianceReason(event.target.value)} placeholder="Required for extra use or material variance outside the recipe" /></label>
+          <label className="space-y-1 text-sm"><span className="block">Batch notes</span>
+            <input className={inputClass} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+        </div>
+        <ScrapEditor items={data.items} entries={scrap} onChange={setScrap} />
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
+          {isWinding && <span>Wire expected <strong>{formatQty(wirePlanned, 'kg')}</strong> · Net used <strong>{formatQty(wireNet, 'kg')}</strong> · Variance <strong>{formatQty(roundQuantity(wireNet - wirePlanned, 'kg'), 'kg')}</strong></span>}
+          {perms.canViewUnitCosts && <span>Estimated unit cost <strong>{formatPKR(cost.unitOutputCost)}</strong></span>}
+          {pieceRate <= 0 && <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('hr_payroll', 'piece_rates'); }}>Set effective piece rate before posting</button>}
+        </div>
+      </>}
+    </div>
+  </Modal>;
 }
 
 export function ProductionView() {
@@ -883,23 +341,15 @@ function ProductionRegister() {
   const [runFilter, setRunFilter] = useState(route.filter ?? 'all');
   const [entry, setEntry] = useState<{ stage: ProductionRun['stage']; editing?: ProductionRun } | null>(() => {
     const run = stage && data.productionRuns.find(batch => batch.id === route.selectedId && batch.stage === stage);
-    return run && (canEditProduction(run) || (run.status === 'posted' && perms.canApproveProduction))
+    return run && canEditProduction(run)
       ? { stage: run.stage, editing: run } : null;
   });
   const [notesEntry, setNotesEntry] = useState<{ run: ProductionRun; limitation?: string } | null>(null);
 
   function openBatchEditor(run: ProductionRun) {
-    if (run.status === 'reversed' || (run.status === 'posted' && !perms.canApproveProduction)) {
-      setNotesEntry({ run, limitation: run.status === 'reversed' ? 'The batch has been reversed. You can still update its notes.' : 'You can update the notes. A production approver can correct quantities.' });
+    if (!canEditProduction(run)) {
+      setNotesEntry({ run, limitation: 'Posted quantities are preserved. Reverse the batch before entering a replacement.' });
       return;
-    }
-    if (run.status === 'posted') {
-      try {
-        productionCorrectionBase(data, run);
-      } catch (error) {
-        setNotesEntry({ run, limitation: error instanceof Error ? error.message + ' You can still update the batch notes.' : undefined });
-        return;
-      }
     }
     setEntry({ stage: run.stage, editing: run });
   }

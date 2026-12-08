@@ -70,7 +70,23 @@ export type SubPageId =
   | 'approval_rules'
   | 'accounting_periods';
 
-export type BaseUnit = 'kg' | 'pcs' | 'unit' | 'set';
+export type BaseUnit = 'kg' | 'pcs' | 'unit' | 'set' | 'm' | 'L';
+
+export type ItemKind = 'fan' | 'motor' | 'wire' | 'component' | 'consumable' | 'packaging' | 'scrap';
+export type FanFamily = 'ceiling' | 'bracket' | 'pedestal' | 'table' | 'exhaust' | 'box_louver' | 'false_ceiling' | 'circomatic';
+
+export interface ItemProfile {
+  kind: ItemKind;
+  subtype: string;
+  fanFamily?: FanFamily;
+  tracking: 'none' | 'lot' | 'spool' | 'serial';
+  location: string;
+  specs: Record<string, string>;
+  purchasePack?: { name: string; quantity: number };
+  supplierReference?: string;
+  barcode?: string;
+  compatibleFanIds?: string[];
+}
 
 export type ItemRole =
   | 'raw_material'
@@ -89,9 +105,11 @@ export interface CatalogItem {
   baseUnit: BaseUnit;
   status: ItemStatus;
   onHand: number;
+  heldQty?: number;
   weightedAvgCost: number; // PKR per baseUnit
   reorderLevel: number;
   specNote?: string;
+  profile?: ItemProfile;
 }
 
 export type ConsumptionMode = 'measured_weight' | 'actual_issue' | 'auto_backflush';
@@ -153,6 +171,8 @@ export interface GoodsReceipt {
   grossWeightKg?: number;
   tareWeightKg?: number;
   measuredNetWeightKg?: number;
+  supplierLot?: string;
+  spoolCount?: number;
   vehicleNumber?: string;
   driverName?: string;
   unitPrice: number;
@@ -200,6 +220,8 @@ export type MovementSource =
   | 'fan_assembly'
   | 'sales_invoice'
   | 'sales_return'
+  | 'quality_hold'
+  | 'quality_release'
   | 'scrap_adjustment';
 
 export interface StockMovement {
@@ -215,6 +237,9 @@ export interface StockMovement {
   sourceRef: string;
   notes: string;
   averageCostBefore?: number;
+  productionRunId?: string;
+  bomId?: string;
+  lot?: string;
 }
 
 export type ProductionStatus = 'draft' | 'pending_approval' | 'posted' | 'reversed';
@@ -226,6 +251,9 @@ export interface ProductionConsumptionLine {
   extraRejectedQty: number;
   unit: BaseUnit;
   unitCost: number;
+  issuedQty?: number;
+  returnedQty?: number;
+  receiptRef?: string;
 }
 
 export interface ProductionRun {
@@ -252,6 +280,7 @@ export interface ProductionRun {
   unitOutputCost: number;
   status: ProductionStatus;
   notes?: string;
+  varianceReason?: string;
 }
 
 export interface ProductionScrapLine {
@@ -543,7 +572,7 @@ export interface JournalEntry {
   date: string;
   sourceRef: string;
   description: string;
-  category: 'sales' | 'cogs' | 'production' | 'purchasing' | 'payroll' | 'expense' | 'receipt';
+  category: 'sales' | 'cogs' | 'production' | 'purchasing' | 'payroll' | 'expense' | 'receipt' | 'adjustment';
   lines: JournalLine[];
 }
 

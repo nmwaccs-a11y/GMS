@@ -8,7 +8,8 @@ import { useErp } from '@/lib/erp-store';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate } from '@/lib/procurement';
 import { purchaseMoney as money } from '@/lib/print-purchase';
-import type { BaseUnit, CatalogItem, MovementSource, StockMovement } from '@/lib/erp-types';
+import type { CatalogItem, MovementSource, StockMovement } from '@/lib/erp-types';
+import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, availableStock, fanFamily, itemKind } from '@/lib/item-master';
 import { Card, EmptyState, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { cn } from '@/lib/utils';
@@ -16,12 +17,9 @@ import { StockAdjustmentsView } from './StockAdjustmentsView';
 
 const stockTabs = [
   { id: 'all', label: 'All stock', description: 'Current quantities and reorder levels for catalog items.' },
-  { id: 'finished_good', label: 'Finished fans', description: 'Assembled ceiling fans available for sale.' },
-  { id: 'raw_material', label: 'Raw materials', description: 'Copper wire and components used in winding and assembly.' },
-  { id: 'subassembly', label: 'Wound motors', description: 'Internal assemblies available for fan production.' },
-  { id: 'packaging', label: 'Packaging', description: 'Cartons and packing supplies on hand.' },
-  { id: 'recoverable_scrap', label: 'Recoverable scrap', description: 'Scrap separated for recovery and reuse.' },
+  ...Object.entries(ITEM_KINDS).map(([id, config]) => ({ id, label: config.label, description: 'Current stock and units for this category.' })),
   { id: 'valuation', label: 'Valuation', description: 'Stock value at each item’s current weighted average cost.' },
+  { id: 'quality_hold', label: 'Quality hold', description: 'Items excluded from available stock pending inspection.' },
   { id: 'movements', label: 'Stock movements', description: 'Trace stock receipts, production, sales, returns, and adjustments.' },
 ];
 
@@ -32,16 +30,17 @@ const sourceLabels: Record<MovementSource, string> = {
   fan_assembly: 'Fan assembly',
   sales_invoice: 'Sales invoices',
   sales_return: 'Customer returns',
+  quality_hold: 'Placed on quality hold',
+  quality_release: 'Released from quality hold',
   scrap_adjustment: 'Stock adjustments',
 };
 const partySources: ReadonlySet<MovementSource> = new Set(['goods_receipt', 'purchase_return', 'sales_invoice', 'sales_return']);
 const movementOptions = [{ value: 'all', label: 'All movement types' }, { value: 'party', label: 'Supplier and customer movements' },
   ...Object.entries(sourceLabels).map(([value, label]) => ({ value, label }))];
-const unitLabels: Record<BaseUnit, string> = { kg: 'Kilograms', pcs: 'Pieces', unit: 'Units', set: 'Sets' };
 const muted = 'text-sm text-[#62626B] dark:text-[#A1A1AA]';
 
-const isLow = (item: CatalogItem) => item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
-const isPackaging = (item: CatalogItem) => item.role === 'raw_material' && item.category.trim().toLowerCase() === 'packaging';
+const isLow = (item: CatalogItem) => item.reorderLevel > 0 && availableStock(item) <= item.reorderLevel;
+const stockLocation = (item: CatalogItem) => item.profile?.location ?? ITEM_KINDS[itemKind(item)].location;
 
 function InventoryTable({ columns, rows, empty, footer }: {
   columns: string[];
@@ -69,6 +68,8 @@ export function InventoryView() {
   const { data, route, navigate, role } = useErp();
   const canViewCost = getRolePermissions(role).canViewUnitCosts;
   const [search, setSearch] = useState('');
+  const [family, setFamily] = useState('all');
+  const [location, setLocation] = useState('all');
   const today = factoryDate();
   const monthStart = today.slice(0, 7) + '-01';
   const items = new Map(data.items.map(item => [item.id, item]));
@@ -78,12 +79,15 @@ export function InventoryView() {
   const fromProduction = (move: (typeof scrap)[number]) => move.sourceType === 'motor_winding' || move.sourceType === 'fan_assembly';
   const scrapRecovered = scrap.filter(fromProduction).reduce((sum, move) => sum + (move.direction === 'in' ? move.quantity : -move.quantity), 0);
   const scrapIssued = scrap.filter(move => move.direction === 'out' && !fromProduction(move)).reduce((sum, move) => sum + move.quantity, 0);
-  const copperReceived = monthly.filter(move => move.sourceType === 'goods_receipt' && move.direction === 'in' &&
-    items.get(move.itemId)?.category === 'Copper & Winding' && items.get(move.itemId)?.role === 'raw_material')
+  const copperReceived = monthly.filter(move => {
+    const item = items.get(move.itemId);
+    return move.sourceType === 'goods_receipt' && move.direction === 'in' && item && itemKind(item) === 'wire';
+  })
     .reduce((sum, move) => sum + move.quantity, 0);
 
   const movementTab = route.subpage === 'stock_movements';
-  const requested = stockTabs.find(entry => entry.id === route.filter && entry.id !== 'movements');
+  const oldFilter: Record<string, string> = { finished_good: 'fan', subassembly: 'motor', raw_material: 'component', recoverable_scrap: 'scrap' };
+  const requested = stockTabs.find(entry => entry.id === (oldFilter[route.filter ?? ''] ?? route.filter) && entry.id !== 'movements');
   const tab = movementTab ? 'movements' : requested && (requested.id !== 'valuation' || canViewCost) ? requested.id : 'all';
   const section = stockTabs.find(entry => entry.id === tab)!;
   const lowOnly = !movementTab && route.filter === 'low_stock';
@@ -99,6 +103,9 @@ export function InventoryView() {
   const customers = new Map(data.dealers.map(entry => [entry.id, entry.name]));
   const receipts = new Map(data.goodsReceipts.map(entry => [entry.grnNumber, entry]));
   const invoices = new Map(data.salesInvoices.map(entry => [entry.invoiceNumber, entry]));
+  const recipes = new Map(data.boms.map(entry => [entry.id, entry]));
+  const production = new Map(data.productionRuns.map(entry => [entry.batchNumber, entry]));
+  const locationOptions = [...new Set(data.items.map(stockLocation))].sort();
   function movementParty(move: StockMovement) {
     if (move.sourceType === 'goods_receipt') return suppliers.get(receipts.get(move.sourceRef)?.supplierId ?? '');
     if (move.sourceType === 'purchase_return') {
@@ -117,14 +124,15 @@ export function InventoryView() {
   const stock = movementTab ? [] : data.items.filter(item => {
     if (lowOnly && !isLow(item)) return false;
     if (activeOnly && item.status !== 'active') return false;
-    if (tab === 'packaging' && !isPackaging(item)) return false;
-    if (tab === 'raw_material' && isPackaging(item)) return false;
-    if (tab !== 'packaging' && tab !== 'valuation' && tab !== 'all' && item.role !== tab) return false;
-    return matches(item.sku, item.name, item.category, item.specNote);
+    if (tab === 'quality_hold' && !(item.heldQty && item.heldQty > 0)) return false;
+    if (tab !== 'quality_hold' && tab !== 'valuation' && tab !== 'all' && itemKind(item) !== tab) return false;
+    if (family !== 'all' && fanFamily(item) !== family) return false;
+    if (location !== 'all' && stockLocation(item) !== location) return false;
+    return matches(item.sku, item.name, item.category, item.specNote, ...Object.values(item.profile?.specs ?? {}));
   });
   const moves = movementTab ? data.stockMovements.map(move => ({ move, party: movementParty(move) }))
     .filter(({ move, party }) => (source === 'all' || move.sourceType === source || (source === 'party' && partySources.has(move.sourceType)))
-      && matches(items.get(move.itemId)?.sku, items.get(move.itemId)?.name, move.sourceRef, move.notes, party, sourceLabels[move.sourceType]))
+      && matches(items.get(move.itemId)?.sku, items.get(move.itemId)?.name, move.sourceRef, move.notes, move.lot, party, sourceLabels[move.sourceType]))
     .sort((a, b) => b.move.date.localeCompare(a.move.date)) : [];
   const valuation = tab === 'valuation' && canViewCost;
   const metrics = [
@@ -132,7 +140,7 @@ export function InventoryView() {
       detail: 'At weighted average cost', icon: Calculator, action: () => selectStock('valuation') }] : []),
     { label: 'Active items', value: formatQty(data.items.filter(item => item.status === 'active').length), detail: 'Active catalog items', icon: Layers3, action: () => selectStock('active_items') },
     { label: 'Low stock', value: formatQty(lowStock.length), detail: 'At or below reorder level', icon: AlertTriangle, action: () => selectStock('low_stock'), critical: lowStock.length > 0 },
-    { label: 'Production scrap recovered this month', value: formatQty(scrapRecovered, 'kg'), detail: 'By weight, net of production reversals', icon: Recycle, action: () => selectStock('recoverable_scrap') },
+    { label: 'Production scrap recovered this month', value: formatQty(scrapRecovered, 'kg'), detail: 'By weight, net of production reversals', icon: Recycle, action: () => selectStock('scrap') },
   ];
 
   if (route.subpage === 'scrap_adjustments') {
@@ -160,7 +168,11 @@ export function InventoryView() {
       <span className={muted}>Recoverable scrap issued <strong className="text-[#111114] dark:text-white">{formatQty(scrapIssued, 'kg')}</strong></span>
     </Card>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <PageTabs tabs={stockTabs.filter(entry => entry.id !== 'valuation' || canViewCost)} active={tab} onChange={openTab} />
+      <PageTabs tabs={stockTabs.filter(entry => entry.id !== 'valuation' || canViewCost)} active={tab} onChange={id => {
+        setFamily('all');
+        setLocation('all');
+        openTab(id);
+      }} />
       <div className="relative w-full sm:max-w-52">
         <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-[#71717A]" aria-hidden="true" />
         <input type="search" aria-label="Search inventory" placeholder="Search inventory"
@@ -176,6 +188,14 @@ export function InventoryView() {
         {(lowOnly || activeOnly) && <button type="button" className={secondaryBtnClass} onClick={() => selectStock()}>Show all stock</button>}
         {movementTab && <SearchableDropdown aria-label="Movement type" className="w-full sm:w-60" value={source} options={movementOptions}
           onChange={value => selectMovements(value)} />}
+        {!movementTab && <div className="flex flex-wrap gap-2">
+          {(tab === 'all' || tab === 'fan' || tab === 'valuation') && <select aria-label="Filter by fan family" className={inputClass + ' w-auto'} value={family} onChange={event => setFamily(event.target.value)}>
+            <option value="all">All families</option>{Object.entries(FAN_FAMILIES).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+          </select>}
+          <select aria-label="Filter by default stock location" className={inputClass + ' w-auto'} value={location} onChange={event => setLocation(event.target.value)}>
+            <option value="all">All locations</option>{locationOptions.map(value => <option key={value}>{value}</option>)}
+          </select>
+        </div>}
       </div>
       {!movementTab && <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit item" choices={stock.map(item => ({ collection: 'items', id: item.id, label: item.sku, detail: item.name }))} />}
       {movementTab ? <InventoryTable
@@ -184,25 +204,35 @@ export function InventoryView() {
         rows={moves.map(({ move, party }) => {
           const item = items.get(move.itemId);
           const purchaseLink = move.sourceType === 'goods_receipt' || move.sourceType === 'purchase_return';
+          const batch = production.get(move.sourceRef.replace(/ \(REV\)$/, ''));
+          const recipe = recipes.get(move.bomId ?? batch?.bomId ?? '');
           return { id: move.id, cells: [
             <span key="date" className="whitespace-nowrap">{move.date}</span>,
             <div key="item"><span className="font-medium">{item?.name ?? move.itemId}</span><div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{item?.sku}</div></div>,
             sourceLabels[move.sourceType],
             purchaseLink ? <button key="ref" type="button" className="whitespace-nowrap underline underline-offset-4" onClick={() =>
-              navigate('purchasing', move.sourceType === 'goods_receipt' ? 'goods_receipts' : 'debit_notes', { selectedId: move.sourceRef })}>{move.sourceRef}</button> : move.sourceRef,
+              navigate('purchasing', move.sourceType === 'goods_receipt' ? 'goods_receipts' : 'debit_notes', { selectedId: move.sourceRef })}>{move.sourceRef}</button>
+              : batch ? <div key="batch"><button className="underline underline-offset-4" type="button"
+                onClick={() => navigate('production', 'production_runs', { selectedId: batch.id })}>{move.sourceRef}</button>
+                {recipe && <div className="text-xs">{recipe.code} · {recipe.revision}</div>}</div> : move.sourceRef,
             party ?? '—',
             <span key="qty" className={cn('whitespace-nowrap font-medium', move.direction === 'in' ? 'text-[var(--erp-success)]' : 'text-[var(--erp-danger)]')}>
               {move.direction === 'in' ? '+' : '−'}{formatQty(move.quantity, move.unit)}
             </span>,
-            ...(canViewCost ? [money(move.totalValue)] : []), move.notes,
+            ...(canViewCost ? [money(move.totalValue)] : []),
+            <div key="notes">{move.notes}{move.lot && <div className="text-xs">Lot / receipt: {move.lot}</div>}</div>,
           ] };
         })} /> :
-        <InventoryTable columns={['Item code', 'Item', 'On hand', 'Unit of measure', ...(valuation ? ['Average unit cost', 'Stock value'] : ['Reorder level', 'Status'])]}
+        <InventoryTable columns={['Item code', 'Item', 'Default location', 'On hand', 'Available', 'On hold', 'Unit of measure', ...(valuation ? ['Average unit cost', 'Stock value'] : ['Reorder level', 'Status'])]}
           empty="No matching inventory items" rows={stock.map(item => ({ id: item.id, cells: [
             <strong key="code" className="whitespace-nowrap">{item.sku}</strong>,
-            <div key="item"><span className="font-medium">{item.name}</span><div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{item.specNote || item.category}</div></div>,
+            <div key="item"><button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => navigate('catalog', 'items', { selectedId: item.id })}>{item.name}</button>
+              <div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{ITEM_KINDS[itemKind(item)].label} · {item.profile?.specs.model || item.specNote || item.category}</div></div>,
+            stockLocation(item),
             <span key="on-hand" className={cn((isLow(item) || (item.status === 'active' && item.onHand <= 0)) && 'font-semibold text-[var(--erp-danger)]')}>{formatQty(item.onHand)}</span>,
-            unitLabels[item.baseUnit],
+            formatQty(availableStock(item)),
+            formatQty(item.heldQty ?? 0),
+            UNIT_LABELS[item.baseUnit],
             ...(valuation ? [money(item.weightedAvgCost), money(item.onHand * item.weightedAvgCost)] :
               [item.reorderLevel > 0 ? formatQty(item.reorderLevel) : '—',
                 <StatusLabel key="status" status={isLow(item) ? 'low_stock' : item.status === 'active' && item.onHand <= 0 ? 'out_of_stock' : item.status}

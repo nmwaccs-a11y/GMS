@@ -2,6 +2,7 @@ import type { ErpSeedData } from './erp-seed';
 import type { GoodsReceipt, JournalEntry, PurchaseInvoice, PurchaseReturn, SalesReturn, UserRole } from './erp-types';
 import { computeWeightedAverageCost } from './erp-engine';
 import { checkDate, factoryDate, orderProgress, purchaseAccounts, purchaseReturnCredit, receiptAmount, receiptInvoice, receiptReturns } from './procurement';
+import { availableStock, isPurchasable, roundQuantity, stockAsset, validQuantity } from './item-master';
 import { applyJournalDelta } from './journal-balances';
 import { invoiceBalance, returnAmounts, salesAmount } from './sales';
 
@@ -66,7 +67,7 @@ export function entryEditor(data: ErpSeedData, collection: EditableCollection, i
   if (!canAccessEntryCollection(collection, role)) return;
   const records: readonly RecordEntry[] = data[collection] ?? [];
   const record = records.find(entry => getIdentity(entry) === id);
-  if (!record || (collection === 'stockMovements' && (!('sourceType' in record) || record.sourceType !== 'scrap_adjustment'))) return;
+  if (!record || (collection === 'stockMovements' && (!('sourceType' in record) || !['scrap_adjustment', 'quality_hold', 'quality_release'].includes(record.sourceType)))) return;
   if (collection === 'productionRuns' && (!('batchNumber' in record) || record.status !== 'posted' && record.status !== 'reversed')) return;
   if (collection === 'thekaLines' || collection === 'thekaExceptions') return;
   const [title, configured] = definitions[collection];
@@ -78,7 +79,7 @@ export function entryEditor(data: ErpSeedData, collection: EditableCollection, i
     limitation = 'The unit price is recorded on linked receipts. Changes to the ordered quantity must cover the amount already received.';
   }
   if (collection === 'purchaseOrders' && !linkedReceipt && 'supplierId' in record && 'itemId' in record) {
-    const materials = data.items.filter(item => item.id === record.itemId || (item.role === 'raw_material' && item.status === 'active'));
+    const materials = data.items.filter(item => item.id === record.itemId || (isPurchasable(item) && item.status === 'active'));
     fields = [
       field('supplierId', 'Supplier', { options: data.suppliers.map(supplier => supplier.id),
         optionLabels: Object.fromEntries(data.suppliers.map(supplier => [supplier.id, supplier.name])) }),
@@ -87,11 +88,15 @@ export function entryEditor(data: ErpSeedData, collection: EditableCollection, i
       date('date', 'Order date'), ...configured,
     ];
   }
+  if (collection === 'items' && 'profile' in record && record.profile) {
+    fields = configured.filter(field => field.key !== 'category');
+  }
   if (collection === 'stockMovements' && 'sourceRef' in record) {
     const index = data.stockMovements.findIndex(move => move.id === id);
-    if (data.stockMovements.some((move, i) => move.itemId === record.itemId && (i < index || move.date > record.date))) {
+    if (record.sourceType !== 'scrap_adjustment' || linkedJournal(data, record.sourceRef) ||
+      data.stockMovements.some((move, i) => move.itemId === record.itemId && (i < index || move.date > record.date))) {
       fields = configured.filter(field => field.key === 'notes');
-      limitation = 'Later stock movements exist. Post a new stock adjustment to correct the quantity.';
+      limitation = 'Post a new adjustment to correct stock or quality hold quantities.';
     }
   }
   if (collection === 'goodsReceipts' && 'grnNumber' in record && 'receivedQty' in record) {
@@ -116,7 +121,7 @@ export function entryEditor(data: ErpSeedData, collection: EditableCollection, i
       limitation = 'This older record has no matching posting for correcting its amount here.';
     }
   }
-  if (collection === 'productionRuns') limitation = 'Use Edit batch to correct quantities when the stock and payroll history allows it.';
+  if (collection === 'productionRuns') limitation = 'Reverse the batch and post a replacement to correct quantities.';
   if (collection === 'purchaseInvoices') limitation = 'Use a line pencil to correct eligible amounts. Each line shows any limits on editing.';
   if (collection === 'purchaseReturns' || collection === 'salesReturns') {
     limitation = 'This form corrects document details. Posted quantities and amounts are linked to stock or balances.';
@@ -155,7 +160,7 @@ function receiptPosting(data: ErpSeedData, receipt: GoodsReceipt, invoiceId?: st
   const journal = linkedJournal(data, receipt.grnNumber);
   const item = data.items.find(item => item.id === receipt.itemId);
   if (journal?.category !== 'purchasing' || !simpleJournal(journal, movement.totalValue) ||
-      !journal.lines.some(line => line.accountCode === purchaseAccounts.inventory.accountCode && line.debit === movement.totalValue) ||
+      !journal.lines.some(line => item && line.accountCode === stockAsset(item).accountCode && line.debit === movement.totalValue) ||
       !journal.lines.some(line => line.accountCode === purchaseAccounts.accrual.accountCode && line.credit === movement.totalValue) ||
       !item || item.onHand < receipt.receivedQty) return;
   return { movement, journal, item };
@@ -192,21 +197,20 @@ function correctReceiptLine(data: ErpSeedData, receipt: GoodsReceipt, change: Re
   const posting = permissions.quantity && receiptPosting(data, receipt, invoice?.id);
   if (!posting || (!permissions.rate && rate !== receipt.unitPrice)) throw new Error('This receipt line has linked stock or order activity that locks the correction.');
   const { item, journal, movement } = posting;
-  if (!Number.isFinite(quantity) || quantity <= 0 || salesAmount(quantity) !== quantity ||
-      (item.baseUnit !== 'kg' && !Number.isSafeInteger(quantity))) throw new Error('Enter a valid positive receipt quantity.');
+  if (quantity <= 0 || !validQuantity(quantity, item.baseUnit)) throw new Error('Enter a valid positive receipt quantity.');
   if (!Number.isFinite(rate) || rate <= 0 || rate !== salesAmount(rate) || !Number.isFinite(costs) || costs < 0 || costs !== salesAmount(costs)) {
     throw new Error('Enter a valid receipt rate and receiving costs.');
   }
   const weighed = receipt.grossWeightKg !== undefined && receipt.tareWeightKg !== undefined;
   if (weighed && (gross === undefined || tare === undefined || !Number.isFinite(gross) || !Number.isFinite(tare) ||
-      tare < 0 || gross !== salesAmount(gross) || tare !== salesAmount(tare) || salesAmount(gross - tare) !== quantity)) {
+      !validQuantity(gross, 'kg') || !validQuantity(tare, 'kg') || roundQuantity(gross - tare, 'kg') !== quantity)) {
     throw new Error('The net weight must match the gross and empty-container weights.');
   }
   const order = receiptOrder(data, receipt);
-  if (order && quantity > salesAmount(orderProgress(data, order).remaining + receipt.receivedQty)) {
+  if (order && quantity > roundQuantity(orderProgress(data, order).remaining + receipt.receivedQty, item.baseUnit)) {
     throw new Error('The corrected delivery exceeds the remaining purchase order quantity.');
   }
-  const existingQty = salesAmount(item.onHand - receipt.receivedQty);
+  const existingQty = roundQuantity(item.onHand - receipt.receivedQty, item.baseUnit);
   const existingWac = movement.averageCostBefore ?? (existingQty > 0
     ? Math.max(0, salesAmount((item.onHand * item.weightedAvgCost - movement.totalValue) / existingQty)) : movement.unitCost);
   const costing = computeWeightedAverageCost({ existingQty, existingWac, receivedQty: quantity, unitPrice: rate, landedCost: costs });
@@ -335,9 +339,8 @@ function correctPurchaseReturn(data: ErpSeedData, id: string, quantity: number, 
   const receipt = data.goodsReceipts.find(row => row.id === source.receiptId);
   const supplierId = source.manual?.partyId ?? receipt?.supplierId;
   if (!supplierId) throw new Error('The original supplier could not be found.');
-  const stockBefore = salesAmount(item.onHand + source.quantity);
-  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > stockBefore ||
-      (item.baseUnit === 'kg' ? salesAmount(quantity) !== quantity : !Number.isSafeInteger(quantity))) {
+  const stockBefore = roundQuantity(item.onHand + source.quantity, item.baseUnit);
+  if (quantity <= 0 || quantity > availableStock(item) + source.quantity || !validQuantity(quantity, item.baseUnit)) {
     throw new Error('Enter a valid quantity within the stock available for this return.');
   }
   const manual = source.manual && { ...source.manual, rate: rate ?? source.manual.rate };
@@ -345,7 +348,7 @@ function correctPurchaseReturn(data: ErpSeedData, id: string, quantity: number, 
     throw new Error('Enter a valid debit rate.');
   }
   const prior = receipt && receiptReturns({ ...data, purchaseReturns: data.purchaseReturns?.filter(row => row.id !== id) }, receipt);
-  if (receipt && prior && quantity > salesAmount(receipt.receivedQty - prior.quantity)) throw new Error('The return exceeds the remaining receipt quantity.');
+  if (receipt && prior && quantity > roundQuantity(receipt.receivedQty - prior.quantity, item.baseUnit)) throw new Error('The return exceeds the remaining receipt quantity.');
   const credit = manual ? salesAmount(manual.rate * quantity) : receipt && prior ? purchaseReturnCredit(receipt, prior, quantity) : NaN;
   const value = salesAmount(movement.unitCost * quantity);
   if (!Number.isFinite(credit) || credit < 0 || !Number.isFinite(value)) throw new Error('The corrected return amount is invalid.');
@@ -370,7 +373,7 @@ function correctPurchaseReturn(data: ErpSeedData, id: string, quantity: number, 
   const corrected: PurchaseReturn = source.manual && manual ? { ...source, ...patch, manual } : { ...source, ...patch };
   const updated = { ...data,
     purchaseReturns: data.purchaseReturns?.map(row => row.id === id ? corrected : row),
-    items: replace(data.items, row => row.id === item.id, { onHand: salesAmount(stockBefore - quantity) }),
+    items: replace(data.items, row => row.id === item.id, { onHand: roundQuantity(stockBefore - quantity, item.baseUnit) }),
     suppliers: replace(data.suppliers, row => row.id === supplierId && liability === purchaseAccounts.payable,
       { payableBalance: salesAmount((data.suppliers.find(row => row.id === supplierId)?.payableBalance ?? 0) - creditDelta) }),
     stockMovements: replace(data.stockMovements, row => row.id === movement.id,
@@ -416,7 +419,7 @@ export function applyEntryEdit(data: ErpSeedData, edit: EntryEdit, actor: Pick<E
     const item = data.items.find(entry => entry.id === (after.itemId ?? order.itemId));
     const quantity = Number(after.orderedQty);
     if (String(after.expectedDate) < String(after.date ?? order.date)) throw new Error('Expected delivery cannot precede the order date.');
-    if (quantity <= 0 || (item?.baseUnit !== 'kg' && !Number.isSafeInteger(quantity)) ||
+    if (quantity <= 0 || (!item || !validQuantity(quantity, item.baseUnit)) ||
         quantity < orderProgress(data, order).netReceived || Number(after.unitPrice ?? order.unitPrice) < 0) {
       throw new Error('Enter a valid quantity and price. The quantity must cover stock already received.');
     }
@@ -477,7 +480,7 @@ export function applyEntryEdit(data: ErpSeedData, edit: EntryEdit, actor: Pick<E
       const gross = after.grossWeightKg === undefined ? receipt.grossWeightKg : Number(after.grossWeightKg);
       const tare = after.tareWeightKg === undefined ? receipt.tareWeightKg : Number(after.tareWeightKg);
       next = correctReceiptLine(next, receipt, {
-        receiptId: receipt.id, quantity: after.receivedQty === undefined ? salesAmount(Number(gross) - Number(tare)) : Number(after.receivedQty),
+        receiptId: receipt.id, quantity: after.receivedQty === undefined ? roundQuantity(Number(gross) - Number(tare), 'kg') : Number(after.receivedQty),
         rate: Number(after.unitPrice ?? receipt.unitPrice), costs: Number(after.landedCost), gross, tare,
       }, actor.role);
     }
@@ -529,11 +532,11 @@ export function applyEntryEdit(data: ErpSeedData, edit: EntryEdit, actor: Pick<E
   if (collection === 'stockMovements' && after.quantity !== undefined) {
     const previous = data.stockMovements.find(byId)!;
     const item = data.items.find(item => item.id === previous.itemId);
-    if (!item || Number(after.quantity) <= 0 || (item.baseUnit !== 'kg' && !Number.isSafeInteger(after.quantity))) throw new Error('Enter a valid positive quantity.');
+    if (!item || Number(after.quantity) <= 0 || !validQuantity(Number(after.quantity), item.baseUnit)) throw new Error('Enter a valid positive quantity.');
     const oldDelta = previous.direction === 'in' ? previous.quantity : -previous.quantity;
     const newDelta = after.direction === 'in' ? Number(after.quantity) : -Number(after.quantity);
-    const onHand = salesAmount(item.onHand - oldDelta + newDelta);
-    if (onHand < 0 || salesAmount(item.onHand - oldDelta) < 0) throw new Error('This correction would take stock below zero. Record a new adjustment instead.');
+    const onHand = roundQuantity(item.onHand - oldDelta + newDelta, item.baseUnit);
+    if (onHand < (item.heldQty ?? 0) || roundQuantity(item.onHand - oldDelta, item.baseUnit) < 0) throw new Error('This correction would take stock below zero. Record a new adjustment instead.');
     next.items = replace(data.items, entry => entry.id === item.id, { onHand });
     next.stockMovements = replace(next.stockMovements, byId, { totalValue: Math.round(Number(after.quantity) * previous.unitCost) });
   }

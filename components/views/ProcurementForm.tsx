@@ -5,6 +5,7 @@ import { Plus, Printer } from 'lucide-react';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
+import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, validQuantity } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
 import { factoryDate, orderProgress, purchaseReturnCredit, receiptAmount, receiptBillingDetails, receiptInvoice, receiptReturns, type PurchaseAction, type PurchaseReturnInput } from '@/lib/procurement';
@@ -119,13 +120,13 @@ export function ProcurementForm({ form, onClose, onPreview }: {
     (manual ? manualItem : order?.itemId ?? receipt?.itemId ?? orderedItemId)));
   const remaining = order ? orderProgress(data, order).remaining : 0;
   const weighed = form.type === 'receive' && (receiptEdit ? receiptEdit.grossWeightKg !== undefined && receiptEdit.tareWeightKg !== undefined : item?.baseUnit === 'kg');
-  const net = Math.round((Number(gross) - Number(tare)) * 100) / 100;
+  const net = roundQuantity(Number(gross) - Number(tare), 'kg');
   const returns = receipt ? receiptReturns(data, receipt) : { quantity: 0, credit: 0 };
   const linkedInvoice = receipt && receiptInvoice(data, receipt);
   const minDate = (form.type === 'return' ? queued.map(line => line.earliest) : [order?.date, receipt?.date])
     .reduce<string>((latest, date) => date && date > latest ? date : latest, '');
   const queuedForItem = (itemId: string) => queued.reduce((sum, line) => sum + (line.itemId === itemId ? line.input.quantity : 0), 0);
-  const maxReturn = item ? Math.max(0, Math.round(Math.min(item.onHand - queuedForItem(item.id),
+  const maxReturn = item ? Math.max(0, Math.round(Math.min(availableStock(item) - queuedForItem(item.id),
     manual ? Infinity : (receipt?.receivedQty ?? 0) - returns.quantity) * 100) / 100) : 0;
   const returnReferences = form.type === 'return' && supplierId ? data.goodsReceipts.flatMap(entry => {
     if (entry.supplierId !== supplierId || entry.status !== 'posted' || queued.some(line => line.key === entry.id)
@@ -141,7 +142,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
   }) : [];
   const returnQuantity = Number(quantity);
   const validReturnQuantity = returnQuantity > 0 && returnQuantity <= maxReturn
-    && (item?.baseUnit === 'kg' ? Math.round(returnQuantity * 100) / 100 === returnQuantity : Number.isSafeInteger(returnQuantity));
+    && validQuantity(returnQuantity, item?.baseUnit ?? 'pcs');
   const typedReference = legacyReference.trim();
   const normalizedReference = typedReference.toLowerCase();
   const match = manual && Boolean(typedReference) && (
@@ -225,7 +226,8 @@ export function ProcurementForm({ form, onClose, onPreview }: {
       case 'receive':
         action = { kind: 'receive', date, orderId, quantity: weighed ? net : number('quantity'),
           gross: weighed ? Number(gross) : undefined, tare: weighed ? Number(tare) : undefined,
-          freight: number('freight'), notes: text('notes') };
+          freight: number('freight'), notes: text('notes'), supplierLot: text('supplierLot'),
+          spoolCount: text('spoolCount') ? number('spoolCount') : undefined };
         break;
       case 'invoice':
         action = { kind: 'invoice', date, receiptId: selectedReceiptId, supplierReference: text('reference') };
@@ -283,11 +285,11 @@ export function ProcurementForm({ form, onClose, onPreview }: {
             <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#EBEBF0] bg-[#F8F8FA] p-3 dark:border-[#262833] dark:bg-[#181A22] sm:grid-cols-[2fr_1fr_1fr]">
               <div className="col-span-2 min-w-0 sm:col-span-1">
                 <Field label="Raw material"><SearchableDropdown placeholder="Choose a material" value={orderedItemId} disabled={!!orderFields && !('itemId' in orderFields.values)} onChange={setOrderedItemId}
-                  options={data.items.filter(entry => entry.id === orderEdit?.itemId || (entry.role === 'raw_material' && entry.status === 'active')).map(entry => ({
+                  options={data.items.filter(entry => entry.id === orderEdit?.itemId || (isPurchasable(entry) && entry.status === 'active')).map(entry => ({
                     value: entry.id, label: entry.name, detail: entry.sku + ' · ' + entry.baseUnit,
                   }))} /></Field>
               </div>
-              <Field label={item ? 'Quantity (' + item.baseUnit + ')' : 'Quantity'}><input name="quantity" type="number" min={item?.baseUnit === 'kg' ? '0.01' : '1'} step={item?.baseUnit === 'kg' ? '0.01' : '1'} required className={inputClass}
+              <Field label={item ? 'Quantity (' + item.baseUnit + ')' : 'Quantity'}><input name="quantity" type="number" min={quantityStep(item?.baseUnit ?? 'pcs')} step={quantityStep(item?.baseUnit ?? 'pcs')} required className={inputClass}
                 value={orderQty} onChange={event => setOrderQty(event.target.value)} placeholder="0" /></Field>
               <Field label="Unit price (PKR)"><input name="rate" type="number" min="0.01" step="0.01" required className={inputClass}
                 value={orderRate} readOnly={!!orderFields && !('unitPrice' in orderFields.values)} onChange={event => setOrderRate(event.target.value)} placeholder="0.00" /></Field>
@@ -310,10 +312,15 @@ export function ProcurementForm({ form, onClose, onPreview }: {
             {(order || receiptEdit) && item && <>
               {weighed ?
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Gross weight (kg)"><input type="number" required min="0.01" step="0.01" value={gross} readOnly={editing && !canChangeReceiptQty} onChange={event => setGross(event.target.value)} className={inputClass} /></Field>
-                  <Field label="Empty container (kg)"><input type="number" required min="0" step="0.01" value={tare} readOnly={editing && !canChangeReceiptQty} onChange={event => setTare(event.target.value)} className={inputClass} /></Field>
+                  <Field label="Gross weight (kg)"><input type="number" required min="0.001" step="0.001" value={gross} readOnly={editing && !canChangeReceiptQty} onChange={event => setGross(event.target.value)} className={inputClass} /></Field>
+                  <Field label="Empty container (kg)"><input type="number" required min="0" step="0.001" value={tare} readOnly={editing && !canChangeReceiptQty} onChange={event => setTare(event.target.value)} className={inputClass} /></Field>
                 </div>
-               : <Field label={'Received quantity (' + item.baseUnit + ')'}><input type="number" required name="quantity" min={item.baseUnit === 'kg' ? '0.01' : '1'} max={editing ? undefined : remaining} step={item.baseUnit === 'kg' ? '0.01' : '1'} readOnly={editing && !canChangeReceiptQty} value={quantity} onChange={event => setQuantity(event.target.value)} className={inputClass} /></Field>}
+               : <Field label={'Received quantity (' + item.baseUnit + ')'}><input type="number" required name="quantity" min={quantityStep(item.baseUnit)} max={editing ? undefined : remaining} step={quantityStep(item.baseUnit)} readOnly={editing && !canChangeReceiptQty} value={quantity} onChange={event => setQuantity(event.target.value)} className={inputClass} /></Field>}
+              {!editing && <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Supplier lot / spool reference"><input className={inputClass} name="supplierLot" /></Field>
+                {itemKind(item) === 'wire' && <Field label="Spool count"><input className={inputClass} min="1" step="1" type="number" name="spoolCount" /></Field>}
+              </div>}
+              {receiptEdit?.supplierLot && <p className="text-sm">Supplier lot: {receiptEdit.supplierLot}{receiptEdit.spoolCount ? ' · ' + receiptEdit.spoolCount + ' spools' : ''}</p>}
               <Field label="Freight and delivery costs (PKR)"><input type="number" name="freight" min="0" step="0.01" value={freight} readOnly={editing && !canChangeReceiptQty} onChange={event => setFreight(event.target.value)} placeholder="0.00" className={inputClass} /></Field>
               {receiptEdit && <div className="grid grid-cols-2 gap-3">
                 <Field label="Vehicle"><input name="vehicle" className={inputClass} defaultValue={receiptEdit.vehicleNumber} /></Field>
@@ -355,12 +362,12 @@ export function ProcurementForm({ form, onClose, onPreview }: {
             {match && <p className="text-sm text-[var(--erp-danger)]">This reference is already recorded. Select it from the list.</p>}
             {alreadyAdded && <p className="text-sm text-[var(--erp-danger)]">This item is already on the note. Remove the line to replace it.</p>}
             <Field label="Material">{manual ? <SearchableDropdown aria-label="Material" placeholder="Search the item catalog" value={manualItem} onChange={setManualItem}
-              options={data.items.filter(entry => entry.role === 'raw_material').map(entry => ({ value: entry.id, label: entry.name, detail: entry.sku }))} /> :
+              options={data.items.filter(entry => isPurchasable(entry)).map(entry => ({ value: entry.id, label: entry.name, detail: entry.sku }))} /> :
               <input className={inputClass} value={item?.name ?? ''} placeholder="From the original receipt" readOnly />}</Field>
             {!editing && item && <p className="text-xs text-[var(--erp-chart-caption)]">{formatQty(maxReturn, item.baseUnit)} available to return</p>}
             <div className="grid grid-cols-2 gap-3">
               <Field label={item?.baseUnit === 'kg' ? 'Return weight (kg)' : item ? 'Return quantity (' + item.baseUnit + ')' : 'Return quantity'}>
-                <input type="number" min={item?.baseUnit === 'kg' ? '0.01' : '1'} step={item?.baseUnit === 'kg' ? '0.01' : '1'}
+                <input type="number" min={quantityStep(item?.baseUnit ?? 'pcs')} step={quantityStep(item?.baseUnit ?? 'pcs')}
                   max={!editing && item ? maxReturn : undefined} required={editing}
                   readOnly={editing && !editableReturnQty} value={activeReturn ? returnChanges[activeReturn.id].quantity : quantity}
                   onChange={event => { if (editing) changeReturn('quantity', event.target.value); else setQuantity(event.target.value); setError(''); }} className={inputClass} />
@@ -440,7 +447,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
     </Modal>
     {lineEditor === 'order' && orderEdit && <DocumentLineEditor title="Edit purchase order line" reference={orderEdit.poNumber}
       itemLabel="Material" unit={itemId => data.items.find(entry => entry.id === itemId)?.baseUnit ?? 'unit'}
-      models={data.items.filter(entry => entry.id === orderedItemId || (entry.role === 'raw_material' && entry.status === 'active'))
+      models={data.items.filter(entry => entry.id === orderedItemId || (isPurchasable(entry) && entry.status === 'active'))
         .map(entry => ({ value: entry.id, label: entry.name, detail: entry.sku }))}
       initial={{ itemId: orderedItemId, quantity: orderQty, rate: orderRate }} quantityEditable
       modelEditable={!!orderFields && 'itemId' in orderFields.values} rateEditable={!!orderFields && 'unitPrice' in orderFields.values}

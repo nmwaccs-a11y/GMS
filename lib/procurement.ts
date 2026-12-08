@@ -1,6 +1,7 @@
 import { computeWeightedAverageCost } from './erp-engine';
 import type { ErpSeedData } from './erp-seed';
 import type { BaseUnit, GoodsReceipt, JournalLine, ManualReturnReference, OrderLineReference, PurchaseOrder, StockMovement } from './erp-types';
+import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, stockAsset, validQuantity } from './item-master';
 import { postReturnLines, validateManualReturn } from './return-notes';
 
 const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -29,8 +30,8 @@ export function checkDate(value: string) {
 }
 
 function checkQuantity(value: number, unit: BaseUnit) {
-  if (!Number.isFinite(value) || value <= 0 || (unit === 'kg' ? round(value) !== value : !Number.isInteger(value))) {
-    throw new Error(unit === 'kg' ? 'Enter a positive weight with up to two decimal places.' : 'Enter a positive whole quantity.');
+  if (value <= 0 || !validQuantity(value, unit)) {
+    throw new Error('Enter a positive quantity in increments of ' + quantityStep(unit) + ' ' + unit + '.');
   }
 }
 
@@ -47,16 +48,17 @@ export function receiptAmount(receipt: Pick<GoodsReceipt, 'receivedQty' | 'unitP
 export function orderProgress(data: ErpSeedData, order: PurchaseOrder) {
   const receipts = data.goodsReceipts.filter((receipt) => receipt.status === 'posted' &&
     receipt.poNumber === order.poNumber && receipt.itemId === order.itemId && receipt.supplierId === order.supplierId);
-  const received = round(receipts.reduce((sum, receipt) => sum + receipt.receivedQty, 0));
-  const returned = round(receipts.reduce((sum, receipt) => sum + receiptReturns(data, receipt).quantity, 0));
-  const netReceived = round(received - returned);
-  return { received, returned, netReceived, remaining: Math.max(0, round(order.orderedQty - netReceived)) };
+  const unit = data.items.find(item => item.id === order.itemId)?.baseUnit ?? 'pcs';
+  const received = roundQuantity(receipts.reduce((sum, receipt) => sum + receipt.receivedQty, 0), unit);
+  const returned = roundQuantity(receipts.reduce((sum, receipt) => sum + receiptReturns(data, receipt).quantity, 0), unit);
+  const netReceived = roundQuantity(received - returned, unit);
+  return { received, returned, netReceived, remaining: Math.max(0, roundQuantity(order.orderedQty - netReceived, unit)) };
 }
 
 export function receiptReturns(data: ErpSeedData, receipt: GoodsReceipt) {
   const returns = (data.purchaseReturns ?? []).filter((record) => record.receiptId === receipt.id);
   return {
-    quantity: round(returns.reduce((sum, record) => sum + record.quantity, 0)),
+    quantity: roundQuantity(returns.reduce((sum, record) => sum + record.quantity, 0), data.items.find(item => item.id === receipt.itemId)?.baseUnit ?? 'pcs'),
     credit: round(returns.reduce((sum, record) => sum + record.credit, 0)),
   };
 }
@@ -87,13 +89,13 @@ export function documentNumber(prefix: string, date: string, existing: string[])
 
 type PurchaseAction =
   | { kind: 'order'; date: string; expectedDate: string; supplierId: string; itemId: string; quantity: number; rate: number }
-  | { kind: 'receive'; date: string; orderId: string; quantity: number; gross?: number; tare?: number; freight: number; notes: string }
+  | { kind: 'receive'; date: string; orderId: string; quantity: number; gross?: number; tare?: number; supplierLot?: string; spoolCount?: number; freight: number; notes: string }
   | { kind: 'invoice'; date: string; receiptId: string; supplierReference: string }
   | (DirectDelivery & ({ kind: 'direct_invoice'; supplierReference: string } | { kind: 'direct_receipt' }))
   | ({ kind: 'return'; date: string } & (PurchaseReturnInput | { lines: PurchaseReturnInput[] }));
 
 export type PurchaseReturnInput = { quantity: number; reason: string } & ({ receiptId: string } | { manual: ManualReturnReference });
-export type PurchaseInvoiceInputLine = OrderLineReference & { itemId: string; quantity: number; rate: number };
+export type PurchaseInvoiceInputLine = OrderLineReference & { itemId: string; quantity: number; rate: number; supplierLot?: string; spoolCount?: number };
 
 export function orderLineKey(line: OrderLineReference & { itemId: string }) {
   return JSON.stringify([line.itemId, line.orderId ?? '', line.externalOrderReference?.trim().toLowerCase() ?? '']);
@@ -147,13 +149,13 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       ...data.purchaseInvoices.filter(invoice => invoice.supplierId === action.manual.partyId).map(invoice => invoice.supplierReference),
       ...data.goodsReceipts.map(receipt => receipt.grnNumber),
     ]);
-    const item = data.items.find(entry => entry.id === manual.itemId && entry.role === 'raw_material');
-    if (!item || !data.suppliers.some(entry => entry.id === manual.partyId)) throw new Error('Choose a supplier and a raw material.');
+    const item = data.items.find(entry => entry.id === manual.itemId && isPurchasable(entry));
+    if (!item || !data.suppliers.some(entry => entry.id === manual.partyId)) throw new Error('Choose a supplier and a purchasable item.');
     const reason = action.reason.trim();
     const { quantity } = action;
     checkQuantity(quantity, item.baseUnit);
     if (!reason) throw new Error('Enter a reason for the return.');
-    if (quantity > item.onHand) throw new Error('There is not enough stock to return this quantity.');
+    if (quantity > availableStock(item)) throw new Error('There is not enough stock to return this quantity.');
     const credit = round(manual.rate * quantity);
     const value = round(item.weightedAvgCost * quantity);
     if (!Number.isFinite(credit) || !Number.isFinite(value)) throw new Error('The return amount is too large.');
@@ -161,14 +163,14 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     const reference = returnReference ?? documentNumber('DN', date, (data.purchaseReturns ?? []).map(entry => entry.number));
     const lines: JournalLine[] = [
       { ...purchaseAccounts.payable, debit: credit, credit: 0 },
-      { ...purchaseAccounts.inventory, debit: 0, credit: value },
+      { ...stockAsset(item), debit: 0, credit: value },
     ];
     if (variance) lines.push({ ...purchaseAccounts.variance, debit: Math.max(0, variance), credit: Math.max(0, -variance) });
     return { reference, data: {
       ...data,
       suppliers: updateSupplier(manual.partyId, -credit),
       purchaseReturns: [{ id, number: reference, manual, date, quantity, credit, reason }, ...(data.purchaseReturns ?? [])],
-      items: data.items.map(entry => entry.id === item.id ? { ...entry, onHand: round(entry.onHand - quantity) } : entry),
+      items: data.items.map(entry => entry.id === item.id ? { ...entry, onHand: roundQuantity(entry.onHand - quantity, item.baseUnit) } : entry),
       stockMovements: [{
         id: 'mv-' + id, date, itemId: item.id, direction: 'out', quantity, unit: item.baseUnit,
         unitCost: item.weightedAvgCost, totalValue: value, sourceType: 'purchase_return', sourceRef: reference,
@@ -193,8 +195,8 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     checkCost(action.labor);
     checkCost(action.additional);
     const amounts = sourced.map(line => {
-      const item = data.items.find(entry => entry.id === line.itemId && entry.role === 'raw_material' && entry.status === 'active');
-      if (!item) throw new Error('Choose an active raw material.');
+      const item = data.items.find(entry => entry.id === line.itemId && isPurchasable(entry) && entry.status === 'active');
+      if (!item) throw new Error('Choose an active purchasable item.');
       checkQuantity(line.quantity, item.baseUnit);
       checkCost(line.rate);
       if (line.rate <= 0) throw new Error('Enter a positive rate for each material.');
@@ -226,7 +228,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       const manualOrder: PurchaseOrder | undefined = order ? undefined : { id: id + '-source', poNumber, supplierId: supplier.id,
         itemId: line.itemId, date, expectedDate: date, orderedQty: line.quantity, unitPrice: line.rate, status: 'open' };
       const result = applyPurchaseLine(next, { kind: 'receive', date, orderId: order?.id ?? '', quantity: line.quantity,
-        freight, notes: action.notes }, id + '-receipt-' + index, undefined, {
+        freight, notes: action.notes, supplierLot: line.supplierLot, spoolCount: line.spoolCount }, id + '-receipt-' + index, undefined, {
           order: manualOrder, deliveryId: action.kind === 'direct_receipt' ? id : undefined,
           vehicleNumber: action.vehicleNumber?.trim(), driverName: action.driverName?.trim(),
         });
@@ -247,8 +249,8 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
   }
 
   if (action.kind === 'order') {
-    const item = data.items.find((candidate) => candidate.id === action.itemId && candidate.role === 'raw_material' && candidate.status === 'active');
-    if (!item || !data.suppliers.some((supplier) => supplier.id === action.supplierId)) throw new Error('Choose a supplier and an active raw material.');
+    const item = data.items.find((candidate) => candidate.id === action.itemId && isPurchasable(candidate) && candidate.status === 'active');
+    if (!item || !data.suppliers.some((supplier) => supplier.id === action.supplierId)) throw new Error('Choose a supplier and an active purchasable item.');
     checkDate(action.expectedDate);
     if (action.expectedDate < date) throw new Error('The expected delivery cannot precede the purchase order.');
     checkQuantity(action.quantity, item.baseUnit);
@@ -265,13 +267,16 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
   if (action.kind === 'receive') {
     const order = deliverySource?.order ?? data.purchaseOrders.find((candidate) => candidate.id === action.orderId);
     const item = data.items.find((candidate) => candidate.id === order?.itemId);
-    if (!order || !item) throw new Error('Choose a purchase order to receive.');
+    if (!order || !item || item.status !== 'active' || !isPurchasable(item)) throw new Error('Choose a purchase order for an active purchasable item.');
     if (date < order.date) throw new Error('The delivery date cannot precede the purchase order.');
     checkQuantity(action.quantity, item.baseUnit);
     checkCost(action.freight);
     if (!deliverySource && item.baseUnit === 'kg' && (action.gross === undefined || action.tare === undefined ||
-      !Number.isFinite(action.gross) || !Number.isFinite(action.tare) || action.tare < 0 || round(action.gross - action.tare) !== action.quantity)) {
+      !validQuantity(action.gross, 'kg') || !validQuantity(action.tare, 'kg') || roundQuantity(action.gross - action.tare, 'kg') !== action.quantity)) {
       throw new Error('Enter valid gross and empty-container weights.');
+    }
+    if (action.spoolCount !== undefined && (!Number.isSafeInteger(action.spoolCount) || action.spoolCount <= 0 || itemKind(item) !== 'wire')) {
+      throw new Error('Enter a positive whole spool count for winding wire.');
     }
     const available = deliverySource?.order ? order.orderedQty : orderProgress(data, order).remaining;
     if (action.quantity > available) throw new Error('Received quantity exceeds the balance on this order.');
@@ -281,6 +286,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       id, grnNumber: reference, poNumber: order.poNumber, supplierId: order.supplierId, date, itemId: item.id,
       deliveryId: deliverySource?.deliveryId,
       orderedQty: order.orderedQty, receivedQty: action.quantity, unitPrice: order.unitPrice, landedCost: action.freight,
+      supplierLot: action.supplierLot?.trim() || undefined, spoolCount: action.spoolCount,
       grossWeightKg: action.gross, tareWeightKg: action.tare, measuredNetWeightKg: item.baseUnit === 'kg' ? action.quantity : undefined,
       vehicleNumber: deliverySource?.vehicleNumber, driverName: deliverySource?.driverName,
       notes: action.notes.trim(), status: 'posted',
@@ -288,7 +294,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     const inventory = deliverySource ? round(round(action.quantity * order.unitPrice) + action.freight) : wac.receiptTotalValue;
     const movement: StockMovement = {
       id: 'mv-' + id, date, itemId: item.id, direction: 'in', unit: item.baseUnit, quantity: action.quantity,
-      unitCost: wac.effectiveReceiptUnitCost, totalValue: inventory, averageCostBefore: item.weightedAvgCost, sourceType: 'goods_receipt', sourceRef: reference, notes: order.poNumber,
+      unitCost: wac.effectiveReceiptUnitCost, totalValue: inventory, averageCostBefore: item.weightedAvgCost, sourceType: 'goods_receipt', sourceRef: reference, notes: order.poNumber, lot: receipt.supplierLot,
     };
     const remaining = available - action.quantity;
     return { reference, data: {
@@ -299,7 +305,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       items: data.items.map((entry) => entry.id === item.id ? { ...entry, onHand: wac.newQty, weightedAvgCost: wac.newWac } : entry),
       stockMovements: [movement, ...data.stockMovements],
       ...postJournal(reference, 'Material received for ' + order.poNumber, [
-        { ...purchaseAccounts.inventory, debit: inventory, credit: 0 },
+        { ...stockAsset(item), debit: inventory, credit: 0 },
         { ...purchaseAccounts.accrual, debit: 0, credit: inventory },
       ]),
     } };
@@ -350,8 +356,8 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
   if (invoice && date < invoice.date) throw new Error('The purchase return cannot precede the linked invoice.');
   checkQuantity(action.quantity, item.baseUnit);
   if (!action.reason.trim()) throw new Error('Enter a reason for the return.');
-  if (action.quantity > round(receipt.receivedQty - returned.quantity)) throw new Error('The return exceeds the remaining quantity on this receipt.');
-  if (action.quantity > item.onHand) throw new Error('There is not enough stock to return this quantity.');
+  if (action.quantity > roundQuantity(receipt.receivedQty - returned.quantity, item.baseUnit)) throw new Error('The return exceeds the remaining quantity on this receipt.');
+  if (action.quantity > availableStock(item)) throw new Error('There is not enough stock to return this quantity.');
 
   const reference = returnReference ?? documentNumber('DN', date, (data.purchaseReturns ?? []).map((entry) => entry.number));
   const credit = purchaseReturnCredit(receipt, returned, action.quantity);
@@ -359,12 +365,12 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
   const variance = round(value - credit);
   const lines: JournalLine[] = [
     { ...(invoice ? purchaseAccounts.payable : purchaseAccounts.accrual), debit: credit, credit: 0 },
-    { ...purchaseAccounts.inventory, debit: 0, credit: value },
+    { ...stockAsset(item), debit: 0, credit: value },
   ];
   if (variance) lines.push({ ...purchaseAccounts.variance, debit: Math.max(0, variance), credit: Math.max(0, -variance) });
   const purchaseOrders = data.purchaseOrders.map((order) => {
     if (order.poNumber !== receipt.poNumber || order.itemId !== receipt.itemId || order.supplierId !== receipt.supplierId) return order;
-    const remainingReceived = round(orderProgress(data, order).netReceived - action.quantity);
+    const remainingReceived = roundQuantity(orderProgress(data, order).netReceived - action.quantity, item.baseUnit);
     const status = remainingReceived >= order.orderedQty ? 'received' : remainingReceived > 0 ? 'partially_received' : 'open';
     return { ...order, status } as const;
   });
@@ -373,7 +379,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     purchaseOrders,
     suppliers: invoice ? updateSupplier(receipt.supplierId, -credit) : data.suppliers,
     purchaseReturns: [{ id, number: reference, receiptId: receipt.id, invoiceId: invoice?.id, date, quantity: action.quantity, credit, reason: action.reason.trim() }, ...(data.purchaseReturns ?? [])],
-    items: data.items.map((entry) => entry.id === item.id ? { ...entry, onHand: round(entry.onHand - action.quantity) } : entry),
+    items: data.items.map((entry) => entry.id === item.id ? { ...entry, onHand: roundQuantity(entry.onHand - action.quantity, item.baseUnit) } : entry),
     stockMovements: [{
       id: 'mv-' + id, date, itemId: item.id, direction: 'out', unit: item.baseUnit, quantity: action.quantity,
       unitCost: item.weightedAvgCost, totalValue: value, sourceType: 'purchase_return', sourceRef: reference, notes: receipt.grnNumber + ' · ' + action.reason.trim(),

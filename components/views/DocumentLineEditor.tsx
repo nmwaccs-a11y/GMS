@@ -5,6 +5,8 @@ import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primi
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { procurementInputClass as inputClass } from './ProcurementControls';
 import { purchaseMoney as money } from '@/lib/print-purchase';
+import { quantityStep, roundQuantity, validQuantity } from '@/lib/item-master';
+import type { BaseUnit } from '@/lib/erp-types';
 import { salesAmount } from '@/lib/sales';
 
 export type DocumentLineValues = { itemId: string; quantity: string; rate: string; reason?: string; gross?: string; tare?: string; costs?: string };
@@ -31,10 +33,11 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
   const canEdit = modelEditable || quantityEditable || rateEditable || values.reason !== undefined;
   const quantityUnit = typeof unit === 'string' ? unit : unit(values.itemId);
   const weighed = values.gross !== undefined && values.tare !== undefined;
-  const quantity = weighed ? salesAmount(Number(values.gross) - Number(values.tare)) : Number(values.quantity);
-  const validQuantity = quantity > 0 && (quantityUnit === 'kg' ? salesAmount(quantity) === quantity : Number.isSafeInteger(quantity));
+  const baseUnit = quantityUnit as BaseUnit;
+  const quantity = weighed ? roundQuantity(Number(values.gross) - Number(values.tare), 'kg') : Number(values.quantity);
+  const validQty = quantity > 0 && validQuantity(quantity, baseUnit);
   const rate = Number(values.rate);
-  const valid = !!values.itemId && Number.isFinite(quantity) && validQuantity &&
+  const valid = !!values.itemId && Number.isFinite(quantity) && validQty &&
     Number.isFinite(rate) && rate >= 0 && (!rateEditable || (rate > 0 && salesAmount(rate) === rate)) &&
     (values.reason === undefined || !!values.reason.trim());
   const amount = getAmount ? getAmount({ ...values, quantity: String(quantity) }) : salesAmount(quantity * rate + Number(values.costs ?? 0));
@@ -56,7 +59,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 font-medium">{'Quantity (' + quantityUnit + ')'}
-          <input className={inputClass} type="number" min={quantityUnit === 'kg' ? '0.01' : '1'} step={quantityUnit === 'kg' ? '0.01' : '1'} required readOnly={!quantityEditable || weighed}
+          <input className={inputClass} type="number" min={quantityStep(baseUnit)} step={quantityStep(baseUnit)} required readOnly={!quantityEditable || weighed}
             value={weighed ? String(quantity) : values.quantity} onChange={event => setValues(current => ({ ...current, quantity: event.target.value }))} />
         </label>
         <label className="block space-y-1 font-medium">{rateLabel ?? (values.reason !== undefined ? 'Credit rate per fan' : 'Unit price (PKR)')}
@@ -66,11 +69,11 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
       </div>
       {weighed && <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 font-medium">Gross weight (kg)
-          <input className={inputClass} type="number" min="0.01" step="0.01" required readOnly={!quantityEditable} value={values.gross}
+          <input className={inputClass} type="number" min="0.001" step="0.001" required readOnly={!quantityEditable} value={values.gross}
             onChange={event => setValues(current => ({ ...current, gross: event.target.value }))} />
         </label>
         <label className="block space-y-1 font-medium">Empty container (kg)
-          <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!quantityEditable} value={values.tare}
+          <input className={inputClass} type="number" min="0" step="0.001" required readOnly={!quantityEditable} value={values.tare}
             onChange={event => setValues(current => ({ ...current, tare: event.target.value }))} />
         </label>
       </div>}

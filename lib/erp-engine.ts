@@ -1,3 +1,4 @@
+import { quantityDecimals, roundQuantity } from './item-master';
 import type {
   BomRevision,
   CatalogItem,
@@ -30,7 +31,7 @@ export function formatPKR(amount: number, compact = false): string {
 export function formatQty(qty: number, unit?: string): string {
   const formatted = Number.isInteger(qty)
     ? qty.toLocaleString('en-PK')
-    : qty.toLocaleString('en-PK', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+    : qty.toLocaleString('en-PK', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
   return unit ? `${formatted} ${unit}` : formatted;
 }
 
@@ -54,7 +55,7 @@ export function computeWeightedAverageCost(params: {
   const newWac = newQty > 0 ? Math.round((totalValue / newQty) * 100) / 100 : 0;
 
   return {
-    newQty: Math.round(newQty * 100) / 100,
+    newQty: Math.round(newQty * 1000) / 1000,
     effectiveReceiptUnitCost: Math.round(effectiveReceiptUnitCost * 100) / 100,
     newWac,
     receiptTotalValue: Math.round(receiptTotalValue * 100) / 100,
@@ -94,9 +95,10 @@ export function explodeBomForBatch(
   const rows: BomExplosionRow[] = bom.lines.map((line) => {
     const item = itemsById[line.componentItemId];
     const factor = 1 + (line.allowancePct || 0) / 100;
-    const requiredQty = Math.round(line.qtyPerParent * safeBatch * factor * 100) / 100;
+    const baseQty = line.qtyPerParent * safeBatch * factor;
+    const requiredQty = quantityDecimals(line.unit) ? roundQuantity(baseQty, line.unit) : Math.ceil(baseQty - 1e-9);
     const onHand = item?.onHand ?? 0;
-    const shortageQty = Math.max(0, Math.round((requiredQty - onHand) * 100) / 100);
+    const shortageQty = Math.max(0, roundQuantity(requiredQty - onHand, line.unit));
     const unitCost = item?.weightedAvgCost ?? 0;
     const estimatedCost = Math.round(requiredQty * unitCost * 100) / 100;
 
@@ -127,6 +129,10 @@ export function explodeBomForBatch(
 /**
  * Calculates production batch costing (material + direct theka labor - recoverable scrap credit).
  */
+export function productionValue(value: number) {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 export function calculateProductionCosting(params: {
   goodQty: number;
   pieceRate: number;
@@ -141,17 +147,17 @@ export function calculateProductionCosting(params: {
   netBatchCost: number;
   unitOutputCost: number;
 } {
-  const materialCost = Math.round(
+  const materialCost = productionValue(
     params.consumptionLines.reduce(
-      (sum, l) => sum + (l.actualQty + l.extraRejectedQty) * l.unitCost,
+      (sum, l) => sum + productionValue((l.actualQty + l.extraRejectedQty) * l.unitCost),
       0
     )
   );
-  const directLaborCost = Math.round(Math.max(0, params.goodQty) * Math.max(0, params.pieceRate));
+  const directLaborCost = productionValue(Math.max(0, params.goodQty) * Math.max(0, params.pieceRate));
   const scrapCredit = params.scrapValue ?? Math.round(
     Math.max(0, params.recoverableScrapKg ?? 0) * Math.max(0, params.scrapUnitValue ?? 2100)
   );
-  const netBatchCost = Math.max(0, materialCost + directLaborCost - scrapCredit);
+  const netBatchCost = Math.max(0, productionValue(materialCost + directLaborCost - scrapCredit));
   const unitOutputCost = params.goodQty > 0 ? Math.round((netBatchCost / params.goodQty) * 100) / 100 : 0;
 
   return {

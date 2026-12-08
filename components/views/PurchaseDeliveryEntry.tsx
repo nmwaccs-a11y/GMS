@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
+import { isPurchasable, itemKind, quantityStep, validQuantity } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
 import { factoryDate, orderLineKey, orderProgress, receiptInvoice, receiptAmount, receiptReturns, type PurchaseInvoiceInputLine } from '@/lib/procurement';
@@ -41,6 +42,8 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
   const [orderId, setOrderId] = useState('');
   const [external, setExternal] = useState(receiptEdit && receiptEdit.poNumber !== 'Direct purchase' ? receiptEdit.poNumber : '');
   const [itemId, setItemId] = useState(receiptEdit?.itemId ?? '');
+  const [supplierLot, setSupplierLot] = useState('');
+  const [spoolCount, setSpoolCount] = useState('');
   const [quantity, setQuantity] = useState(receiptEdit ? String(receiptEdit.receivedQty) : '');
   const [rate, setRate] = useState(receiptEdit ? String(receiptEdit.unitPrice) : '');
   const [newLines, setLines] = useState<PurchaseInvoiceInputLine[]>([]);
@@ -58,7 +61,7 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
   const invoiceCosts = invoiceChanges.length ? round(editReceipts.reduce((sum, receipt) => sum + getLine(receipt).costs, 0)) : invoiceEdit?.landedCost;
   const lines = edit ? editReceipts.map(receipt => ({ ...toLine(receipt), quantity: getLine(receipt).quantity, rate: getLine(receipt).rate })) : newLines;
   const [error, setError] = useState('');
-  const materials = data.items.filter(item => editReceipts.some(receipt => receipt.itemId === item.id) || (item.role === 'raw_material' && item.status === 'active'));
+  const materials = data.items.filter(item => editReceipts.some(receipt => receipt.itemId === item.id) || (isPurchasable(item) && item.status === 'active'));
   const item = materials.find(entry => entry.id === itemId);
   const orders = data.purchaseOrders.filter(order => order.supplierId === supplierId && orderProgress(data, order).remaining > 0);
   const order = orders.find(entry => entry.id === orderId);
@@ -77,7 +80,7 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
   const count = Number(quantity);
   const unitRate = Number(rate);
   const weight = item?.baseUnit === 'kg';
-  const validLine = supplierId && item && Number.isFinite(count) && count > 0 && (weight ? round(count) === count : Number.isSafeInteger(count)) &&
+  const validLine = supplierId && item && Number.isFinite(count) && count > 0 && validQuantity(count, item.baseUnit) && (!spoolCount || (Number.isSafeInteger(Number(spoolCount)) && Number(spoolCount) > 0)) &&
     Number.isFinite(unitRate) && unitRate > 0 && round(unitRate) === unitRate && (!order || count <= orderProgress(data, order).remaining);
 
   function pullOrder(value: string) {
@@ -91,11 +94,14 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
 
   function addLine() {
     if (!validLine) { setError('Choose a material and enter a valid quantity and rate.'); return; }
-    const line = { itemId, quantity: count, rate: unitRate, orderId: order?.id, externalOrderReference: order ? undefined : external.trim() };
+    const line = { itemId, quantity: count, rate: unitRate, supplierLot: supplierLot.trim() || undefined,
+      spoolCount: item && itemKind(item) === 'wire' && spoolCount ? Number(spoolCount) : undefined, orderId: order?.id, externalOrderReference: order ? undefined : external.trim() };
     setLines(current => [...current.filter(entry => orderLineKey(entry) !== orderLineKey(line)), line]);
     setItemId('');
     setRate('');
     setOrderId('');
+    setSupplierLot('');
+    setSpoolCount('');
     setQuantity('');
     setError('');
   }
@@ -174,14 +180,18 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
           <h3 id={id + '-line-heading'} className={documentEntryLayout.heading}>{receiptEdit ? 'Material' : 'Add material'}</h3>
           <div className="space-y-1">
             <label htmlFor={id + '-material'} className={documentEntryLayout.label}>Material</label>
-            <SearchableDropdown id={id + '-material'} aria-label="Material" placeholder="Search raw materials" disabled={!!edit || Boolean(order)} value={itemId} onChange={setItemId}
+            <SearchableDropdown id={id + '-material'} aria-label="Material" placeholder="Search raw materials" disabled={!!edit || Boolean(order)} value={itemId} onChange={value => { setItemId(value); setSupplierLot(''); setSpoolCount(''); }}
               options={materials.map(entry => ({ value: entry.id, label: entry.name, detail: entry.sku + ' · ' + entry.baseUnit }))} />
           </div>
           <div className={documentEntryLayout.pairedFields}>
             <label className="block space-y-1">{weight ? 'Net weight (kg)' : item ? 'Quantity (' + item.baseUnit + ')' : 'Quantity'}
-              <input className={inputClass} type="number" min={weight ? '0.01' : '1'} step={weight ? '0.01' : '1'} required={!!receiptEdit} readOnly={!!edit && !canEditQuantity} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
+              <input className={inputClass} type="number" min={quantityStep(item?.baseUnit ?? 'pcs')} step={quantityStep(item?.baseUnit ?? 'pcs')} required={!!receiptEdit} readOnly={!!edit && !canEditQuantity} value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
             <label className="block space-y-1">Rate per {item?.baseUnit ?? 'unit'}<input className={inputClass} type="number" min="0.01" step="0.01" readOnly={!!edit || Boolean(order)} value={rate} onChange={event => setRate(event.target.value)} /></label>
           </div>
+          {!edit && item && <div className={documentEntryLayout.pairedFields}>
+            <label className="block space-y-1">Supplier lot / spool reference<input className={inputClass} value={supplierLot} onChange={event => setSupplierLot(event.target.value)} /></label>
+            {itemKind(item) === 'wire' && <label className="block space-y-1">Spool count<input className={inputClass} min="1" step="1" type="number" value={spoolCount} onChange={event => setSpoolCount(event.target.value)} /></label>}
+          </div>}
           {!edit && <button type="button" className={documentEntryLayout.addLine} onClick={addLine} disabled={!validLine}><Plus className="size-4" aria-hidden="true" /> Add item</button>}
         </section>}
         <label className="block space-y-1">Notes<textarea className={inputClass} name="notes" rows={2} defaultValue={edit?.notes} /></label>
@@ -198,7 +208,7 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
             return <li key={edit ? editReceipts[index].id : key} className="flex items-start justify-between gap-3 py-2 text-sm">
               <span><strong>{material?.name}</strong>{reference && <span className="block text-xs text-[var(--erp-chart-caption)]">{reference}</span>}
                 {receiptEdit && editReceipts.length > 1 && <span className="block text-xs text-[var(--erp-chart-caption)]">{editReceipts[index].grnNumber}</span>}
-                <span className="block">{formatQty(line.quantity, material?.baseUnit)} × {money(line.rate)}</span></span>
+                {line.supplierLot && <span className="block text-xs">Lot {line.supplierLot}</span>}<span className="block">{formatQty(line.quantity, material?.baseUnit)} × {money(line.rate)}</span></span>
               <span className="flex items-center gap-2"><strong>{money(round(line.quantity * line.rate))}</strong>
                 {edit && <PurchaseLinePencil label={'Edit ' + (material?.name ?? line.itemId) + ' line ' + (index + 1)}
                   onClick={() => setEditLineId(editReceipts[index].id)} />}

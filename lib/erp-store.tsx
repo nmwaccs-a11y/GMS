@@ -2,14 +2,12 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  calculateProductionCosting,
-  computeWeightedAverageCost,
   getRolePermissions,
 } from './erp-engine';
 import { createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { applyPurchaseAction, checkDate, documentNumber, factoryDate, type PurchaseAction } from './procurement';
 import { applyAccountSetup, applyCashbookEntry, canManageFinance, type AccountSetup, type CashbookInput } from './finance-registers';
-import { applyJournalDelta } from './journal-balances';
+import { applyStockAdjustment, type StockAdjustment } from './stock-adjustments';
 import { applyThekaAction, lockedThekaBatch, weeklyThekaLines, type ThekaAction } from './theka-payroll';
 import { applyWorkShift, type ShiftInput } from './work-shifts';
 import { applyPieceRate, batchPieceRate, type PieceRateInput } from './piece-rates';
@@ -19,17 +17,16 @@ import { applyEntryEdit, type EntryEdit } from './entry-edits';
 import { applySale, type SaleAction } from './sales';
 import { postCustomerPayment, type CustomerPaymentInput } from './customer-payments';
 import type { DashboardRange } from './dashboard-data';
+import { buildCatalogItem, type NewItemInput } from './item-master';
+import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
 import { REPORT_PERIODS } from './erp-periods';
-import { batchScrapLines, canEditProduction, nextProductionNumber, priceProductionScrap, productionCorrectionBase, productionPostingIssue, productionScrapValue, type ProductionInput } from './production-records';
+import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
+import { postProduction, reverseProduction } from './production-ledger';
 import type {
-  BaseUnit,
   BomLine,
   BomRevision,
   CatalogItem,
-  ConsumptionMode,
   EarningMethod,
-  ItemRole,
-  ItemStatus,
   NavSectionId,
   PaymentSchedule,
   PeriodId,
@@ -78,38 +75,15 @@ interface ErpContextValue {
   saveFactoryDetails: (details: NonNullable<ErpSeedData['factoryDetails']>) => void;
 
   // Actions
-  createItem: (input: {
-    sku: string;
-    name: string;
-    role: ItemRole;
-    category: string;
-    baseUnit: BaseUnit;
-    status: ItemStatus;
-    reorderLevel: number;
-    weightedAvgCost: number;
-    specNote?: string;
-  }) => CatalogItem;
-  addBomComponent: (
-    bomId: string,
-    line: {
-      componentItemId: string;
-      qtyPerParent: number;
-      unit: BaseUnit;
-      consumptionMode: ConsumptionMode;
-      allowancePct: number;
-    }
-  ) => void;
+  createItem: (input: NewItemInput) => CatalogItem | { error: string };
+  createBom: (outputId: string, level: BomRevision['level']) => BomRevision | { error: string };
+  saveBomLine: (bomId: string, line: BomLine) => string | undefined;
   removeBomComponent: (bomId: string, lineId: string) => void;
-  copyBomRevision: (bomId: string) => BomRevision | null;
-  activateBomRevision: (bomId: string) => void;
+  saveBomDetails: (bomId: string, effectiveDate: string, notes: string) => string | undefined;
+  copyBomRevision: (bomId: string) => BomRevision | { error: string };
+  activateBomRevision: (bomId: string) => string | undefined;
   savePurchase: (action: PurchaseAction) => { reference: string; id: string } | { error: string };
-  logStockAdjustment: (input: {
-    itemId: string;
-    direction: 'in' | 'out';
-    quantity: number;
-    reason: string;
-    date?: string;
-  }) => { reference: string } | { error: string };
+  logStockAdjustment: (input: StockAdjustment) => { reference: string } | { error: string };
   createAndSaveProductionRun: (input: ProductionInput) => { batchNumber: string } | { error: string };
   transitionProductionStatus: (runId: string, nextStatus: ProductionStatus) => void;
   saveEmployee: (input: NewEmployee, employeeId?: string) => { code: string } | { error: string };
@@ -244,122 +218,90 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     [data]
   );
 
-  const createItem = useCallback(
-    (input: {
-      sku: string;
-      name: string;
-      role: ItemRole;
-      category: string;
-      baseUnit: BaseUnit;
-      status: ItemStatus;
-      reorderLevel: number;
-      weightedAvgCost: number;
-      specNote?: string;
-    }) => {
-      const newItem: CatalogItem = {
-        id: `item-${input.sku.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString().slice(-4)}`,
-        sku: input.sku.trim().toUpperCase(),
-        name: input.name.trim(),
-        role: input.role,
-        category: input.category,
-        baseUnit: input.baseUnit,
-        status: input.status,
-        onHand: 0,
-        weightedAvgCost: input.weightedAvgCost,
-        reorderLevel: input.reorderLevel,
-        specNote: input.specNote,
-      };
-      setData((prev) => ({ ...prev, items: [newItem, ...prev.items] }));
-      if (newItem.sku.includes('CU') || newItem.category.toLowerCase().includes('copper')) {
-        setWalkthrough((w) => ({ ...w, itemCreated: true }));
-      }
-      showToast('Item created', `${newItem.sku} — ${newItem.name} added to catalog.`);
-      return newItem;
-    },
-    [showToast]
-  );
-
-  const addBomComponent = useCallback(
-    (
-      bomId: string,
-      line: {
-        componentItemId: string;
-        qtyPerParent: number;
-        unit: BaseUnit;
-        consumptionMode: ConsumptionMode;
-        allowancePct: number;
-      }
-    ) => {
-      const newLine: BomLine = { id: `bl-${Date.now()}`, ...line };
-      setData((prev) => ({
-        ...prev,
-        boms: prev.boms.map((b) =>
-          b.id === bomId ? { ...b, lines: [...b.lines, newLine] } : b
-        ),
-      }));
-      setWalkthrough((w) => ({ ...w, bomLinked: true }));
-      showToast('Part added to recipe', 'The material list and cost preview are updated.');
-    },
-    [showToast]
-  );
-
-  const removeBomComponent = useCallback(
-    (bomId: string, lineId: string) => {
-      setData((prev) => ({
-        ...prev,
-        boms: prev.boms.map((b) =>
-          b.id === bomId ? { ...b, lines: b.lines.filter((l) => l.id !== lineId) } : b
-        ),
-      }));
-      showToast('Part removed from recipe', undefined, 'info');
-    },
-    [showToast]
-  );
-
-  const copyBomRevision = useCallback(
-    (bomId: string) => {
-      let created: BomRevision | null = null;
-      setData((prev) => {
-        const source = prev.boms.find((b) => b.id === bomId);
-        if (!source) return prev;
-        const revCount = prev.boms.filter((b) => b.parentItemId === source.parentItemId).length;
-        created = {
-          ...source,
-          id: `${source.code.toLowerCase()}-r${revCount + 1}-${Date.now().toString().slice(-3)}`,
-          revision: `R${revCount + 1}`,
-          status: 'draft',
-          effectiveDate: '2026-11-29',
-          lines: source.lines.map((l, idx) => ({ ...l, id: `bl-copy-${Date.now()}-${idx}` })),
-        };
-        return { ...prev, boms: [created, ...prev.boms] };
+  const createItem: ErpContextValue['createItem'] = (input) => {
+    try {
+      const id = crypto.randomUUID();
+      const item = buildCatalogItem(data.items, input, id);
+      setData(previous => {
+        if (previous === data) return { ...previous, items: [item, ...previous.items] };
+        try {
+          const newItem = buildCatalogItem(previous.items, input, id);
+          return { ...previous, items: [newItem, ...previous.items] };
+        } catch {
+          return previous;
+        }
       });
-      showToast('Recipe copied as a draft', 'Edit the draft before making it the active recipe.');
-      return created;
-    },
-    [showToast]
-  );
+      if (input.profile.kind === 'wire') setWalkthrough(previous => ({ ...previous, itemCreated: true }));
+      showToast('Item created', item.sku + ' · ' + item.name);
+      return item;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not create this item.' };
+    }
+  };
 
-  const activateBomRevision = useCallback(
-    (bomId: string) => {
-      setData((prev) => {
-        const target = prev.boms.find((b) => b.id === bomId);
-        if (!target) return prev;
-        return {
-          ...prev,
-          boms: prev.boms.map((b) => {
-            if (b.id === bomId) return { ...b, status: 'active' };
-            if (b.parentItemId === target.parentItemId && b.status === 'active') {
-              return { ...b, status: 'archived' };
-            }
-            return b;
-          }),
-        };
-      });
-      setWalkthrough((w) => ({ ...w, bomLinked: true }));
-      showToast('Recipe version is active', 'New production batches can use this version.');
-    },
-    [showToast]
-  );
+  const createBomDraft = (outputId: string, level: BomRevision['level'], source?: BomRevision): BomRevision | { error: string } => {
+    const output = data.items.find(item => item.id === outputId);
+    if (!getRolePermissions(role).canApproveProduction) return { error: 'A production approver must manage recipes.' };
+    if (!output || !canBuildItem(output, level)) return { error: 'Choose an active manufactured item.' };
+    const revisions = data.boms.filter(bom => bom.parentItemId === outputId && bom.level === level);
+    if (revisions.length && !source) return { error: 'Select an existing recipe and use New revision.' };
+    if (revisions.some(bom => bom.status === 'draft')) return { error: 'Finish the existing draft revision first.' };
+    const revisionNumber = Math.max(0, ...revisions.map(bom => Number(bom.revision.replace(/^R/i, '')) || 0)) + 1;
+    const draft: BomRevision = {
+      id: crypto.randomUUID(), code: source?.code ?? ('BOM-' + output.sku), parentItemId: outputId, level,
+      revision: 'R' + revisionNumber, status: 'draft', effectiveDate: factoryDate(), notes: source?.notes ?? '',
+      lines: source?.lines.map(line => ({ ...line, id: crypto.randomUUID() })) ?? [],
+    };
+    setData(previous => previous.boms.some(bom => bom.parentItemId === outputId && bom.level === level && bom.status === 'draft')
+      ? previous : { ...previous, boms: [draft, ...previous.boms] });
+    return draft;
+  };
+
+  const saveBomLine: ErpContextValue['saveBomLine'] = (bomId, line) => {
+    const bom = data.boms.find(item => item.id === bomId);
+    if (!getRolePermissions(role).canApproveProduction || bom?.status !== 'draft') return 'Only an approver can edit a draft recipe.';
+    const issue = bomLineIssue(bom, line, data.items);
+    if (issue) return issue;
+    setData(previous => ({ ...previous, boms: previous.boms.map(current => {
+      if (current.id !== bomId || current.status !== 'draft' || bomLineIssue(current, line, previous.items)) return current;
+      const lines = current.lines.some(item => item.id === line.id)
+        ? current.lines.map(item => item.id === line.id ? line : item) : [...current.lines, line];
+      return { ...current, lines };
+    }) }));
+    setWalkthrough(previous => ({ ...previous, bomLinked: true }));
+  };
+
+  const removeBomComponent: ErpContextValue['removeBomComponent'] = (bomId, lineId) => {
+    if (!getRolePermissions(role).canApproveProduction) return;
+    setData(previous => ({ ...previous, boms: previous.boms.map(bom => bom.id === bomId && bom.status === 'draft'
+      ? { ...bom, lines: bom.lines.filter(line => line.id !== lineId) } : bom) }));
+  };
+
+  const saveBomDetails: ErpContextValue['saveBomDetails'] = (bomId, effectiveDate, notes) => {
+    const bom = data.boms.find(item => item.id === bomId);
+    if (!getRolePermissions(role).canApproveProduction || bom?.status !== 'draft') return 'Only an approver can edit a draft recipe.';
+    try { checkDate(effectiveDate); } catch { return 'Enter a valid effective date.'; }
+    setData(previous => ({ ...previous, boms: previous.boms.map(item => item.id === bomId && item.status === 'draft'
+      ? { ...item, effectiveDate, notes: notes.trim() } : item) }));
+  };
+
+  const activateBomRevision: ErpContextValue['activateBomRevision'] = (bomId) => {
+    const bom = data.boms.find(item => item.id === bomId);
+    if (!getRolePermissions(role).canApproveProduction || bom?.status !== 'draft') return 'Only an approver can activate a draft recipe.';
+    const issue = bomReleaseIssue(bom, data.items, data.boms);
+    if (issue) return issue;
+    const later = data.boms.find(item => item.parentItemId === bom.parentItemId && item.level === bom.level &&
+      item.status !== 'draft' && item.effectiveDate >= bom.effectiveDate);
+    if (later) return 'Choose an effective date after the last released revision.';
+    if (bom.effectiveDate < factoryDate()) return 'Choose today or a future effective date.';
+    setData(previous => ({ ...previous, boms: previous.boms.map(item => {
+      if (item.id === bomId) return { ...item, status: 'active' };
+      if (item.parentItemId === bom.parentItemId && item.level === bom.level && item.status === 'active') return { ...item, status: 'archived' };
+      return item;
+    }) }));
+    setWalkthrough(previous => ({ ...previous, bomLinked: true }));
+    showToast('Recipe approved', bom.code + ' ' + bom.revision + ' · ' + bom.effectiveDate);
+  };
 
   const savePurchase = useCallback((action: PurchaseAction) => {
     const id = crypto.randomUUID();
@@ -378,276 +320,48 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   }, [data, showToast]);
 
-  const logStockAdjustment = useCallback(
-    (input: { itemId: string; direction: 'in' | 'out'; quantity: number; reason: string; date?: string }) => {
-      const today = factoryDate();
-      const date = input.date ?? today;
-      const id = crypto.randomUUID();
-      const reason = input.reason.trim();
-      function apply(prev: ErpSeedData) {
-        const item = prev.items.find((i) => i.id === input.itemId);
-        if (!item) throw new Error('Choose an inventory item.');
-        const precision = item.baseUnit === 'kg' ? 100 : 1;
-        if (!Number.isFinite(input.quantity) || input.quantity <= 0 || Math.round(input.quantity * precision) / precision !== input.quantity) {
-          throw new Error(item.baseUnit === 'kg' ? 'Enter a positive weight with up to two decimal places.' : 'Enter a positive whole quantity.');
-        }
-        if (!reason) throw new Error('Enter a reason for the adjustment.');
-        if (input.direction === 'out' && input.quantity > item.onHand) throw new Error('The quantity exceeds stock on hand.');
-        const reference = documentNumber('ADJ', date, prev.stockMovements.map(movement => movement.sourceRef));
-        const delta = input.direction === 'in' ? input.quantity : -input.quantity;
-        const nextQty = Math.round((item.onHand + delta) * 100) / 100;
-        const next: ErpSeedData = {
-          ...prev,
-          items: prev.items.map((i) => (i.id === input.itemId ? { ...i, onHand: nextQty } : i)),
-          stockMovements: [
-            {
-              id: 'mv-' + id,
-              date,
-              itemId: input.itemId,
-              direction: input.direction,
-              quantity: input.quantity,
-              unit: item.baseUnit,
-              unitCost: item.weightedAvgCost,
-              totalValue: Math.round(input.quantity * item.weightedAvgCost),
-              sourceType: 'scrap_adjustment',
-              sourceRef: reference,
-              notes: reason,
-            },
-            ...prev.stockMovements,
-          ],
-        };
-        return { next, reference };
-      }
-      try {
-        checkDate(date);
-        if (date > today) throw new Error('The adjustment date cannot be in the future.');
-        const result = apply(data);
-        setData(previous => {
-          if (previous === data) return result.next;
-          try { return apply(previous).next; } catch { return previous; }
-        });
-        showToast('Stock adjustment posted', result.reference + ' recorded in stock movements.');
-        return { reference: result.reference };
-      } catch (error) {
-        return { error: error instanceof Error ? error.message : 'The stock adjustment could not be posted.' };
-      }
-    },
-    [data, showToast]
-  );
-
-  const applyPostingEffects = (prev: ErpSeedData, run: ProductionRun, reverse = false): ErpSeedData => {
-    const mult = reverse ? -1 : 1;
-    const today = reverse ? factoryDate() : run.date;
-    const itemsMap = new Map(prev.items.map((i) => [i.id, { ...i }]));
-    const newMovements = [...prev.stockMovements];
-
-    // 1. Deduct (or return on reverse) consumed components
-    for (const line of run.consumptionLines) {
-      const comp = itemsMap.get(line.itemId);
-      if (!comp) continue;
-      const totalUsed = line.actualQty + line.extraRejectedQty;
-      comp.onHand = Math.max(0, Math.round((comp.onHand - totalUsed * mult) * 100) / 100);
-      newMovements.unshift({
-        id: `mv-${Date.now()}-${line.itemId}`,
-        date: today,
-        itemId: line.itemId,
-        direction: reverse ? 'in' : 'out',
-        quantity: totalUsed,
-        unit: comp.baseUnit,
-        unitCost: line.unitCost,
-        totalValue: Math.round(totalUsed * line.unitCost),
-        sourceType: run.stage === 'winding' ? 'motor_winding' : 'fan_assembly',
-        sourceRef: reverse ? `${run.batchNumber} (REV)` : run.batchNumber,
-        notes: `${reverse ? 'Reversal return' : 'Issued to'} ${run.crewName}`,
+  const logStockAdjustment = useCallback((input: StockAdjustment) => {
+    if (role === 'dispatch_clerk') return { error: 'This role cannot post stock adjustments.' };
+    const today = factoryDate();
+    const id = crypto.randomUUID();
+    try {
+      const result = applyStockAdjustment(data, input, today, id);
+      setData(previous => {
+        if (previous === data) return result.next;
+        try { return applyStockAdjustment(previous, input, today, id).next; } catch { return previous; }
       });
+      showToast('Stock adjustment posted', result.reference + ' recorded in stock movements.');
+      return { reference: result.reference };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'The stock adjustment could not be posted.' };
     }
-
-    // 2. Add (or remove on reverse) good output item & update WAC
-    const outItem = itemsMap.get(run.outputItemId);
-    if (outItem) {
-      if (!reverse) {
-        const wacRes = computeWeightedAverageCost({
-          existingQty: outItem.onHand,
-          existingWac: outItem.weightedAvgCost,
-          receivedQty: run.goodQty,
-          unitPrice: run.unitOutputCost,
-        });
-        outItem.onHand = wacRes.newQty;
-        outItem.weightedAvgCost = wacRes.newWac;
-      } else {
-        outItem.onHand = Math.max(0, Math.round((outItem.onHand - run.goodQty) * 100) / 100);
-      }
-      newMovements.unshift({
-        id: `mv-out-${run.id}${reverse ? '-rev' : ''}`,
-        averageCostBefore: prev.items.find(item => item.id === run.outputItemId)?.weightedAvgCost,
-        date: today,
-        itemId: run.outputItemId,
-        direction: reverse ? 'out' : 'in',
-        quantity: run.goodQty,
-        unit: outItem.baseUnit,
-        unitCost: run.unitOutputCost,
-        totalValue: Math.round(run.goodQty * run.unitOutputCost),
-        sourceType: run.stage === 'winding' ? 'motor_winding' : 'fan_assembly',
-        sourceRef: reverse ? `${run.batchNumber} (REV)` : run.batchNumber,
-        notes: `${reverse ? 'Reversed output' : 'Good output received'} — ${run.crewName}`,
-      });
-    }
-
-    // 3. Return each recovered scrap item to its own stock balance.
-    for (const line of batchScrapLines(run, prev.items)) {
-      const scrap = itemsMap.get(line.itemId);
-      if (!scrap) continue;
-      if (reverse) {
-        scrap.onHand = Math.max(0, Math.round((scrap.onHand - line.quantity) * 100) / 100);
-      } else {
-        const result = computeWeightedAverageCost({ existingQty: scrap.onHand, existingWac: scrap.weightedAvgCost,
-          receivedQty: line.quantity, unitPrice: line.unitCost });
-        scrap.onHand = result.newQty;
-        scrap.weightedAvgCost = result.newWac;
-      }
-      newMovements.unshift({
-        id: 'mv-scrap-' + run.id + '-' + line.itemId + (reverse ? '-rev' : ''),
-        date: today, itemId: line.itemId, direction: reverse ? 'out' : 'in', quantity: line.quantity,
-        averageCostBefore: prev.items.find(item => item.id === line.itemId)?.weightedAvgCost,
-        unit: line.unit, unitCost: line.unitCost, totalValue: Math.round(line.quantity * line.unitCost),
-        sourceType: run.stage === 'winding' ? 'motor_winding' : 'fan_assembly',
-        sourceRef: reverse ? run.batchNumber + ' (REV)' : run.batchNumber,
-        notes: reverse ? 'Reversed scrap recovery' : 'Recoverable scrap returned to stock',
-      });
-    }
-
-    // 4. General Ledger Journal Entry
-    const netOutVal = Math.round(run.materialCost + run.directLaborCost - run.scrapCredit);
-    const outAcc =
-      run.stage === 'winding'
-        ? { code: '1220', name: 'WIP & Wound Motor Subassemblies' }
-        : { code: '1230', name: 'Finished Goods Inventory (Fans)' };
-    const inAcc =
-      run.stage === 'winding'
-        ? { code: '1210', name: 'Raw Material Inventory' }
-        : { code: '1220', name: 'WIP & Raw Material Stores' };
-
-    const jeLines = reverse
-      ? [
-          { accountCode: inAcc.code, accountName: inAcc.name, debit: run.materialCost, credit: 0 },
-          { accountCode: '2110', accountName: 'Thursday Theka Payroll Payable', debit: run.directLaborCost, credit: 0 },
-          { accountCode: outAcc.code, accountName: outAcc.name, debit: 0, credit: netOutVal },
-          ...(run.scrapCredit > 0
-            ? [{ accountCode: '1240', accountName: 'Recoverable Scrap Inventory', debit: 0, credit: run.scrapCredit }]
-            : []),
-        ]
-      : [
-          { accountCode: outAcc.code, accountName: outAcc.name, debit: netOutVal, credit: 0 },
-          ...(run.scrapCredit > 0
-            ? [{ accountCode: '1240', accountName: 'Recoverable Scrap Inventory', debit: run.scrapCredit, credit: 0 }]
-            : []),
-          { accountCode: inAcc.code, accountName: inAcc.name, debit: 0, credit: run.materialCost },
-          { accountCode: '2110', accountName: 'Thursday Theka Payroll Payable', debit: 0, credit: run.directLaborCost },
-        ];
-
-    const newJe = {
-      id: `je-prod-${Date.now()}`,
-      entryNo: `JV-2026-${706 + prev.journalEntries.length}`,
-      date: today,
-      sourceRef: reverse ? `${run.batchNumber} (REV)` : run.batchNumber,
-      description: `${reverse ? 'Reversal of ' : ''}${
-        run.stage === 'winding' ? 'Motor Winding' : 'Fan Assembly'
-      } batch ${run.batchNumber} (${run.goodQty} good units · ${run.crewName})`,
-      category: 'production' as const,
-      lines: jeLines,
-    };
-
-    return {
-      ...prev,
-      items: Array.from(itemsMap.values()),
-      accounts: applyJournalDelta(prev.accounts, [], jeLines),
-      stockMovements: newMovements,
-      journalEntries: [newJe, ...prev.journalEntries],
-      thekaExceptions: prev.thekaExceptions.map((ex) =>
-        ex.affectedBatch === run.batchNumber && ex.type === 'unapproved_output' && !reverse ? { ...ex, resolved: true } : ex
-      ),
-    };
-  };
+  }, [data, role, showToast]);
 
   const createAndSaveProductionRun = useCallback((input: ProductionInput) => {
-    const { editId, targetStatus, correctionReason, scrap = [], ...entry } = input;
+    const { editId, targetStatus, scrap = [], ...entry } = input;
     const id = editId ?? crypto.randomUUID();
     const today = factoryDate();
-    const correctionId = crypto.randomUUID();
-    const correctedAt = new Date().toISOString();
 
     function build(previous: ErpSeedData) {
       const existing = editId ? previous.productionRuns.find(run => run.id === editId) : undefined;
-      const correcting = existing?.status === 'posted' && getRolePermissions(role).canApproveProduction;
-      if (editId && (!existing || (!canEditProduction(existing) && !correcting) || existing.stage !== entry.stage)) {
-        throw new Error('This batch is unavailable to edit.');
+      if (editId && (!existing || !canEditProduction(existing) || existing.stage !== entry.stage)) {
+        throw new Error('This batch cannot be edited. Reverse a posted batch before replacing it.');
       }
-      let replaced: ReturnType<typeof productionCorrectionBase> | undefined;
-      if (correcting) {
-        if (!correctionReason?.trim()) throw new Error('Enter a reason for correcting the posted batch.');
-        if (!existing) throw new Error('The original production batch could not be found.');
-        if (!Number.isSafeInteger(entry.goodQty) || entry.goodQty <= 0 || !Number.isSafeInteger(entry.rejectQty) || entry.rejectQty < 0 ||
-            !Number.isSafeInteger(entry.plannedQty) || entry.plannedQty <= 0) throw new Error('Enter valid whole counts for the batch.');
-        replaced = productionCorrectionBase(previous, existing, entry.crewId);
-      }
-      const base = replaced?.data ?? previous;
-      if (replaced && existing) {
-        const totals = new Map<string, number>();
-        for (const line of entry.consumptionLines) {
-          const quantity = line.actualQty + line.extraRejectedQty;
-          if (!Number.isFinite(quantity) || quantity < 0) throw new Error('Check the materials used by this batch.');
-          totals.set(line.itemId, (totals.get(line.itemId) ?? 0) + quantity);
-        }
-        const touched = new Set([...totals.keys(), entry.outputItemId, ...scrap.map(line => line.itemId)]);
-        if (base.stockMovements.some(move => touched.has(move.itemId) && move.date > existing.date)) {
-          throw new Error('A selected item has newer stock movements. Correct those records first.');
-        }
-        for (const [itemId, quantity] of totals) {
-          const item = base.items.find(item => item.id === itemId);
-          if (!item || quantity > item.onHand) throw new Error('There is insufficient stock for the corrected batch.');
-        }
-      }
-      const scrapLines = priceProductionScrap(base.items, scrap);
-      const scrapValue = productionScrapValue(scrapLines);
-      const pieceRate = batchPieceRate(base, entry.stage, entry.outputItemId, existing?.date ?? today, existing);
-      const costing = calculateProductionCosting({
-        goodQty: entry.goodQty, pieceRate, consumptionLines: entry.consumptionLines, scrapValue,
-      });
-      if (scrapValue > costing.materialCost + costing.directLaborCost) throw new Error('Scrap value cannot exceed the batch cost.');
+      const date = existing?.date ?? today;
+      const posting = targetStatus === 'posted';
       const run: ProductionRun = {
-        ...entry, pieceRate, id, batchNumber: existing?.batchNumber ?? nextProductionNumber(previous.productionRuns, entry.stage, today),
-        date: existing?.date ?? today, scrapLines, materialCost: costing.materialCost, directLaborCost: costing.directLaborCost,
-        scrapCredit: costing.scrapCredit, unitOutputCost: costing.unitOutputCost, status: existing?.status ?? targetStatus,
+        ...entry, id, date, batchNumber: existing?.batchNumber ?? nextProductionNumber(previous.productionRuns, entry.stage, date),
+        pieceRate: batchPieceRate(previous, entry.stage, entry.outputItemId, date, existing),
+        status: targetStatus, materialCost: 0, directLaborCost: 0, scrapCredit: 0, unitOutputCost: 0,
+        scrapLines: priceProductionScrap(previous.items, scrap),
       };
-      if (run.status === 'posted') {
-        if (lockedThekaBatch(previous, run)) throw new Error('This crew’s payroll is approved for the batch week. Review payroll before posting.');
-        if (!getRolePermissions(role).canApproveProduction) throw new Error('A production approver must post this batch.');
-        const issue = productionPostingIssue(base.items, run);
-        if (issue) throw new Error(issue);
-      }
-      const productionRuns = existing ? previous.productionRuns.map(candidate => candidate.id === id ? run : candidate)
-        : [run, ...previous.productionRuns];
-      const updated = { ...base, productionRuns };
-      const next = run.status === 'posted' ? applyPostingEffects(updated, run) : updated;
-      if (replaced && existing) {
-        const [journal, ...otherJournals] = next.journalEntries;
-        const itemName = (itemId: string) => previous.items.find(item => item.id === itemId)?.name ?? itemId;
-        const snapshot = (batch: ProductionRun) => ({
-          plannedQty: batch.plannedQty, goodQty: batch.goodQty, rejectQty: batch.rejectQty, crewName: batch.crewName,
-          notes: batch.notes ?? '', output: itemName(batch.outputItemId), recipe: previous.boms.find(bom => bom.id === batch.bomId)?.code ?? batch.bomId,
-          materialCost: batch.materialCost, directLaborCost: batch.directLaborCost,
-          consumption: batch.consumptionLines.map(line => itemName(line.itemId) + ' · ' + (line.actualQty + line.extraRejectedQty) + ' ' + line.unit).join(', '),
-          scrap: batchScrapLines(batch, previous.items).map(line => itemName(line.itemId) + ' · ' + line.quantity + ' ' + line.unit).join(', '),
-        });
-        return { run, next: {
-          ...next,
-          accounts: applyJournalDelta(next.accounts, replaced.journal.lines, []),
-          journalEntries: [{ ...journal, id: replaced.journal.id, entryNo: replaced.journal.entryNo }, ...otherJournals],
-          entryCorrections: [{ id: correctionId, at: correctedAt, role, collection: 'productionRuns' as const,
-            recordId: id, reason: correctionReason!.trim(), before: snapshot(existing), after: snapshot(run) }, ...(previous.entryCorrections ?? [])],
-        } };
-      }
-      return { run, next };
+      if (posting && !getRolePermissions(role).canApproveProduction) throw new Error('A production approver must post this batch.');
+      if (posting && lockedThekaBatch(previous, run)) throw new Error('This crew’s payroll is approved for the batch week. Review payroll before posting.');
+      const prepared = prepareProduction(previous, run, posting);
+      const productionRuns = existing ? previous.productionRuns.map(batch => batch.id === id ? prepared : batch)
+        : [prepared, ...previous.productionRuns];
+      const updated = { ...previous, productionRuns };
+      return { run: prepared, next: posting ? postProduction(updated, prepared) : updated };
     }
 
     try {
@@ -657,62 +371,54 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         try { return build(previous).next; } catch { return previous; }
       });
       if (result.run.status === 'posted') {
-        if (input.stage === 'winding') setWalkthrough(previous => ({ ...previous, windingPosted: true }));
-        else setWalkthrough(previous => ({ ...previous, assemblyPosted: true }));
+        setWalkthrough(previous => result.run.stage === 'winding' ? { ...previous, windingPosted: true } : { ...previous, assemblyPosted: true });
       }
-      showToast(editId ? 'Batch updated' : result.run.status === 'posted' ? 'Batch posted' : 'Batch saved', result.run.batchNumber);
+      showToast(result.run.status === 'posted' ? 'Batch posted' : 'Batch saved', result.run.batchNumber);
       return { batchNumber: result.run.batchNumber };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Unable to save this batch.' };
     }
   }, [data, role, showToast]);
 
-  const transitionProductionStatus = useCallback(
-    (runId: string, nextStatus: ProductionStatus) => {
-      const run = data.productionRuns.find(candidate => candidate.id === runId);
-      if (!run) return;
-      const allowed = (run.status === 'draft' && nextStatus === 'pending_approval') ||
-        (run.status === 'pending_approval' && nextStatus === 'posted') ||
-        (run.status === 'posted' && nextStatus === 'reversed');
-      if (!allowed) return;
-      if (nextStatus !== 'pending_approval' && !getRolePermissions(role).canApproveProduction) {
-        showToast('Batch status unchanged', 'A production approver is required.', 'warning');
-        return;
+  const transitionProductionStatus = useCallback((runId: string, nextStatus: ProductionStatus) => {
+    const run = data.productionRuns.find(candidate => candidate.id === runId);
+    if (!run) return;
+    const allowed = (run.status === 'draft' && nextStatus === 'pending_approval') ||
+      (run.status === 'pending_approval' && nextStatus === 'posted') || (run.status === 'posted' && nextStatus === 'reversed');
+    if (!allowed) return;
+    if (nextStatus !== 'pending_approval' && !getRolePermissions(role).canApproveProduction) {
+      showToast('Batch status unchanged', 'A production approver is required.', 'warning');
+      return;
+    }
+
+    function build(previous: ErpSeedData) {
+      const current = previous.productionRuns.find(candidate => candidate.id === runId);
+      if (!current || current.status !== run?.status) return previous;
+      if ((nextStatus === 'posted' || nextStatus === 'reversed') && lockedThekaBatch(previous, current)) {
+        throw new Error('This batch week is locked by approved piecework payroll.');
       }
-      if ((nextStatus === 'posted' || nextStatus === 'reversed') && lockedThekaBatch(data, run)) {
-        showToast('Batch status unchanged', 'This batch week is locked by approved piecework payroll.', 'warning');
-        return;
-      }
-      const issue = nextStatus === 'posted' ? productionPostingIssue(data.items, run) : undefined;
-      if (issue) {
-        showToast('Batch could not be posted', issue, 'warning');
-        return;
-      }
+      const priced = nextStatus === 'posted' ? prepareProduction(previous, {
+        ...current, pieceRate: batchPieceRate(previous, current.stage, current.outputItemId, current.date, current),
+      }, true) : current;
+      const ledger = nextStatus === 'posted' ? postProduction(previous, priced) :
+        nextStatus === 'reversed' ? reverseProduction(previous, current, factoryDate()) : previous;
+      return { ...ledger, productionRuns: ledger.productionRuns.map(batch => batch.id === runId ? { ...priced, status: nextStatus } : batch) };
+    }
+
+    try {
+      const result = build(data);
       setData(previous => {
-        const current = previous.productionRuns.find(candidate => candidate.id === runId);
-        if (!current || current.status !== run.status) return previous;
-        if ((nextStatus === 'posted' || nextStatus === 'reversed') && lockedThekaBatch(previous, current)) return previous;
-        if (nextStatus === 'posted' && productionPostingIssue(previous.items, current)) return previous;
-        const updated = {
-          ...previous,
-          productionRuns: previous.productionRuns.map(batch => batch.id === runId ? { ...batch, status: nextStatus } : batch),
-        };
-        if (nextStatus === 'posted') return applyPostingEffects(updated, { ...current, status: 'posted' });
-        if (nextStatus === 'reversed') return applyPostingEffects(updated, current, true);
-        return updated;
+        if (previous === data) return result;
+        try { return build(previous); } catch { return previous; }
       });
       if (nextStatus === 'posted') {
         setWalkthrough(previous => run.stage === 'winding' ? { ...previous, windingPosted: true } : { ...previous, assemblyPosted: true });
       }
-      showToast(
-        `Batch status updated to ${nextStatus.replace('_', ' ')}`,
-        nextStatus === 'posted'
-          ? 'Stock, accounts, and Thursday wages were updated.'
-          : nextStatus === 'reversed' ? 'Stock and accounting entries were reversed.' : undefined
-      );
-    },
-    [data, role, showToast]
-  );
+      showToast('Batch ' + nextStatus.replaceAll('_', ' '), run.batchNumber);
+    } catch (error) {
+      showToast('Batch status unchanged', error instanceof Error ? error.message : 'Unable to update batch status.', 'warning');
+    }
+  }, [data, role, showToast]);
 
   const saveEmployee = useCallback((input: NewEmployee, employeeId?: string) => {
     if (!canAddEmployee(role)) return { error: 'Your role cannot manage employee profiles.' };
@@ -973,9 +679,14 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         resetDemoData,
         saveFactoryDetails: (factoryDetails) => setData((previous) => ({ ...previous, factoryDetails })),
         createItem,
-        addBomComponent,
+        createBom: createBomDraft,
+        saveBomLine,
+        saveBomDetails,
         removeBomComponent,
-        copyBomRevision,
+        copyBomRevision: (bomId) => {
+          const source = data.boms.find(bom => bom.id === bomId);
+          return source ? createBomDraft(source.parentItemId, source.level, source) : { error: 'Recipe not found.' };
+        },
         activateBomRevision,
         savePurchase,
         logStockAdjustment,

@@ -7,6 +7,8 @@ import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } f
 import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown, fieldControlClass } from '@/components/ui/SearchableDropdown';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
+import { availableStock, quantityStep, validQuantity as isValidQty } from '@/lib/item-master';
+import type { StockAdjustment } from '@/lib/stock-adjustments';
 import { useErp } from '@/lib/erp-store';
 import { factoryDate } from '@/lib/procurement';
 import { purchaseMoney } from '@/lib/print-purchase';
@@ -22,13 +24,16 @@ const dateFormat = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeZ
 const adjustments = [
   { direction: 'in', label: 'Increase stock', hint: 'Found stock or count gain', icon: ArrowUpRight, tone: increase },
   { direction: 'out', label: 'Reduce stock', hint: 'Shortage, damage, or loss', icon: ArrowDownRight, tone: decrease },
+  { direction: 'hold', label: 'Place on quality hold', hint: 'Exclude stock while it is inspected', icon: ArrowDownRight, tone: decrease },
+  { direction: 'release', label: 'Release quality hold', hint: 'Make inspected stock available again', icon: ArrowUpRight, tone: increase },
 ] as const;
 
 export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
   const { data, logStockAdjustment, role } = useErp();
   const canViewCost = getRolePermissions(role).canViewUnitCosts;
   const [itemId, setItemId] = useState('');
-  const [direction, setDirection] = useState<'in' | 'out'>('in');
+  const [direction, setDirection] = useState<StockAdjustment['direction']>('in');
+  const [openingRate, setOpeningRate] = useState('');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -41,19 +46,18 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
   const items = new Map(data.items.map(item => [item.id, item]));
   const item = items.get(itemId);
   const amount = Number(quantity);
-  const step = item?.baseUnit === 'kg' ? 0.01 : 1;
-  const precision = item?.baseUnit === 'kg' ? 100 : 1;
-  const validQuantity = amount >= step && Math.round(amount * precision) / precision === amount;
+  const step = quantityStep(item?.baseUnit ?? 'pcs');
+  const validQuantity = amount > 0 && isValidQty(amount, item?.baseUnit ?? 'pcs');
+  const opening = !!item && direction === 'in' && item.onHand === 0 && item.weightedAvgCost <= 0;
   let quantityError = '';
   if (item && quantity) {
-    if (!validQuantity) quantityError = item.baseUnit === 'kg'
-      ? 'Enter a positive weight with up to two decimal places.'
-      : 'Enter a positive whole quantity.';
-    else if (direction === 'out' && amount > item.onHand) quantityError = `You can remove up to ${formatQty(item.onHand, item.baseUnit)}.`;
+    if (!validQuantity) quantityError = 'Enter a positive quantity in increments of ' + step + ' ' + item.baseUnit + '.';
+    else if ((direction === 'out' || direction === 'hold') && amount > availableStock(item)) quantityError = 'The quantity exceeds available stock.';
+    else if (direction === 'release' && amount > (item.heldQty ?? 0)) quantityError = 'The quantity exceeds stock on quality hold.';
   }
   const hasPreview = item && validQuantity && !quantityError;
   const query = search.trim().toLowerCase();
-  const history = data.stockMovements.filter(move => move.sourceType === 'scrap_adjustment');
+  const history = data.stockMovements.filter(move => ['scrap_adjustment', 'quality_hold', 'quality_release'].includes(move.sourceType));
   const matches = history.filter(move => {
     const adjustedItem = items.get(move.itemId);
     return (filter === 'all' || move.direction === filter) &&
@@ -63,7 +67,8 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const result = logStockAdjustment({ itemId, direction, quantity: amount, reason, date: String(fields.get('date') ?? '') });
+    const result = logStockAdjustment({ itemId, direction, quantity: amount, reason, date: String(fields.get('date') ?? ''),
+      openingRate: opening ? Number(openingRate) : undefined });
     if ('error' in result) {
       setError(result.error);
       return;
@@ -71,6 +76,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
     setError('');
     setPostedRef(result.reference);
     setQuantity('');
+    setOpeningRate('');
     setReason('');
     setSearch('');
     setFilter('all');
@@ -96,7 +102,8 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
               options={data.items.map(entry => ({ value: entry.id, label: entry.name, detail: entry.sku + ' · ' + formatQty(entry.onHand, entry.baseUnit) + ' on hand' }))} />
           </div>
           {item && <dl className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3 rounded-lg bg-[var(--erp-workspace)] p-3 text-sm tabular-nums">
-            <div><dt className={muted}>Stock on hand</dt><dd className="font-semibold">{formatQty(item.onHand, item.baseUnit)}</dd></div>
+            <div><dt className={muted}>Available stock</dt><dd className="font-semibold">{formatQty(availableStock(item), item.baseUnit)}</dd></div>
+            <div><dt className={muted}>On quality hold</dt><dd className="font-semibold">{formatQty(item.heldQty ?? 0, item.baseUnit)}</dd></div>
             {canViewCost && <div><dt className={muted}>Average cost</dt><dd className="font-semibold">{purchaseMoney(item.weightedAvgCost)} / {item.baseUnit}</dd></div>}
           </dl>}
 
@@ -105,7 +112,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
             <div className="grid gap-2 sm:grid-cols-2">
               {adjustments.map(({ direction: value, label, hint, icon: Icon, tone }) => (
                 <label key={value} className={cn('flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--erp-card-border)] p-2.5 hover:bg-[var(--erp-workspace)]',
-                  direction === value && (value === 'in'
+                  direction === value && (value === 'in' || value === 'release'
                     ? 'border-[var(--erp-success)] bg-[var(--erp-success-soft)]'
                     : 'border-[var(--erp-danger)] bg-[var(--erp-danger-soft)]'))}>
                   <input type="radio" name="direction" value={value} checked={direction === value} onChange={() => setDirection(value)} className="mt-0.5 shrink-0 accent-[var(--accent-ink)]" />
@@ -131,6 +138,9 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
             </div>
           </div>
           {quantityError && <p id="adj-quantity-error" role="alert" className={cn('text-sm', decrease)}>{quantityError}</p>}
+          {opening && <label className="block space-y-1"><span>Opening cost per {item?.baseUnit} (PKR)</span>
+            <input className={inputClass} type="number" min="0.01" step="0.01" required value={openingRate} onChange={event => setOpeningRate(event.target.value)} />
+          </label>}
           <div className="space-y-1">
             <label htmlFor="adj-reason" className="block font-medium">Reason</label>
             <textarea id="adj-reason" name="reason" rows={2} required value={reason} onChange={event => setReason(event.target.value)}
@@ -138,13 +148,13 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--erp-card-border)] pt-4">
             <div className="text-sm" aria-live="polite">
-              <span className={muted}>Stock after adjustment</span>
-              <strong className="block tabular-nums">{hasPreview ? formatQty(item.onHand + (direction === 'in' ? amount : -amount), item.baseUnit) : '—'}</strong>
+              <span className={muted}>Available after adjustment</span>
+              <strong className="block tabular-nums">{hasPreview ? formatQty(availableStock(item) + (direction === 'in' || direction === 'release' ? amount : -amount), item.baseUnit) : '—'}</strong>
             </div>
             <button type="submit" disabled={!hasPreview || !reason.trim()} className={primaryBtnClass}>Post adjustment</button>
           </div>
           {error && <p role="alert" className={cn('text-sm', decrease)}>{error}</p>}
-          {postedRef && <p role="status" className={cn('text-sm font-medium', increase)}>Posted {postedRef}. Stock on hand has been updated.</p>}
+          {postedRef && <p role="status" className={cn('text-sm font-medium', increase)}>Posted {postedRef}.</p>}
         </form>
       </Card>
 

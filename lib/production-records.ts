@@ -2,9 +2,12 @@ import { lockedThekaBatch } from './theka-payroll';
 import type { CatalogItem, ProductionRun, ProductionScrapLine, ProductionStatus } from './erp-types';
 import type { ErpSeedData } from './erp-seed';
 import { documentNumber } from './procurement';
+import { bomReleaseIssue, effectiveBom, standardComponentQty } from './manufacturing-boms';
+import { availableStock, itemKind, roundQuantity, validQuantity } from './item-master';
+import { calculateProductionCosting, productionValue } from './erp-engine';
 
 export type ProductionInput = Pick<ProductionRun, 'stage' | 'outputItemId' | 'bomId' | 'crewId' | 'crewName' |
-  'plannedQty' | 'goodQty' | 'rejectQty' | 'plannedCopperKg' | 'actualCopperKg' | 'consumptionLines' | 'pieceRate' | 'notes'> & {
+  'plannedQty' | 'goodQty' | 'rejectQty' | 'plannedCopperKg' | 'actualCopperKg' | 'consumptionLines' | 'pieceRate' | 'notes' | 'varianceReason'> & {
   editId?: string;
   correctionReason?: string;
   targetStatus: Exclude<ProductionStatus, 'reversed'>;
@@ -38,9 +41,76 @@ export function productionPostingIssue(items: CatalogItem[], batch: ProductionRu
   }
   for (const [id, quantity] of required) {
     const item = items.find(candidate => candidate.id === id);
-    if (!item) return 'A material used by this batch is missing from the catalog.';
-    if (quantity - item.onHand > 0.000001) return `There is insufficient stock of ${item.name} to post this batch.`;
+    if (!item || item.status !== 'active') return 'A material used by this batch is missing or inactive.';
+    if (quantity - availableStock(item) > 0.000001) return `There is insufficient available stock of ${item.name} to post this batch.`;
   }
+}
+
+export function prepareProduction(data: ErpSeedData, batch: ProductionRun, posting: boolean): ProductionRun {
+  const { items } = data;
+  const level = batch.stage === 'winding' ? 1 : 2;
+  const bom = effectiveBom(data.boms, batch.outputItemId, level, batch.date);
+  if (!bom || bom.id !== batch.bomId) throw new Error('Select the approved recipe effective on the batch date.');
+  const issue = bomReleaseIssue(bom, items, data.boms, batch.date);
+  if (issue) throw new Error(issue);
+  if (!Number.isSafeInteger(batch.goodQty) || batch.goodQty <= 0 || !Number.isSafeInteger(batch.rejectQty) ||
+    batch.rejectQty < 0 || !Number.isSafeInteger(batch.plannedQty) || batch.plannedQty < batch.goodQty + batch.rejectQty) {
+    throw new Error('Enter whole quantities and a planned count covering accepted and rejected output.');
+  }
+  const inputs = new Map(batch.consumptionLines.map(line => [line.itemId, line]));
+  if (inputs.size !== bom.lines.length || inputs.size !== batch.consumptionLines.length) {
+    throw new Error('The batch must use exactly the items on the approved recipe.');
+  }
+  const enteredVariance = batch.varianceReason?.trim();
+  const consumptionLines = bom.lines.map(line => {
+    const item = items.find(candidate => candidate.id === line.componentItemId)!;
+    const entry = inputs.get(item.id);
+    if (!entry || entry.unit !== item.baseUnit) throw new Error('Check the recipe item and unit for ' + item.name + '.');
+    const proposedQty = standardComponentQty(line, batch.goodQty);
+    const auto = line.consumptionMode === 'auto_backflush';
+    const extraRejectedQty = auto ? entry.extraRejectedQty : 0;
+    const issuedQty = auto ? proposedQty : entry.issuedQty;
+    const returnedQty = auto ? 0 : entry.returnedQty ?? 0;
+    if (!validQuantity(extraRejectedQty, item.baseUnit) || !validQuantity(returnedQty, item.baseUnit) ||
+      (issuedQty !== undefined && (!validQuantity(issuedQty, item.baseUnit) || issuedQty < returnedQty)) ||
+      (issuedQty === undefined && (posting || returnedQty > 0))) {
+      throw new Error('Enter valid issued and returned quantities for ' + item.name + '.');
+    }
+    const actualQty = roundQuantity((issuedQty ?? 0) - returnedQty, item.baseUnit);
+    if (posting && actualQty <= 0) throw new Error('Record a positive net quantity for ' + item.name + '.');
+    if (entry.receiptRef && !data.stockMovements.some(move => move.itemId === item.id && move.direction === 'in' &&
+      move.date <= batch.date && move.sourceRef === entry.receiptRef &&
+      (move.sourceType === 'goods_receipt' || move.sourceType === 'motor_winding') && !move.sourceRef.endsWith(' (REV)') &&
+      !data.productionRuns.some(run => run.batchNumber === move.sourceRef && run.status === 'reversed'))) {
+      throw new Error('Choose a valid receipt or motor batch for ' + item.name + '.');
+    }
+    const allowedQty = proposedQty * (1 + line.allowancePct / 100);
+    if (posting && !enteredVariance && (extraRejectedQty > 0 || (actualQty > allowedQty + 1e-9) ||
+      (actualQty + 1e-9 < proposedQty && line.consumptionMode === 'actual_issue'))) {
+      throw new Error('Enter a reason for the material variance on ' + item.name + '.');
+    }
+    return { itemId: item.id, unit: item.baseUnit, proposedQty, actualQty, extraRejectedQty, issuedQty, returnedQty, receiptRef: entry.receiptRef,
+      unitCost: item.weightedAvgCost };
+  });
+  const copper = consumptionLines.filter(line => items.some(item => item.id === line.itemId && itemKind(item) === 'wire'));
+  const plannedCopperKg = roundQuantity(copper.reduce((sum, line) => sum + line.proposedQty, 0), 'kg');
+  const actualCopperKg = roundQuantity(copper.reduce((sum, line) => sum + line.actualQty, 0), 'kg');
+  const scrapLines = priceProductionScrap(items, batchScrapLines(batch, items));
+  const isCopper = (item: CatalogItem) => (item.profile?.specs.material ?? item.name).toLowerCase().includes('copper');
+  const recovered = scrapLines.filter(line => line.unit === 'kg' && items.some(item => item.id === line.itemId && isCopper(item)))
+    .reduce((sum, line) => sum + line.quantity, 0);
+  if (posting && batch.stage === 'winding' && recovered > actualCopperKg + 1e-9) {
+    throw new Error('Recovered copper cannot exceed the net weight of wire used.');
+  }
+  const costing = calculateProductionCosting({
+    goodQty: batch.goodQty, pieceRate: batch.pieceRate, consumptionLines, scrapValue: productionScrapValue(scrapLines),
+  });
+  if (posting && costing.scrapCredit > costing.materialCost + costing.directLaborCost) throw new Error('Scrap value cannot exceed the batch cost.');
+  const priced = { ...batch, ...costing, consumptionLines, scrapLines, varianceReason: enteredVariance,
+    plannedCopperKg: level === 1 ? plannedCopperKg : undefined, actualCopperKg: level === 1 ? actualCopperKg : undefined };
+  const postingIssue = posting && productionPostingIssue(items, priced);
+  if (postingIssue) throw new Error(postingIssue);
+  return priced;
 }
 
 export function batchScrapLines(run: ProductionRun, items: CatalogItem[]): ProductionScrapLine[] {
@@ -55,14 +125,13 @@ export function priceProductionScrap(items: CatalogItem[], entries: NonNullable<
   return entries.map(({ itemId, quantity }) => {
     const item = items.find(entry => entry.id === itemId && entry.role === 'recoverable_scrap' && entry.status === 'active');
     if (!item) throw new Error('Select an active recoverable scrap item from the catalog.');
-    const validQuantity = item.baseUnit === 'kg' ? Math.round(quantity * 100) / 100 === quantity : Number.isSafeInteger(quantity);
-    if (!Number.isFinite(quantity) || quantity <= 0 || !validQuantity) throw new Error('Enter a valid quantity for ' + item.name + '.');
+    if (quantity <= 0 || !validQuantity(quantity, item.baseUnit)) throw new Error('Enter a valid quantity for ' + item.name + '.');
     return { itemId, quantity, unit: item.baseUnit, unitCost: item.weightedAvgCost };
   });
 }
 
 export function productionScrapValue(lines: ProductionScrapLine[]) {
-  return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitCost), 0);
+  return productionValue(lines.reduce((sum, line) => sum + productionValue(line.quantity * line.unitCost), 0));
 }
 
 export function productionCorrectionBase(data: ErpSeedData, run: ProductionRun, newCrewId = run.crewId) {
@@ -81,7 +150,7 @@ export function productionCorrectionBase(data: ErpSeedData, run: ProductionRun, 
   const key = (line: { itemId: string; direction: string }) => line.itemId + ':' + line.direction;
   const movesByKey = new Map(moves.map(move => [key(move), move]));
   if (journal.length !== 1 || movesByKey.size !== moves.length || expected.length !== moves.filter(move => move.quantity > 0).length ||
-    expected.some(line => movesByKey.get(key(line))?.quantity !== line.quantity)) {
+    expected.some(line => Math.abs((movesByKey.get(key(line))?.quantity ?? -1) - line.quantity) > 1e-9)) {
     throw new Error('The original batch has incomplete stock or accounting history. Its posted figures cannot be corrected here.');
   }
   const items = data.items.map(item => {
@@ -99,14 +168,14 @@ export function productionCorrectionBase(data: ErpSeedData, run: ProductionRun, 
         onHand += movement.quantity;
         continue;
       }
-      const remaining = Math.round((onHand - movement.quantity) * 100) / 100;
+      const remaining = roundQuantity(onHand - movement.quantity, item.baseUnit);
       if (remaining < 0) throw new Error('The original batch output is no longer available in stock.');
       weightedAvgCost = movement.averageCostBefore ?? (remaining > 0
         ? Math.max(0, Math.round((onHand * weightedAvgCost - movement.quantity * movement.unitCost) / remaining * 100) / 100)
         : movement.unitCost);
       onHand = remaining;
     }
-    return { ...item, onHand: Math.round(onHand * 100) / 100, weightedAvgCost };
+    return { ...item, onHand: roundQuantity(onHand, item.baseUnit), weightedAvgCost };
   });
   return { journal: journal[0], data: {
     ...data, items, stockMovements: data.stockMovements.filter(move => !moves.includes(move)),

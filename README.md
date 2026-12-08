@@ -17,12 +17,14 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000). The ERP workflows run without API keys or a database.
 
+If the Codex terminal opens in the parent `A:\GMS FANS` folder, run `npm.cmd --prefix .\GMS run dev` from there. The app's `package.json` is inside the `GMS` folder.
+
 ## Modules
 
 - **Dashboard** — Review net sales, gross profit, stock movement, and finished output. Use a month or date range to review production and sales activity alongside current tasks and alerts.
-- **Catalog** — Maintain materials, wound motors, finished fan models, and recoverable scrap. Product recipes (bills of materials) define the components for winding and assembly.
+- **Catalog** — Create fans, motors and stators, winding wire, components, consumables, packaging, and scrap with generated item codes and category-specific fields. Use the separate winding and assembly tabs to approve and version product recipes.
 - **Purchasing** — Manage suppliers and purchase orders. Record inward deliveries against open orders or manually with an older reference. Match supplier invoices to receipts and record purchase returns.
-- **Inventory** — Review stock on hand, average costs, low stock, and movement history. Post counted-stock adjustments with a reason.
+- **Inventory** — Review available stock, stock on quality hold, moving average costs, and movement history. Open production movements to see the source batch and recipe revision.
 - **Production** — Record motor winding and fan assembly in separate batch registers. Preview material consumption, shortages, accepted output, rejects, recovered scrap, and unit costs before posting. Review drafts, approval requests, and eligible corrections.
 - **Sales** — Create customer orders and direct invoices, track dispatch, issue credit notes for returns, and record customer receipts. Review finished fans dispatched and returned by customer and date.
 - **People & Payroll** — Maintain employee information, shifts, attendance, pay agreements, and effective piece rates. Review salary and wage agreements and run weekly Thursday piecework approvals and payouts.
@@ -33,10 +35,10 @@ Open [http://localhost:3000](http://localhost:3000). The ERP workflows run witho
 
 ### Purchase materials and build fans
 
-1. Set up suppliers, materials, output items, and active product recipes in the catalog.
-2. Create a purchase order when needed. Post an inward delivery to receive materials, then record the supplier invoice to recognize the bill. Use a purchase return for materials sent back to the supplier.
-3. Record a motor winding batch with the crew, copper consumption, accepted and rejected quantities, and any recovered scrap. The ERP assigns the batch number. Save the batch as a draft, submit it for approval, or post it with the appropriate role.
-4. Record fan assembly against the applicable recipe. Posting issues wound motors and components, adds accepted fans to inventory, and records material and piecework costs. Check the stock ledger for the movements linked to each batch.
+1. Create the actual material and output items in Item Master. Identify whether the winding shop delivers a wound stator or a complete motor. Create a draft recipe for each manufactured SKU, enter the verified quantities, then approve it. Demo quantities are examples.
+2. Receive materials against a purchase order or direct delivery and match the supplier bill. Enter copper in measured net kg and record the supplier lot or spool reference when available.
+3. Record winding against the selected motor recipe. Enter issued and returned wire per gauge, accepted and rejected output, and recovered scrap. Drafts and approval requests leave stock untouched.
+4. Select the family and exact fan model in Fan Assembly. Posting issues BOM components, receives accepted fans, and records material and piecework costs. If a posted batch needs correction, reverse it before posting a replacement. Later movements and locked payroll may block a reversal.
 
 ### Sell, deliver, and collect
 

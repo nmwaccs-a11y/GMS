@@ -217,8 +217,16 @@ export function createInitialSeedData(): ErpSeedData {
       revision: 'R1',
       status: 'active',
       effectiveDate: '2026-10-01',
-      notes: 'Level 1 Winding Recipe: Copper wire + stator core + insulation kit into Wound Motor 56"',
+      notes: 'Demo recipe: weighed wire, stator core and insulation kit. Verify factory quantities before live use.',
       lines: [
+        {
+          id: 'bl-demo-cu-56',
+          componentItemId: 'item-cu-26',
+          qtyPerParent: 0.48,
+          unit: 'kg',
+          consumptionMode: 'measured_weight',
+          allowancePct: 0,
+        },
         {
           id: 'bl-1',
           componentItemId: 'item-stator-108',
