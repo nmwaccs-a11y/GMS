@@ -5,6 +5,7 @@ import { Banknote, FileText, Pencil, Plus, Receipt, Users } from 'lucide-react';
 import { Card, EmptyState, Modal, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
+import { ReversePostingButton } from './ReversePostingButton';
 import { useErp } from '@/lib/erp-store';
 import { formatPKR, formatQty } from '@/lib/erp-engine';
 import { factoryDate } from '@/lib/procurement';
@@ -64,7 +65,8 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
     ? salesAmount(customer.outstandingBalance + previousAmount - previewAmount) : undefined;
   const projectedBalance = manualInvoice ? customerBalanceAfter : balanceAfter;
   const dueDate = new Date((invoice?.dueDate ?? '') + 'T00:00:00Z');
-  const returnCredits = invoice ? salesAmount(invoice.totalAmount - invoice.paidAmount - (currentBalance ?? 0)) : 0;
+  const returnCredits = invoice ? salesAmount((data.salesReturns ?? []).filter(row => row.invoiceId === invoice.id && !row.reversal).reduce((sum, row) => sum + row.credit, 0)) : 0;
+  const rateNotes = invoice ? salesAmount((data.salesPriceNotes ?? []).filter(row => row.invoiceId === invoice.id).reduce((sum, row) => sum + row.amount, 0)) : 0;
   const amountHintId = id + '-amount-hint';
 
   function changeAmount(value: string) {
@@ -176,6 +178,7 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
           <dl className="space-y-2 py-1">
             <PaymentSummaryRow label="Invoice total">{formatPKR(invoice.totalAmount)}</PaymentSummaryRow>
             <PaymentSummaryRow label="Payments already recorded">{formatPKR(invoice.paidAmount)}</PaymentSummaryRow>
+            {rateNotes !== 0 && <PaymentSummaryRow label="Invoice adjustments">{formatPKR(rateNotes)}</PaymentSummaryRow>}
             {returnCredits !== 0 && <PaymentSummaryRow label="Return credits">{formatPKR(returnCredits)}</PaymentSummaryRow>}
             <PaymentSummaryRow label={(currentBalance ?? 0) < 0 ? 'Current customer credit' : 'Current balance due'}>{formatPKR(Math.abs(currentBalance ?? 0))}</PaymentSummaryRow>
           </dl>
@@ -215,7 +218,7 @@ export function CustomerPaymentsView() {
   const customers = new Map(data.dealers.map(dealer => [dealer.id, dealer.name]));
   const tiles = [
     { label: 'Payments recorded', value: formatQty(payments.length), icon: Receipt },
-    { label: 'Total received', value: formatPKR(payments.reduce((sum, payment) => sum + payment.amount, 0)), icon: Banknote },
+    { label: 'Total received', value: formatPKR(payments.reduce((sum, payment) => sum + (payment.reversal ? 0 : payment.amount), 0)), icon: Banknote },
     { label: 'Customers who paid', value: formatQty(new Set(payments.map(payment => payment.dealerId)).size), icon: Users },
   ];
 
@@ -230,6 +233,7 @@ export function CustomerPaymentsView() {
         <p className="text-xl font-semibold tabular-nums">{value}</p>
       </Card>)}
     </section>
+    <CustomerRefunds />
     <Card className="overflow-hidden">
       <h2 className="border-b border-[var(--erp-card-border)] px-4 py-3 text-base font-semibold">Payments received</h2>
       {payments.length ? <div className="overflow-x-auto">
@@ -250,7 +254,9 @@ export function CustomerPaymentsView() {
               <td className="px-4 py-3"><IconAction icon={Pencil} label={'Edit ' + payment.receiptNumber} hint="Edit customer payment"
                 className="text-indigo-700 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-100"
                 iconClassName="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110"
-                onClick={() => setForm({ edit: payment })} /></td>
+                onClick={() => setForm({ edit: payment })} />
+                {payment.reversal ? <span>{payment.reversal.number}</span> : <ReversePostingButton kind="customer_payment" reference={payment.receiptNumber} />}
+              </td>
             </tr>)}
           </tbody>
         </table>
@@ -258,4 +264,38 @@ export function CustomerPaymentsView() {
     </Card>
     {form && <CustomerPaymentForm edit={form.edit} onClose={() => setForm(null)} />}
   </div>;
+}
+
+function CustomerRefunds() {
+  const { data, role, recordCustomerRefund } = useErp();
+  const [error, setError] = useState('');
+  if (role !== 'owner_admin' && role !== 'accounts_officer') return null;
+  const invoices = data.salesInvoices.filter(row => row.status === 'posted' && invoiceBalance(data, row) < 0);
+  const refunds = data.customerRefunds ?? [];
+  if (!invoices.length && !refunds.length) return null;
+  return <Card className="p-4 space-y-3">
+    <h2 className="text-base font-semibold">Customer refunds</h2>
+    {invoices.length > 0 && <form className="space-y-3" onSubmit={event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = new FormData(form);
+      const result = recordCustomerRefund({ invoiceId: String(values.get('invoice')), amount: Number(values.get('amount')),
+        method: values.get('method') === 'Cash' ? 'Cash' : 'Bank Transfer', reason: String(values.get('reason')) });
+      if ('error' in result) setError(result.error);
+      else { setError(''); form.reset(); }
+    }}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label>Invoice with credit<select className={inputClass} name="invoice" required defaultValue="">
+          <option value="">Choose an invoice</option>
+          {invoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber} · {formatPKR(-invoiceBalance(data, invoice))}</option>)}
+        </select></label>
+        <label>Amount<input name="amount" type="number" min="0.01" step="0.01" className={inputClass} required /></label>
+        <label>Method<select className={inputClass} name="method"><option>Bank Transfer</option><option>Cash</option></select></label>
+        <label>Reason<input className={inputClass} name="reason" required /></label>
+      </div>
+      <button type="submit" className={primaryBtnClass}>Post refund</button>
+      {error && <p role="alert">{error}</p>}
+    </form>}
+    {refunds.map(refund => <p className="text-sm" key={refund.id}>{refund.number} · {refund.date} · {formatPKR(refund.amount)} · {refund.method} · {refund.reason}</p>)}
+  </Card>;
 }

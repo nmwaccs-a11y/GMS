@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import {
   getRolePermissions,
 } from './erp-engine';
-import { createInitialSeedData, type ErpSeedData } from './erp-seed';
+import { createBlankLedger, createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { applyPurchaseAction, checkDate, documentNumber, factoryDate, type PurchaseAction } from './procurement';
 import { applyAccountSetup, applyCashbookEntry, canManageFinance, type AccountSetup, type CashbookInput } from './finance-registers';
 import { applyStockAdjustment, type StockAdjustment } from './stock-adjustments';
@@ -15,7 +15,10 @@ import { applyAttendance, type AttendanceInput } from './attendance';
 import { buildEmployee, canAddEmployee, EARNING_METHODS, PAYMENT_SCHEDULES, type NewEmployee } from './employee-records';
 import { applyEntryEdit, type EntryEdit } from './entry-edits';
 import { applySale, type SaleAction } from './sales';
-import { postCustomerPayment, type CustomerPaymentInput } from './customer-payments';
+import { adjustProductionRate } from './cost-adjustments';
+import { reversePosting, type ReversalInput } from './posting-reversals';
+import { postSupplierPayment } from './party-ledger';
+import { postCustomerRefund, postCustomerPayment, type CustomerPaymentInput } from './customer-payments';
 import type { DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
@@ -72,6 +75,10 @@ interface ErpContextValue {
   toast: ToastNotice | null;
   dismissToast: () => void;
   resetDemoData: () => void;
+  createParty: (kind: 'supplier' | 'customer', input: { name: string; city: string; phone: string; termsOrLimit: number }) => string | undefined;
+  clearLedger: () => string | undefined;
+  restoreClearedLedger: () => string | undefined;
+  hasClearedLedgerBackup: boolean;
   saveFactoryDetails: (details: NonNullable<ErpSeedData['factoryDetails']>) => void;
 
   // Actions
@@ -85,7 +92,7 @@ interface ErpContextValue {
   savePurchase: (action: PurchaseAction) => { reference: string; id: string } | { error: string };
   logStockAdjustment: (input: StockAdjustment) => { reference: string } | { error: string };
   createAndSaveProductionRun: (input: ProductionInput) => { batchNumber: string } | { error: string };
-  transitionProductionStatus: (runId: string, nextStatus: ProductionStatus) => void;
+  transitionProductionStatus: (runId: string, nextStatus: ProductionStatus, reason?: string) => string | undefined;
   saveEmployee: (input: NewEmployee, employeeId?: string) => { code: string } | { error: string };
   saveAttendance: (input: AttendanceInput) => { error: string } | undefined;
   saveWorkShift: (input: ShiftInput, editId?: string) => { error: string } | undefined;
@@ -100,8 +107,13 @@ interface ErpContextValue {
   saveEntryEdit: (edit: EntryEdit | EntryEdit[]) => { error: string } | undefined;
   saveSale: (action: SaleAction) => { reference: string } | { error: string };
   advanceDispatchStatus: (dispatchId: string, vehicleNumber: string, biltyNumber: string) => void;
+  recordCustomerRefund: (input: Parameters<typeof postCustomerRefund>[1]) => { reference: string } | { error: string };
   recordCustomerReceipt: (input: CustomerPaymentInput) =>
     { reference: string } | { error: string };
+  correctBatchRate: (runId: string, rate: number, reason: string) => { reference: string } | { error: string };
+  reverseDocument: (input: ReversalInput) => { reference: string } | { error: string };
+  recordSupplierPayment: (input: Parameters<typeof postSupplierPayment>[1]) => { reference: string } | { error: string };
+  closeAccountingThrough: (date: string, reason: string) => string | undefined;
   saveFinanceEntry: (input: AccountSetup | CashbookInput) => { error: string } | undefined;
   markPnlReviewed: () => void;
 }
@@ -109,10 +121,42 @@ interface ErpContextValue {
 const ErpContext = createContext<ErpContextValue | null>(null);
 
 const STORAGE_KEY = 'gms_fans_erp_state_v1';
+const WALKTHROUGH_KEY = 'gms_fans_erp_walkthrough';
+type LedgerSnapshot = { data: ErpSeedData; backup?: ErpSeedData; walkthrough?: WalkthroughStatus };
 
 
 export function ErpProvider({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState<ErpSeedData>(() => createInitialSeedData());
+  const [data, renderData] = useState<ErpSeedData>(() => createInitialSeedData());
+  const currentData = React.useRef(data);
+  const storedSnapshot = React.useRef<string | null>(null);
+  const hydratedRef = React.useRef(false);
+  const holdsWriterLock = React.useRef(false);
+  const [hasClearedLedgerBackup, setHasClearedLedgerBackup] = useState(false);
+  const setData = useCallback((update: React.SetStateAction<ErpSeedData>, archive?: 'save' | 'restore') => {
+    if (!hydratedRef.current) throw new Error('The ledger is still loading. Try again once it opens.');
+    if (!holdsWriterLock.current) throw new Error('This tab is read-only. Close the other GMS tab to post here, or use a browser with Web Locks support.');
+    const latest = window.localStorage.getItem(STORAGE_KEY);
+    if (latest !== storedSnapshot.current) {
+      if (latest) {
+        const refreshed = JSON.parse(latest).data as ErpSeedData;
+        currentData.current = refreshed;
+        storedSnapshot.current = latest;
+        renderData(refreshed);
+      }
+      throw new Error('The ledger changed in another tab. Review the updated record and retry.');
+    }
+    const next = typeof update === 'function' ? update(currentData.current) : update;
+    if (next === currentData.current) return;
+    const previousBackup = latest ? (JSON.parse(latest) as LedgerSnapshot).backup : undefined;
+    const backup = archive === 'save' ? currentData.current : archive === 'restore' ? undefined : previousBackup;
+    const serialized = JSON.stringify({ data: next, backup });
+    // Persist the document, journal, stock and parties together before reporting success.
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+    storedSnapshot.current = serialized;
+    setHasClearedLedgerBackup(Boolean(backup));
+    currentData.current = next;
+    renderData(next);
+  }, []);
   const [route, setRoute] = useState<RouteState>({ section: 'dashboard', subpage: 'overview' });
   const [role, setRole] = useState<UserRole>('owner_admin');
   const [period, setPeriod] = useState<PeriodId>('nov_2026');
@@ -132,39 +176,61 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     pnlReviewed: false,
   });
 
-  const hydratedRef = React.useRef(false);
-
-  // Hydrate persisted state cleanly via microtask callback
   useEffect(() => {
+    function readSnapshot(saved: string | null) {
+      if (!saved) return;
+      const parsed = JSON.parse(saved) as LedgerSnapshot;
+      if (!Array.isArray(parsed.data?.items)) throw new Error('The saved ledger could not be opened.');
+      storedSnapshot.current = saved;
+      setHasClearedLedgerBackup(Boolean(parsed.backup));
+      currentData.current = parsed.data;
+      renderData(parsed.data);
+      if (parsed.walkthrough && !window.localStorage.getItem(WALKTHROUGH_KEY)) setWalkthrough(parsed.walkthrough);
+    }
+    function refresh(event: StorageEvent) {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try { readSnapshot(event.newValue); } catch { /* Preserve the last usable snapshot. */ }
+    }
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
       try {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed?.data?.items?.length) setData(parsed.data);
-          if (parsed?.walkthrough) setWalkthrough(parsed.walkthrough);
-        }
-      } catch {
-        // Ignore storage errors
-      } finally {
+        readSnapshot(window.localStorage.getItem(STORAGE_KEY));
         hydratedRef.current = true;
+        const savedWalkthrough = window.localStorage.getItem(WALKTHROUGH_KEY);
+        if (savedWalkthrough) setWalkthrough(JSON.parse(savedWalkthrough));
+      } catch {
+        setToast({ id: 'ledger-read', title: 'Saved ledger could not be opened', detail: 'The saved data was preserved.', tone: 'warning' });
       }
     });
+    const abort = new AbortController();
+    let releaseWriter: (() => void) | undefined;
+    if (navigator.locks) {
+      void navigator.locks.request(STORAGE_KEY, { signal: abort.signal }, async () => {
+        try {
+          readSnapshot(window.localStorage.getItem(STORAGE_KEY));
+        } catch { return; }
+        if (!active) return;
+        holdsWriterLock.current = true;
+        await new Promise<void>(resolve => { releaseWriter = resolve; });
+      }).catch(error => {
+        if (active && error?.name !== 'AbortError') setToast({ id: 'ledger-lock', title: 'The posting lock is unavailable', tone: 'warning' });
+      });
+    }
+    window.addEventListener('storage', refresh);
     return () => {
       active = false;
+      holdsWriterLock.current = false;
+      releaseWriter?.();
+      abort.abort();
+      window.removeEventListener('storage', refresh);
     };
   }, []);
 
   useEffect(() => {
     if (!hydratedRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ data, walkthrough }));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [data, walkthrough]);
+    try { window.localStorage.setItem(WALKTHROUGH_KEY, JSON.stringify(walkthrough)); } catch { /* Walkthrough progress is optional. */ }
+  }, [walkthrough]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -209,9 +275,62 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       dealerInvoiced: false,
       pnlReviewed: false,
     });
-    window.localStorage.removeItem(STORAGE_KEY);
     showToast('Demo data reset', 'The original sample data has been restored on this browser.', 'info');
-  }, [showToast]);
+  }, [showToast, setData]);
+
+  const createParty: ErpContextValue['createParty'] = (kind, input) => {
+    if (role !== 'owner_admin' && role !== 'accounts_officer') return 'An accounts user must add the party.';
+    const { termsOrLimit } = input;
+    const supplier = kind === 'supplier';
+    const name = input.name.trim();
+    if (!name || !Number.isFinite(termsOrLimit) || termsOrLimit < 0 ||
+      (supplier ? !Number.isSafeInteger(termsOrLimit) : Math.round(termsOrLimit * 100) / 100 !== termsOrLimit)) {
+      return 'Enter a name and valid ' + (supplier ? 'payment terms.' : 'credit limit.');
+    }
+    try {
+      setData(previous => {
+        const parties = supplier ? previous.suppliers : previous.dealers;
+        const code = documentNumber(supplier ? 'SUP' : 'CUS', factoryDate(), parties.map(party => party.code));
+        const common = { id: crypto.randomUUID(), code, name, city: input.city.trim(), phone: input.phone.trim() };
+        return supplier
+          ? { ...previous, suppliers: [...previous.suppliers, { ...common, specialty: '', paymentTermsDays: termsOrLimit, payableBalance: 0 }] }
+          : { ...previous, dealers: [...previous.dealers, { ...common, territory: '', creditLimit: termsOrLimit, outstandingBalance: 0, overdueAmount: 0 }] };
+      });
+      showToast(supplier ? 'Supplier added' : 'Customer added', name);
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The party could not be saved.';
+    }
+  };
+
+  function clearLedger() {
+    if (role !== 'owner_admin') return 'Only the owner can clear the ledger.';
+    try {
+      const saved = storedSnapshot.current;
+      if (saved && (JSON.parse(saved) as LedgerSnapshot).backup) return 'A previous ledger is already archived on this browser.';
+      setData(createBlankLedger(), 'save');
+      setWalkthrough({ itemCreated: false, bomLinked: false, wireReceived: false, windingPosted: false,
+        assemblyPosted: false, thekaReviewed: false, dealerInvoiced: false, pnlReviewed: false });
+      showToast('Active ledger cleared', 'The previous ledger can be restored in Factory Setup.');
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The ledger could not be cleared.';
+    }
+  }
+
+  function restoreClearedLedger() {
+    if (role !== 'owner_admin') return 'Only the owner can restore the ledger.';
+    try {
+      const saved = storedSnapshot.current;
+      const backup = saved ? (JSON.parse(saved) as LedgerSnapshot).backup : undefined;
+      if (!backup) return 'There is no archived ledger to restore.';
+      if (JSON.stringify(currentData.current) !== JSON.stringify(createBlankLedger())) {
+        return 'The active ledger has changed. Preserve those changes before restoring an older ledger.';
+      }
+      setData(backup, 'restore');
+      showToast('Previous ledger restored');
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The archived ledger could not be restored.';
+    }
+  }
 
   const liveThekaLines = useMemo(
     () => weeklyThekaLines(data),
@@ -303,14 +422,61 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     showToast('Recipe approved', bom.code + ' ' + bom.revision + ' · ' + bom.effectiveDate);
   };
 
+  const closeAccountingThrough = useCallback((date: string, reason: string) => {
+    try {
+      if (role !== 'owner_admin') throw new Error('Only the owner can close accounting.');
+      checkDate(date);
+      if (!reason.trim()) throw new Error('Enter the reason for the close.');
+      if (date >= factoryDate() || (currentData.current.accountingClosedThrough && date <= currentData.current.accountingClosedThrough)) {
+        throw new Error('Choose a past date after the last accounting close.');
+      }
+      const entry = { date, reason: reason.trim(), at: new Date().toISOString(), role };
+      setData(previous => ({ ...previous, accountingClosedThrough: date, accountingCloses: [...(previous.accountingCloses ?? []), entry] }));
+      showToast('Accounting closed', date);
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to close accounting.';
+    }
+  }, [role, setData, showToast]);
+
+  const correctBatchRate = useCallback((runId: string, rate: number, reason: string) => {
+    try {
+      const result = adjustProductionRate(currentData.current, { runId, rate, reason, date: factoryDate(), role }, crypto.randomUUID());
+      setData(result.data);
+      showToast('Piece rate adjusted', result.reference);
+      return { reference: result.reference };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Unable to adjust the production rate.' };
+    }
+  }, [role, setData, showToast]);
+
+  const reverseDocument = useCallback((input: ReversalInput) => {
+    try {
+      if (input.date > factoryDate()) throw new Error('The reversal date cannot be in the future.');
+      const result = reversePosting(currentData.current, input, crypto.randomUUID(), role);
+      setData(result.data);
+      showToast('Reversal posted', result.reference);
+      return { reference: result.reference };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Unable to reverse the document.' };
+    }
+  }, [role, setData, showToast]);
+  const recordSupplierPayment = useCallback((input: Parameters<typeof postSupplierPayment>[1]) => {
+    try {
+      if (input.date > factoryDate()) throw new Error('The payment date cannot be in the future.');
+      const result = postSupplierPayment(currentData.current, input, crypto.randomUUID(), role);
+      setData(result.data);
+      showToast('Supplier payment posted', result.reference);
+      return { reference: result.reference };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Unable to post the supplier payment.' };
+    }
+  }, [role, setData, showToast]);
+
   const savePurchase = useCallback((action: PurchaseAction) => {
     const id = crypto.randomUUID();
     try {
-      const result = applyPurchaseAction(data, action, id);
-      setData((previous) => {
-        if (previous === data) return result.data;
-        try { return applyPurchaseAction(previous, action, id).data; } catch { return previous; }
-      });
+      const result = applyPurchaseAction(currentData.current, action, id);
+      setData(result.data);
       if (action.kind === 'receive' || action.kind === 'direct_receipt') setWalkthrough((previous) => ({ ...previous, wireReceived: true }));
       const message = { order: 'Purchase order created', receive: 'Goods receipt posted', direct_receipt: 'Goods receipt posted', invoice: 'Supplier invoice recorded', direct_invoice: 'Supplier invoice recorded', return: 'Purchase return posted' };
       showToast(message[action.kind], result.reference);
@@ -318,24 +484,22 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The purchase document could not be saved.' };
     }
-  }, [data, showToast]);
+  }, [showToast, setData]);
 
   const logStockAdjustment = useCallback((input: StockAdjustment) => {
     if (role === 'dispatch_clerk') return { error: 'This role cannot post stock adjustments.' };
+    if (input.opening && role !== 'owner_admin' && role !== 'accounts_officer') return { error: 'An accounts user must post opening inventory.' };
     const today = factoryDate();
     const id = crypto.randomUUID();
     try {
-      const result = applyStockAdjustment(data, input, today, id);
-      setData(previous => {
-        if (previous === data) return result.next;
-        try { return applyStockAdjustment(previous, input, today, id).next; } catch { return previous; }
-      });
+      const result = applyStockAdjustment(currentData.current, input, today, id);
+      setData(result.next);
       showToast('Stock adjustment posted', result.reference + ' recorded in stock movements.');
       return { reference: result.reference };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The stock adjustment could not be posted.' };
     }
-  }, [data, role, showToast]);
+  }, [role, showToast, setData]);
 
   const createAndSaveProductionRun = useCallback((input: ProductionInput) => {
     const { editId, targetStatus, scrap = [], ...entry } = input;
@@ -365,11 +529,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const result = build(data);
-      setData(previous => {
-        if (previous === data) return result.next;
-        try { return build(previous).next; } catch { return previous; }
-      });
+      const result = build(currentData.current);
+      setData(result.next);
       if (result.run.status === 'posted') {
         setWalkthrough(previous => result.run.stage === 'winding' ? { ...previous, windingPosted: true } : { ...previous, assemblyPosted: true });
       }
@@ -378,17 +539,18 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Unable to save this batch.' };
     }
-  }, [data, role, showToast]);
+  }, [role, showToast, setData]);
 
-  const transitionProductionStatus = useCallback((runId: string, nextStatus: ProductionStatus) => {
+  const transitionProductionStatus = useCallback((runId: string, nextStatus: ProductionStatus, reason?: string) => {
     const run = data.productionRuns.find(candidate => candidate.id === runId);
-    if (!run) return;
+    if (!run) return 'This batch is unavailable.';
     const allowed = (run.status === 'draft' && nextStatus === 'pending_approval') ||
       (run.status === 'pending_approval' && nextStatus === 'posted') || (run.status === 'posted' && nextStatus === 'reversed');
-    if (!allowed) return;
+    if (!allowed) return 'This batch has already changed status.';
+    if (nextStatus === 'reversed' && !reason?.trim()) return 'Enter a reason for the batch reversal.';
     if (nextStatus !== 'pending_approval' && !getRolePermissions(role).canApproveProduction) {
       showToast('Batch status unchanged', 'A production approver is required.', 'warning');
-      return;
+      return 'A production approver is required.';
     }
 
     function build(previous: ErpSeedData) {
@@ -398,27 +560,25 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         throw new Error('This batch week is locked by approved piecework payroll.');
       }
       const priced = nextStatus === 'posted' ? prepareProduction(previous, {
-        ...current, pieceRate: batchPieceRate(previous, current.stage, current.outputItemId, current.date, current),
+        ...current, status: 'posted', pieceRate: batchPieceRate(previous, current.stage, current.outputItemId, current.date, current),
       }, true) : current;
       const ledger = nextStatus === 'posted' ? postProduction(previous, priced) :
-        nextStatus === 'reversed' ? reverseProduction(previous, current, factoryDate()) : previous;
+        nextStatus === 'reversed' ? reverseProduction(previous, current, factoryDate(), reason) : previous;
       return { ...ledger, productionRuns: ledger.productionRuns.map(batch => batch.id === runId ? { ...priced, status: nextStatus } : batch) };
     }
 
     try {
-      const result = build(data);
-      setData(previous => {
-        if (previous === data) return result;
-        try { return build(previous); } catch { return previous; }
-      });
+      const result = build(currentData.current);
+      setData(result);
       if (nextStatus === 'posted') {
         setWalkthrough(previous => run.stage === 'winding' ? { ...previous, windingPosted: true } : { ...previous, assemblyPosted: true });
       }
       showToast('Batch ' + nextStatus.replaceAll('_', ' '), run.batchNumber);
     } catch (error) {
       showToast('Batch status unchanged', error instanceof Error ? error.message : 'Unable to update batch status.', 'warning');
+      return error instanceof Error ? error.message : 'Unable to update batch status.';
     }
-  }, [data, role, showToast]);
+  }, [data, role, showToast, setData]);
 
   const saveEmployee = useCallback((input: NewEmployee, employeeId?: string) => {
     if (!canAddEmployee(role)) return { error: 'Your role cannot manage employee profiles.' };
@@ -456,17 +616,14 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       } };
     }
     try {
-      const result = apply(data);
-      setData(previous => {
-        if (previous === data) return result.next;
-        try { return apply(previous).next; } catch { return previous; }
-      });
+      const result = apply(currentData.current);
+      setData(result.next);
       showToast(employeeId ? 'Employee updated' : 'Employee added', result.employee.name);
       return { code: result.employee.code };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The employee could not be saved.' };
     }
-  }, [data, role, showToast]);
+  }, [role, showToast, setData]);
 
   const saveAttendance = useCallback((input: AttendanceInput) => {
     const today = factoryDate();
@@ -480,7 +637,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Attendance could not be saved.' };
     }
-  }, [data, showToast]);
+  }, [data, showToast, setData]);
 
   const saveWorkShift = useCallback((input: ShiftInput, editId?: string) => {
     if (!canAddEmployee(role)) return { error: 'Your role cannot manage shifts.' };
@@ -495,7 +652,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The shift could not be saved.' };
     }
-  }, [data, role, showToast]);
+  }, [data, role, showToast, setData]);
 
   const updatePayAgreement = useCallback((employeeId: string, earningMethod: EarningMethod, paymentSchedule: PaymentSchedule, baseRate: number) => {
     if (!canAddEmployee(role)) return { error: 'Your role cannot update pay agreements.' };
@@ -513,7 +670,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         ? { ...employee, earningMethod, paymentSchedule, baseRate } : employee),
     }));
     showToast('Pay agreement updated');
-  }, [data.employees, role, showToast]);
+  }, [data.employees, role, showToast, setData]);
 
   const savePieceRate = useCallback((input: PieceRateInput, editId?: string) => {
     if (!canAddEmployee(role)) return { error: 'Your role cannot manage piece rates.' };
@@ -528,7 +685,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The piece rate could not be saved.' };
     }
-  }, [data, role, showToast]);
+  }, [data, role, showToast, setData]);
 
   const saveThekaAction = useCallback((action: ThekaAction) => {
     const actor = { id: crypto.randomUUID(), at: new Date().toISOString(), today: factoryDate(), role };
@@ -547,7 +704,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The payroll change could not be saved.' };
     }
-  }, [data, role, showToast]);
+  }, [data, role, showToast, setData]);
 
   const saveEntryEdit = useCallback((edit: EntryEdit | EntryEdit[]) => {
     const actor = { id: crypto.randomUUID(), at: new Date().toISOString(), role };
@@ -555,42 +712,37 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     const apply = (source: ErpSeedData) => edits.reduce((current, entry, index) =>
       applyEntryEdit(current, entry, { ...actor, id: actor.id + '-' + index }), source);
     try {
-      const updated = apply(data);
-      if (updated === data) return;
-      setData(previous => {
-        if (previous === data) return updated;
-        try { return apply(previous); } catch { return previous; }
-      });
+      const current = currentData.current;
+      const updated = apply(current);
+      if (updated === current) return;
+      setData(updated);
       showToast('Changes saved');
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Unable to save changes.' };
     }
-  }, [data, role, showToast]);
+  }, [role, showToast, setData]);
 
   const saveSale = useCallback((action: SaleAction) => {
     const id = crypto.randomUUID();
     const actor = { at: new Date().toISOString(), role };
     try {
-      const result = applySale(data, action, id, actor);
-      setData(previous => {
-        if (previous === data) return result.data;
-        try { return applySale(previous, action, id, actor).data; } catch { return previous; }
-      });
+      const result = applySale(currentData.current, action, id, actor);
+      setData(result.data);
       if (action.kind === 'invoice' && !action.draft) setWalkthrough(previous => ({ ...previous, dealerInvoiced: true }));
       showToast(action.kind === 'invoice' && action.draft ? 'Invoice draft saved' :
         { order: 'Sales order saved', invoice: 'Sales invoice posted', return: 'Sales return posted',
-          correct_invoice_details: 'Invoice correction saved', delete_invoice_draft: 'Invoice draft deleted' }[action.kind], result.reference);
+          correct_invoice_details: 'Invoice correction saved', void_invoice: 'Invoice reversed', delete_invoice_draft: 'Invoice draft deleted' }[action.kind], result.reference);
       return { reference: result.reference };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The sales document could not be saved.' };
     }
-  }, [data, role, showToast]);
+  }, [role, showToast, setData]);
 
   const advanceDispatchStatus = useCallback(
     (dispatchId: string, vehicleNumber: string, biltyNumber: string) => {
       const today = factoryDate();
       const dispatch = data.dispatches.find(entry => entry.id === dispatchId);
-      if (!dispatch || dispatch.status === 'delivered') return;
+      if (!dispatch || dispatch.status === 'delivered' || currentData.current.salesInvoices.some(invoice => invoice.invoiceNumber === dispatch.invoiceNumber && invoice.voidedDate)) return;
       if (dispatch.status === 'ready_to_ship' && (today < dispatch.date || !vehicleNumber.trim() || !biltyNumber.trim())) {
         showToast('Dispatch could not be recorded', 'Check the invoice date and enter the vehicle and transport receipt numbers.', 'warning');
         return;
@@ -612,25 +764,32 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       });
       showToast('Dispatch status updated', 'Gate pass and vehicle tracking recorded.');
     },
-    [data.dispatches, showToast]
+    [data.dispatches, showToast, setData]
   );
 
+  const recordCustomerRefund = useCallback((input: Parameters<typeof postCustomerRefund>[1]) => {
+    try {
+      const result = postCustomerRefund(currentData.current, input, crypto.randomUUID(), factoryDate(), role);
+      setData(result.data);
+      showToast('Customer refund posted', result.reference);
+      return { reference: result.reference };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Unable to post the customer refund.' };
+    }
+  }, [role, setData, showToast]);
   const recordCustomerReceipt = useCallback((input: CustomerPaymentInput) => {
     const id = crypto.randomUUID();
     const today = factoryDate();
     const apply = (previous: ErpSeedData) => postCustomerPayment(previous, input, id, today);
     try {
-      const result = apply(data);
-      setData(previous => {
-        if (previous === data) return result.next;
-        try { return apply(previous).next; } catch { return previous; }
-      });
+      const result = apply(currentData.current);
+      setData(result.next);
       showToast('Customer payment recorded', result.reference);
       return { reference: result.reference };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The customer payment could not be recorded.' };
     }
-  }, [data, showToast]);
+  }, [showToast, setData]);
 
   const saveFinanceEntry = useCallback((input: AccountSetup | CashbookInput) => {
     if (!canManageFinance(role)) return { error: 'Your role cannot change financial records.' };
@@ -639,16 +798,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     const apply = (previous: ErpSeedData) => 'amount' in input
       ? applyCashbookEntry(previous, input, id, today) : applyAccountSetup(previous, input, id);
     try {
-      const result = apply(data);
-      setData(previous => {
-        if (previous === data) return result;
-        try { return apply(previous); } catch { return previous; }
-      });
+      setData(apply(currentData.current));
       showToast('amount' in input ? 'Cashbook entry saved' : input.kind === 'category' ? 'Category saved' : 'Account saved');
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The finance entry could not be saved.' };
     }
-  }, [data, role, showToast]);
+  }, [role, showToast, setData]);
 
   const markPnlReviewed = useCallback(() => {
     setWalkthrough((w) => ({ ...w, pnlReviewed: true }));
@@ -677,6 +832,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         toast,
         dismissToast: () => setToast(null),
         resetDemoData,
+        createParty,
+        clearLedger,
+        restoreClearedLedger,
+        hasClearedLedgerBackup,
         saveFactoryDetails: (factoryDetails) => setData((previous) => ({ ...previous, factoryDetails })),
         createItem,
         createBom: createBomDraft,
@@ -702,7 +861,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         saveSale,
         advanceDispatchStatus,
         recordCustomerReceipt,
+        recordCustomerRefund,
         saveFinanceEntry,
+        recordSupplierPayment,
+        reverseDocument,
+        correctBatchRate,
+        closeAccountingThrough,
         markPnlReviewed,
       }}
     >

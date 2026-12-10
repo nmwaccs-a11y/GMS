@@ -27,7 +27,14 @@ function ErpRouter() {
     ? route.selectedId ?? route.filter
     : undefined;
   return (
-    <Suspense fallback={<p role="status" className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Opening page…</p>}>
+    <Suspense fallback={<div role="status" className="erp-page-placeholder space-y-5">
+      <span className="sr-only">Opening page…</span>
+      <div aria-hidden="true" className="erp-skeleton h-9 w-48 rounded-lg" />
+      <div aria-hidden="true" className="grid gap-3 sm:grid-cols-3">
+        {Array.from({ length: 3 }, (_, index) => <div key={index} className="erp-skeleton h-24 rounded-xl" />)}
+      </div>
+      <div aria-hidden="true" className="erp-skeleton h-52 rounded-xl" />
+    </div>}>
       <ModuleView key={viewKey} />
     </Suspense>
   );

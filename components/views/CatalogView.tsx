@@ -11,8 +11,8 @@ import {
   ArrowLeft,
   Layers,
   Plus,
-  Search,
 } from 'lucide-react';
+import { inventoryValue } from '@/lib/inventory-cost';
 import { useErp } from '@/lib/erp-store';
 import {
   formatPKR,
@@ -26,7 +26,8 @@ import {
   PageHeader,
   PageTabs,
   StatusLabel,
-  inputClass,
+  RegisterSearch,
+  RegisterToolbar,
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
@@ -185,7 +186,7 @@ export function CatalogView() {
               <div className="text-xs text-[#71717A]">Current Valuation</div>
               <div className="text-xl font-mono font-semibold mt-1 tabular-nums text-[var(--accent-ink)]">
                 {perms.canViewUnitCosts
-                  ? formatPKR(activeItem.onHand * activeItem.weightedAvgCost)
+                  ? formatPKR(inventoryValue(activeItem))
                   : 'Restricted'}
               </div>
               <div className="text-xs text-[#8A8A96] mt-1">Based on stock movements</div>
@@ -318,7 +319,7 @@ export function CatalogView() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Item Catalog"
+        title="Item catalog"
         subtitle="Add and find materials, wound motors, finished fans, and scrap."
         actions={
           <>
@@ -336,14 +337,13 @@ export function CatalogView() {
               className={primaryBtnClass}
             >
               <Plus className="w-4 h-4" />
-              <span>Create Item</span>
+              <span>Create item</span>
             </button>
           </>
         }
       />
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <RegisterToolbar label="Catalog filters">
         <PageTabs
           active={roleFilter}
           onChange={setRoleFilter}
@@ -355,18 +355,8 @@ export function CatalogView() {
           ]}
         />
 
-        <div className="relative w-64">
-          <Search className="w-4 h-4 text-[#8A8A96] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            aria-label="Filter catalog items"
-            placeholder="Search item name, code, or category"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={cn(inputClass, 'pl-9')}
-          />
-        </div>
-      </div>
+        <RegisterSearch label="Filter catalog items" placeholder="Search name, code, or category" value={search} onChange={setSearch} />
+      </RegisterToolbar>
 
       {/* Item Catalog Data Grid */}
       <Card className="overflow-hidden">

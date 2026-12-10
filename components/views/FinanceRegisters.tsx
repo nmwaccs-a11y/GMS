@@ -180,7 +180,7 @@ export function CashbookView() {
             <td className="px-4 py-3">{journal.description}</td><td className="px-4 py-3">{accounts}</td>
             <td className="whitespace-nowrap px-4 py-3 tabular-nums">{received ? formatPayRate(received) : '—'}</td>
             <td className="whitespace-nowrap px-4 py-3 tabular-nums">{paid ? formatPayRate(paid) : '—'}</td>
-            <td className="px-4 py-3">{canManage && journal.cashbook && <div className="flex justify-end">
+            <td className="px-4 py-3">{canManage && journal.cashbook && !data.journalEntries.some(entry => entry.reversesEntryId === journal.id) && <div className="flex justify-end">
               <IconAction icon={Pencil} label={`Edit entry ${journal.sourceRef}`} hint="Edit cashbook entry" className="hover:bg-[var(--accent-soft)]"
                 onClick={() => setForm({ kind: journal.cashbook!.kind, journal })} />
             </div>}</td>
@@ -220,7 +220,7 @@ function CashbookDialog({ kind, journal, initialDate, initialAccount, close }: {
     if (result) setError(result.error); else close();
   }
 
-  return <PayrollConfigDialog formId={id} title={journal ? 'Edit cashbook entry' : payment ? 'Record expense' : 'Record funding receipt'}
+  return <PayrollConfigDialog formId={id} title={journal ? 'Correct cashbook entry' : payment ? 'Record expense' : 'Record funding receipt'}
     subtitle={journal?.sourceRef} saveLabel={journal ? 'Update entry' : 'Post entry'} error={error} onClose={close} onSubmit={save}
     preview={<PayrollPreview title="Posting preview">
       <p className="text-2xl font-semibold tabular-nums">{amount ? formatPayRate(Number(amount)) : '—'}</p>

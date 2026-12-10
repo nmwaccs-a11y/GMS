@@ -8,10 +8,13 @@ import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, Lock } from 'lucide-react';
 import { useErp } from '@/lib/erp-store';
+import { financialAccountType, journalProfit, postedProfitAndLoss, stockReconciliation } from '@/lib/posted-reports';
+import { agedBalances, partyActivity, partyReconciliation, partyStatement } from '@/lib/party-ledger';
+import { ReversePostingButton } from './ReversePostingButton';
+import { SupplierPaymentForm } from './SupplierPaymentForm';
 import { recordsInPeriod, REPORT_PERIODS } from '@/lib/erp-periods';
 import type { PeriodId } from '@/lib/erp-types';
 import {
-  computeProfitAndLoss,
   formatPKR,
   formatQty,
   getRolePermissions,
@@ -21,6 +24,7 @@ import {
   PageHeader,
   PageTabs,
   StatusLabel,
+  inputClass,
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
@@ -41,16 +45,11 @@ export function FinanceView() {
   const [drillRowId, setDrillRowId] = useState<string | null>(null);
   const [agingTab, setAgingTab] = useState<'ar' | 'ap'>('ar');
 
-  const pnl = useMemo(
-    () =>
-      computeProfitAndLoss({
-        invoices: recordsInPeriod(data.salesInvoices, period),
-        salesReturns: recordsInPeriod(data.salesReturns ?? [], period),
-        runs: recordsInPeriod(data.productionRuns, period),
-        expenses: recordsInPeriod(data.expenses, period),
-      }),
-    [data.expenses, data.productionRuns, data.salesInvoices, data.salesReturns, period]
-  );
+  const accountTypes = new Map(data.accounts.map(account => [account.code, account.type]));
+  const reportRange = REPORT_PERIODS[period];
+  const pnl = useMemo(() => postedProfitAndLoss(data, reportRange.start, reportRange.end), [data, reportRange]);
+  const [statementId, setStatementId] = useState('');
+  const [agingDate, setAgingDate] = useState('');
 
   if (route.subpage === 'accounts') return <AccountsView />;
   if (route.subpage === 'expenses') return <CashbookView />;
@@ -101,6 +100,7 @@ export function FinanceView() {
           </Card>
         </div>
 
+        {perms.canViewAccountsCogs && <SupplierPaymentForm />}
         <Card className="overflow-hidden">
           <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit payment voucher" choices={data.payments.map(payment => ({ collection: 'payments', id: payment.id, label: payment.voucherNo, detail: payment.payeeName + " · " + payment.linkedRef }))} />
           <div className="overflow-x-auto">
@@ -133,7 +133,8 @@ export function FinanceView() {
                     <td className="py-3 px-4 font-mono text-xs text-[var(--accent-ink)]">{pv.linkedRef}</td>
                     <td className="py-3 px-4 text-xs">{pv.method}</td>
                     <td className="py-3 px-4">
-                      <StatusLabel status="matched" label={pv.reconciled ? 'Reconciled' : 'Pending'} />
+                      <StatusLabel status="matched" label={pv.reversal ? pv.reversal.number : pv.reconciled ? 'Reconciled' : 'Pending'} />
+                      {pv.payeeType === 'supplier' && !pv.reconciled && !pv.reversal && <ReversePostingButton kind="supplier_payment" reference={pv.voucherNo} />}
                     </td>
                     <td className="py-3 px-5 text-right font-mono text-xs font-semibold whitespace-nowrap">
                       {pv.payeeType === 'thursday_theka' && !perms.canViewPayrollTotals
@@ -210,18 +211,41 @@ export function FinanceView() {
       { id: 'finished_good', label: 'Finished Ceiling Fans' },
       { id: 'recoverable_scrap', label: 'Recoverable Copper Scrap' },
     ];
-    const grandTotal = data.items.reduce((s, i) => s + i.onHand * i.weightedAvgCost, 0);
+    const reconciliation = stockReconciliation(data, reportRange.end);
+    const value = (id: string) => (reconciliation.rows.get(id)?.value ?? 0) / 100;
+    const grandTotal = [...reconciliation.rows.values()].reduce((sum, row) => sum + row.value, 0) / 100;
 
     return (
       <div className="space-y-5">
         <PageHeader
           title="Stock value"
-          subtitle="See how much the materials, motors, fans, and scrap currently in stock are worth."
+          subtitle={'Inventory as of ' + reportRange.end}
+          actions={<SearchableDropdown aria-label="Report period" value={period} options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))} onChange={value => setPeriod(value as PeriodId)} />}
         />
+        <Card className="overflow-hidden">
+          <h2 className="px-4 py-3 font-semibold">Stock and general ledger as of {reportRange.end}</h2>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Stock reconciliation table">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead><tr>
+                <th scope="col" className="px-4 py-3 text-left font-medium">Account</th>
+                {['Stock value', 'Ledger balance', 'Difference'].map(label =>
+                  <th key={label} scope="col" className="px-4 py-3 text-right font-medium">{label}</th>)}
+              </tr></thead>
+              <tbody>{reconciliation.accounts.map(row => <tr key={row.code}>
+                <th scope="row" className="px-4 py-3 text-left font-medium">{row.name}</th>
+                <td className="whitespace-nowrap px-4 py-3 text-right">{formatPKR(row.stock)}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-right">{formatPKR(row.ledger)}</td>
+                <td className={cn('whitespace-nowrap px-4 py-3 text-right font-semibold', row.difference !== 0 && 'text-[var(--erp-danger)]')}>
+                  {formatPKR(row.difference)}
+                </td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </Card>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
           {buckets.map((b) => {
             const list = data.items.filter((i) => i.role === b.id);
-            const sum = list.reduce((s, i) => s + i.onHand * i.weightedAvgCost, 0);
+            const sum = list.reduce((s, i) => s + value(i.id), 0);
             const pct = grandTotal > 0 ? Math.round((sum / grandTotal) * 100) : 0;
             return (
               <Card key={b.id} className="p-5">
@@ -236,10 +260,10 @@ export function FinanceView() {
                   {list.map((it) => (
                     <div key={it.id} className="flex justify-between">
                       <span className="text-[#52525B] dark:text-[#A1A1AA] truncate pr-3">
-                        {it.sku} · {formatQty(it.onHand, it.baseUnit)}
+                        {it.sku} · {formatQty(reconciliation.rows.get(it.id)?.quantity ?? 0, it.baseUnit)}
                       </span>
                       <span className="font-mono font-medium">
-                        {formatPKR(it.onHand * it.weightedAvgCost)}
+                        {formatPKR(value(it.id))}
                       </span>
                     </div>
                   ))}
@@ -256,76 +280,49 @@ export function FinanceView() {
   // SUBPAGE: COGS TRACEABILITY (Direct Winding + Assembly Labor -> Product Cost -> COGS)
   // =========================================================================
   if (route.subpage === 'cogs') {
-    const windingLabor = data.productionRuns
-      .filter((r) => r.stage === 'winding' && r.status === 'posted')
-      .reduce((s, r) => s + r.directLaborCost, 0);
-    const assemblyLabor = data.productionRuns
-      .filter((r) => r.stage === 'assembly' && r.status === 'posted')
-      .reduce((s, r) => s + r.directLaborCost, 0);
-
     return (
       <div className="space-y-5">
         <PageHeader
           title="Cost of fans sold"
-          subtitle="Review posted costs by sales invoice and see material and labor costs recorded on production batches."
+          subtitle={`Posted invoice costs and production cost entries from ${reportRange.start} to ${reportRange.end}.`}
           actions={
+            <>
+            <SearchableDropdown aria-label="Report period" value={period}
+              options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))}
+              onChange={value => setPeriod(value as PeriodId)} />
             <button
               type="button"
               onClick={() => navigate('finance', 'profit_loss')}
-              className={primaryBtnClass}
+              className={secondaryBtnClass}
             >
-              Open Profit &amp; Loss
+              View profit &amp; loss
             </button>
+            </>
           }
         />
 
-        {/* Visual Traceability Chain */}
-        <Card className="p-5 bg-[#FAFAFC] dark:bg-[#171922]">
-          <div className="text-xs font-semibold text-[var(--accent-ink)] mb-3">
-            End-to-End Manufacturing Cost Flow (PKR)
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-center tabular-nums">
-            <div className="p-3.5 rounded-xl bg-white dark:bg-[#14151A] border border-[#EBEBF0] dark:border-[#262833]">
-              <div className="text-[11px] text-[#8A8A96]">1. Copper &amp; Parts GRN</div>
-              <div className="text-sm font-mono font-semibold mt-1">
-                {formatPKR(pnl.directMaterialCogs)}
-              </div>
-              <div className="text-xs text-[#71717A] mt-0.5">Average stock cost including freight</div>
-            </div>
-            <div className="p-3.5 rounded-xl bg-white dark:bg-[#14151A] border border-[#EBEBF0] dark:border-[#262833]">
-              <div className="text-[11px] text-[#8A8A96]">2. Motor Winding Theka</div>
-              <div className="text-sm font-mono font-semibold mt-1 text-[var(--accent-ink)]">
-                +{formatPKR(windingLabor)}
-              </div>
-              <div className="text-[11px] text-[#71717A] mt-0.5">PKR 165/good motor absorbed</div>
-            </div>
-            <div className="p-3.5 rounded-xl bg-white dark:bg-[#14151A] border border-[#EBEBF0] dark:border-[#262833]">
-              <div className="text-[11px] text-[#8A8A96]">3. Fan Assembly Theka</div>
-              <div className="text-sm font-mono font-semibold mt-1 text-[var(--accent-ink)]">
-                +{formatPKR(assemblyLabor)}
-              </div>
-              <div className="text-[11px] text-[#71717A] mt-0.5">PKR 120/good fan absorbed</div>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#111114] dark:bg-white text-white dark:text-[#111114]">
-              <div className="text-[11px] opacity-75">4. Recognized Invoice COGS</div>
-              <div className="text-sm font-mono font-semibold mt-1">
-                {formatPKR(pnl.totalCogs)}
-              </div>
-              <div className="text-[11px] opacity-75 mt-0.5">Matched to dealer sales</div>
-            </div>
-          </div>
+        <Card className="p-4">
+          <h2 className="font-semibold">COGS composition as posted</h2>
+          <dl className="mt-2 grid gap-2 sm:grid-cols-3 tabular-nums">
+            {([
+              ['Materials and freight', pnl.directMaterialCogs], ['Winding labor', pnl.directWindingLaborCogs],
+              ['Assembly labor', pnl.directAssemblyLaborCogs], ['Overhead', pnl.otherCogs],
+              ['Scrap credit', pnl.factoryWastageCogs], ['Variances and unclassified cost', pnl.unclassifiedCogs],
+              ['Total COGS', pnl.totalCogs],
+            ] as const).map(([label, amount]) => <div key={label}><dt className="text-sm">{label}</dt><dd className="font-semibold">{formatPKR(amount)}</dd></div>)}
+          </dl>
         </Card>
 
         {/* Per-Invoice COGS Table */}
         <Card className="overflow-hidden">
           <div className="px-5 py-4 border-b border-[#EBEBF0] dark:border-[#242630]">
-            <h2 className="text-sm font-semibold">Cost and margin by invoice</h2>
+            <h2 className="text-sm font-semibold">Posted sales and cost entries</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px] tabular-nums">
               <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
                 <tr>
-                  <th className="py-3 px-5 font-medium">Invoice / Stock Issue</th>
+                  <th className="py-3 px-5 font-medium">Posting reference</th>
                   <th className="py-3 px-4 font-medium text-right">Net Sales</th>
                   <th className="py-3 px-4 font-medium text-right">Recognized COGS</th>
                   <th className="py-3 px-4 font-medium text-right">Gross Profit</th>
@@ -333,24 +330,20 @@ export function FinanceView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
-                {data.salesInvoices.filter(inv => inv.status === 'posted').map((inv) => {
-                  const gp = inv.totalAmount - inv.totalCogs;
-                  const pct = inv.totalAmount > 0 ? Math.round((gp / inv.totalAmount) * 1000) / 10 : 0;
-                  return (
-                    <tr key={inv.id}>
-                      <td className="py-3 px-5">
-                        <span className="font-mono text-xs font-semibold">{inv.invoiceNumber}</span>
-                        <span className="text-xs text-[#8A8A96]"> · {inv.stockIssueRef}</span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono text-xs whitespace-nowrap">{formatPKR(inv.totalAmount)}</td>
-                      <td className="py-3 px-4 text-right font-mono text-xs whitespace-nowrap">{formatPKR(inv.totalCogs)}</td>
-                      <td className="py-3 px-4 text-right font-mono text-xs font-semibold text-[var(--erp-success)] whitespace-nowrap">
-                        {formatPKR(gp)}
-                      </td>
-                      <td className="py-3 px-5 text-right font-mono text-xs font-semibold whitespace-nowrap">{pct}%</td>
-                    </tr>
-                  );
+                {recordsInPeriod(data.journalEntries, period).flatMap(entry => {
+                  const amounts = journalProfit(entry, accountTypes);
+                  const net = amounts.sales / 100;
+                  const cogs = amounts.cogs / 100;
+                  if (!net && !cogs) return [];
+                  return [<tr key={entry.id}>
+                    <td className="py-3 px-5"><strong>{entry.sourceRef}</strong> · {entry.date}{entry.relatedRef && <div>{entry.relatedRef}</div>}</td>
+                    <td className="py-3 px-4 text-right">{formatPKR(net)}</td>
+                    <td className="py-3 px-4 text-right">{formatPKR(cogs)}</td>
+                    <td className="py-3 px-4 text-right">{formatPKR((amounts.sales - amounts.cogs) / 100)}</td>
+                    <td className="py-3 px-5 text-right">{net > 0 ? ((net - cogs) / net * 100).toFixed(1) + '%' : '—'}</td>
+                  </tr>];
                 })}
+
               </tbody>
             </table>
           </div>
@@ -363,86 +356,66 @@ export function FinanceView() {
   // SUBPAGE: RECEIVABLES & PAYABLES AGING
   // =========================================================================
   if (route.subpage === 'receivables_payables') {
-    return (
-      <div className="space-y-5">
-        <PageHeader
-          title="Money owed"
-          subtitle="Check what dealers owe the factory, what the factory owes suppliers, and how long balances have been due."
-        />
-
-        <PageTabs
-          active={agingTab}
-          onChange={(id) => setAgingTab(id as 'ar' | 'ap')}
-          tabs={[
-            { id: 'ar', label: 'What dealers owe', count: data.dealers.length },
-            { id: 'ap', label: 'What we owe suppliers', count: data.suppliers.length },
-          ]}
-        />
-
-        <Card className="overflow-hidden">
-          {agingTab === 'ar' ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px] tabular-nums">
-                <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
-                  <tr>
-                    <th className="py-3 px-5 font-medium">Dealer</th>
-                    <th className="py-3 px-4 font-medium text-right">Current</th>
-                    <th className="py-3 px-4 font-medium text-right">1–30 Days</th>
-                    <th className="py-3 px-4 font-medium text-right">31+ Overdue</th>
-                    <th className="py-3 px-5 font-medium text-right">Total due from dealers</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
-                  {data.dealers.map((d) => {
-                    const current = Math.max(0, d.outstandingBalance - d.overdueAmount);
-                    const d30 = Math.round(d.overdueAmount * 0.65);
-                    const d60 = d.overdueAmount - d30;
-                    return (
-                      <tr key={d.id}>
-                        <td className="py-3 px-5 font-medium">{d.name}</td>
-                        <td className="py-3 px-4 text-right font-mono text-xs whitespace-nowrap">{formatPKR(current)}</td>
-                        <td className="py-3 px-4 text-right font-mono text-xs text-[#B45309] whitespace-nowrap">{formatPKR(d30)}</td>
-                        <td className="py-3 px-4 text-right font-mono text-xs text-[var(--erp-danger)] font-semibold whitespace-nowrap">
-                          {formatPKR(d60)}
-                        </td>
-                        <td className="py-3 px-5 text-right font-mono text-xs font-semibold whitespace-nowrap">
-                          {formatPKR(d.outstandingBalance)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px] tabular-nums">
-                <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
-                  <tr>
-                    <th className="py-3 px-5 font-medium">Supplier</th>
-                    <th className="py-3 px-4 font-medium text-right">Terms</th>
-                    <th className="py-3 px-4 font-medium text-right">Current</th>
-                    <th className="py-3 px-5 font-medium text-right">Total due to suppliers</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
-                  {data.suppliers.map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-3 px-5 font-medium">{s.name}</td>
-                      <td className="py-3 px-4 text-right font-mono text-xs">{s.paymentTermsDays} days</td>
-                      <td className="py-3 px-4 text-right font-mono text-xs">{formatPKR(s.payableBalance)}</td>
-                      <td className="py-3 px-5 text-right font-mono text-xs font-semibold">
-                        {formatPKR(s.payableBalance)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      </div>
-    );
+    if (!perms.canViewAccountsCogs) return <Card className="p-6">Party balances are available to accounts users.</Card>;
+    const asOf = agingDate || reportRange.end;
+    const parties = agingTab === 'ar' ? data.dealers : data.suppliers;
+    const activity = partyActivity(data, agingTab);
+    const reconciliation = partyReconciliation(data, agingTab, asOf, activity);
+    const statement = statementId ? partyStatement(activity.get(statementId) ?? [], reportRange.start <= asOf ? reportRange.start : asOf, asOf) : undefined;
+    return <div className="space-y-5">
+      <PageHeader title="Receivables and payables" subtitle={'Balances as of ' + asOf} actions={<>
+        <label className="flex items-center gap-2"><span className="shrink-0">As of</span><input type="date" className={inputClass}
+          value={asOf} onChange={event => setAgingDate(event.target.value)} /></label>
+        <SearchableDropdown aria-label="Report period" value={period} options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))}
+          onChange={value => { setPeriod(value as PeriodId); setAgingDate(''); }} />
+      </>} />
+      <PageTabs label="Party ledger type" active={agingTab} onChange={id => { setAgingTab(id as 'ar' | 'ap'); setStatementId(''); }}
+        tabs={[{ id: 'ar', label: 'Customers' }, { id: 'ap', label: 'Suppliers' }]} />
+      <Card className="p-4 text-sm tabular-nums">
+        <h2 className="font-semibold">Party balances compared with the general ledger</h2>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+          {[
+            { label: 'Party statements', amount: reconciliation.subtotal },
+            { label: 'Control account', amount: reconciliation.control },
+            { label: 'Unreconciled', amount: reconciliation.difference },
+          ].map(({ label, amount }) => <div key={label} className="rounded-lg bg-[var(--erp-register-hover)] px-3 py-2.5">
+            <dt className="text-[var(--erp-chart-caption)]">{label}</dt>
+            <dd className={cn('font-semibold tabular-nums', label === 'Unreconciled' && amount !== 0 && 'text-[var(--erp-danger)]')}>{formatPKR(amount)}</dd>
+          </div>)}
+        </dl>
+        {reconciliation.undatedSettlements > 0 && <p>Imported settlements with unverified dates {formatPKR(reconciliation.undatedSettlements)}. Historical aging is provisional for these amounts.</p>}
+      </Card>
+      <Card>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={agingTab === 'ar' ? 'Customer aging table' : 'Supplier aging table'}>
+        <table className="w-full min-w-[640px] text-sm tabular-nums">
+          <thead><tr>{['Party', 'Current', '1–30 overdue', '31+ overdue', 'Credits / unapplied', 'Balance'].map(label => <th key={label} className="px-4 py-3 text-right first:text-left">{label}</th>)}</tr></thead>
+          <tbody>{parties.map(party => {
+            const invoices = agingTab === 'ar' ? data.salesInvoices.filter(invoice => invoice.dealerId === party.id && invoice.status === 'posted')
+              : data.purchaseInvoices.filter(invoice => invoice.supplierId === party.id);
+            const balances = agedBalances(invoices, activity.get(party.id) ?? [], asOf);
+            return <tr key={party.id}>
+              <td className="px-4 py-3"><button type="button" className="min-h-9 text-left font-medium text-[var(--accent-ink)] underline underline-offset-4"
+                aria-pressed={statementId === party.id} onClick={() => setStatementId(party.id)}>{party.name}</button></td>
+              {[balances.current, balances.upTo30, balances.over30, balances.credits, balances.total].map((amount, index) => <td key={index} className="px-4 py-3 text-right">{formatPKR(amount)}</td>)}
+            </tr>;
+          })}</tbody>
+        </table>
+        </div>
+      </Card>
+      {statement && <Card className="space-y-3 p-4">
+        <h2 className="font-semibold">{parties.find(party => party.id === statementId)?.name} statement</h2>
+        <p className="text-sm">Opening {formatPKR(statement.opening)} · Closing {formatPKR(statement.closing)}</p>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Statement entries">
+        <table className="w-full min-w-[640px] text-sm tabular-nums">
+          <thead><tr>{['Date', 'Reference', 'Entry', 'Charge', 'Settlement / credit', 'Running balance'].map(label => <th key={label} className="text-left px-2 py-2">{label}</th>)}</tr></thead>
+          <tbody>{statement.lines.map(line => <tr key={line.id}>
+            <td className="p-2">{line.date}</td><td className="p-2">{line.reference}</td><td className="p-2">{line.description}</td>
+            <td className="p-2">{line.amount > 0 ? formatPKR(line.amount) : '—'}</td><td className="p-2">{line.amount < 0 ? formatPKR(-line.amount) : '—'}</td><td className="p-2">{formatPKR(line.balance)}</td>
+          </tr>)}</tbody>
+        </table>
+        </div>
+      </Card>}
+    </div>;
   }
 
   // =========================================================================
@@ -474,8 +447,8 @@ export function FinanceView() {
       label: 'Cost of fans sold (COGS)',
       amount: -pnl.totalCogs,
       type: 'subtotal',
-      drill: 'sales',
-      note: 'Stock cost recorded when the fans were sold',
+      drill: 'cogs',
+      note: 'Posted sale costs, returns, and valuation adjustments',
     },
     {
       id: 'gp',
@@ -505,7 +478,10 @@ export function FinanceView() {
 
   const drillCategory = pnlRows.find((row) => row.id === drillRowId)?.drill;
   const drilledJournals = drillCategory
-    ? recordsInPeriod(data.journalEntries, period).filter((entry) => entry.category === drillCategory)
+    ? recordsInPeriod(data.journalEntries, period).filter(entry => entry.lines.some(line => {
+      const type = financialAccountType(accountTypes, line.accountCode);
+      return drillCategory === 'sales' ? type === 'Revenue' : drillCategory === 'cogs' ? type === 'COGS' : type === 'Expense';
+    }))
     : [];
 
   return (
@@ -562,7 +538,7 @@ export function FinanceView() {
                     'w-full text-left px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 transition-colors',
                     clickable ? 'cursor-pointer hover:bg-[#FAFAFC] dark:hover:bg-[#181A22]' : 'cursor-default',
                     row.type === 'highlight' && 'bg-[#FAFAFC] dark:bg-[#181A22]',
-                    row.type === 'total' && 'bg-[#111114] dark:bg-white text-white dark:text-[#111114]',
+                    row.type === 'total' && 'bg-[var(--accent-fill)] text-white',
                     isSelected && 'bg-[var(--accent-soft)]'
                   )}
                 >

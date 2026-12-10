@@ -53,9 +53,9 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     children: [
       { id: 'suppliers', label: 'Suppliers', description: 'Copper mills, lamination & blade vendors' },
       { id: 'purchase_orders', label: 'Purchase Orders', description: 'Open & received raw material orders' },
-      { id: 'goods_receipts', label: 'Inward supply', description: 'Receive a purchase order and record its supplier invoice' },
+      { id: 'goods_receipts', label: 'Goods receipts', description: 'Receive a purchase order and record its supplier invoice' },
       { id: 'debit_notes', label: 'Purchase returns', description: 'Return material to a supplier' },
-      { id: 'supplier_materials', label: 'RM from suppliers', description: 'Browse raw material deliveries by date' },
+      { id: 'supplier_materials', label: 'Material deliveries', description: 'Browse raw material deliveries by date' },
       { id: 'purchase_invoices', label: 'Supplier invoices', description: 'Match bills against orders and deliveries' },
     ],
   },
@@ -126,7 +126,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'profit_loss', label: 'Profit & Loss', description: 'Net sales to COGS, gross profit & net income' },
       { id: 'inventory_valuation', label: 'Stock value', description: 'Current value of materials, motors, fans, and scrap' },
       { id: 'cogs', label: 'Cost of fans sold', description: 'Cost of goods sold (COGS) by dealer invoice' },
-      { id: 'receivables_payables', label: 'Money owed', description: 'Outstanding dealer balances and supplier bills' },
+      { id: 'receivables_payables', label: 'Receivables and payables', description: 'Outstanding dealer balances and supplier bills' },
     ],
   },
   {

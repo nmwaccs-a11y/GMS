@@ -34,6 +34,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
   const [itemId, setItemId] = useState('');
   const [direction, setDirection] = useState<StockAdjustment['direction']>('in');
   const [openingRate, setOpeningRate] = useState('');
+  const [postAsOpening, setPostAsOpening] = useState(false);
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -48,7 +49,9 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
   const amount = Number(quantity);
   const step = quantityStep(item?.baseUnit ?? 'pcs');
   const validQuantity = amount > 0 && isValidQty(amount, item?.baseUnit ?? 'pcs');
-  const opening = !!item && direction === 'in' && item.onHand === 0 && item.weightedAvgCost <= 0;
+  const needsRate = !!item && direction === 'in' && item.onHand === 0;
+  const eligibleOpening = needsRate && (role === 'owner_admin' || role === 'accounts_officer') &&
+    !data.stockMovements.some(move => move.itemId === item?.id);
   let quantityError = '';
   if (item && quantity) {
     if (!validQuantity) quantityError = 'Enter a positive quantity in increments of ' + step + ' ' + item.baseUnit + '.';
@@ -68,7 +71,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const result = logStockAdjustment({ itemId, direction, quantity: amount, reason, date: String(fields.get('date') ?? ''),
-      openingRate: opening ? Number(openingRate) : undefined });
+      opening: eligibleOpening && postAsOpening, openingRate: needsRate ? Number(openingRate) : undefined });
     if ('error' in result) {
       setError(result.error);
       return;
@@ -77,6 +80,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
     setPostedRef(result.reference);
     setQuantity('');
     setOpeningRate('');
+    setPostAsOpening(false);
     setReason('');
     setSearch('');
     setFilter('all');
@@ -98,7 +102,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
           <div className="space-y-1">
             <label htmlFor="adj-item" className="block font-medium">Inventory item</label>
             <SearchableDropdown id="adj-item" aria-label="Inventory item" placeholder="Search items by name or code"
-              value={itemId} onChange={value => { setItemId(value); setQuantity(''); setError(''); }}
+              value={itemId} onChange={value => { setItemId(value); setQuantity(''); setOpeningRate(''); setPostAsOpening(false); setError(''); }}
               options={data.items.map(entry => ({ value: entry.id, label: entry.name, detail: entry.sku + ' · ' + formatQty(entry.onHand, entry.baseUnit) + ' on hand' }))} />
           </div>
           {item && <dl className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3 rounded-lg bg-[var(--erp-workspace)] p-3 text-sm tabular-nums">
@@ -115,7 +119,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                   direction === value && (value === 'in' || value === 'release'
                     ? 'border-[var(--erp-success)] bg-[var(--erp-success-soft)]'
                     : 'border-[var(--erp-danger)] bg-[var(--erp-danger-soft)]'))}>
-                  <input type="radio" name="direction" value={value} checked={direction === value} onChange={() => setDirection(value)} className="mt-0.5 shrink-0 accent-[var(--accent-ink)]" />
+                  <input type="radio" name="direction" value={value} checked={direction === value} onChange={() => { setDirection(value); setPostAsOpening(false); }} className="mt-0.5 shrink-0 accent-[var(--accent-ink)]" />
                   <span className="min-w-0">
                     <span className={cn('flex items-center gap-1 font-semibold', tone)}><Icon className="size-4 shrink-0" aria-hidden="true" />{label}</span>
                     <span className="mt-0.5 block text-xs text-[#62626B] dark:text-[#A1A1AA]">{hint}</span>
@@ -138,7 +142,9 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
             </div>
           </div>
           {quantityError && <p id="adj-quantity-error" role="alert" className={cn('text-sm', decrease)}>{quantityError}</p>}
-          {opening && <label className="block space-y-1"><span>Opening cost per {item?.baseUnit} (PKR)</span>
+          {eligibleOpening && <label className="flex items-center gap-2"><input type="checkbox" checked={postAsOpening}
+            onChange={event => setPostAsOpening(event.target.checked)} /> Post as opening inventory</label>}
+          {needsRate && <label className="block space-y-1"><span>Approved unit cost per {item?.baseUnit} (PKR)</span>
             <input className={inputClass} type="number" min="0.01" step="0.01" required value={openingRate} onChange={event => setOpeningRate(event.target.value)} />
           </label>}
           <div className="space-y-1">

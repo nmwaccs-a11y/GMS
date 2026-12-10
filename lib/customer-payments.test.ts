@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialSeedData } from './erp-seed';
 import { postCustomerPayment } from './customer-payments';
-import { applyEntryEdit } from './entry-edits';
+import { reversePosting } from './posting-reversals';
 
 test('an older invoice reference records a receipt against the customer without creating or paying a sales invoice', () => {
   const data = createInitialSeedData();
@@ -15,9 +15,11 @@ test('an older invoice reference records a receipt against the customer without 
   assert.deepEqual(next.salesInvoices, data.salesInvoices);
   assert.equal(next.dealers[0].outstandingBalance, dealer.outstandingBalance - input.amount);
   assert.equal(next.journalEntries[0].lines[1].credit, input.amount);
-  const corrected = applyEntryEdit(next, { id: receipt.id, collection: 'customerReceipts', reason: 'Verified deposit',
-    values: { amount: '1000', method: 'Cash', reference: '' } }, { id: 'correction', at: '2026-12-07', role: 'owner_admin' });
+  const reversed = reversePosting(next, { kind: 'customer_payment', reference: receipt.receiptNumber, date: '2026-12-07', reason: 'Verified deposit' }, 'reverse', 'owner_admin').data;
+  const corrected = postCustomerPayment(reversed, { ...input, amount: 1000 }, 'replacement', '2026-12-07').next;
   assert.equal(corrected.customerReceipts[0].amount, 1000);
+  assert.equal(corrected.customerReceipts[1].amount, 1250);
+  assert.ok(corrected.customerReceipts[1].reversal);
   assert.equal(corrected.dealers[0].outstandingBalance, dealer.outstandingBalance - 1000);
   assert.deepEqual(corrected.salesInvoices, data.salesInvoices);
   assert.throws(() => postCustomerPayment(data, { ...input, invoiceNumber: ' ' }, 'empty', '2026-12-07'), /older invoice number/);

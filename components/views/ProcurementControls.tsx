@@ -4,7 +4,6 @@ import { type InputHTMLAttributes } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { fieldControlClass as procurementInputClass } from '@/components/ui/SearchableDropdown';
 import { primaryBtnClass } from '@/components/ui/Primitives';
-import { cn } from '@/lib/utils';
 
 export { procurementInputClass };
 
@@ -15,10 +14,10 @@ export const documentEntryLayout = {
   fields: 'erp-split-fields min-w-0 space-y-2.5',
   label: 'block text-[13px] font-medium leading-snug text-[var(--accent-ink)]',
   heading: 'text-sm font-semibold leading-snug',
-  addLine: cn(primaryBtnClass, 'dark:bg-[#111114] dark:text-white dark:ring-1 dark:ring-inset dark:ring-[#52525B] dark:hover:bg-[#27272A] disabled:opacity-100 disabled:text-white/55 disabled:hover:bg-[#111114] dark:disabled:text-white/55 dark:disabled:hover:bg-[#111114]'),
+  addLine: primaryBtnClass,
   pairedFields: 'grid grid-cols-2 gap-2.5',
-  review: 'flex min-h-0 min-w-0 flex-col gap-2.5 rounded-xl border border-[#EBEBF0] bg-[#F8F8FA] p-3 dark:border-[#262833] dark:bg-[#181A22] sm:p-4',
-  totals: 'shrink-0 space-y-1.5 border-t border-[#E4E4E9] pt-2 text-sm dark:border-[#2C2F3C]',
+  review: 'flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-[var(--erp-card-border)] bg-[var(--erp-register-hover)] p-3 sm:p-4',
+  totals: 'shrink-0 space-y-1.5 border-t border-[var(--erp-card-border)] pt-3 text-sm tabular-nums',
 };
 
 export function ProcurementDate({ type = 'date', ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { type?: 'date' | 'month' }) {

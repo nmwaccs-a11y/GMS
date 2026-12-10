@@ -25,7 +25,7 @@ export function formatPKR(amount: number, compact = false): string {
       return `${sign}PKR ${(abs / 1_000).toFixed(0)}k`;
     }
   }
-  return `PKR ${Math.round(safe).toLocaleString('en-PK')}`;
+  return `PKR ${safe.toLocaleString('en-PK', { minimumFractionDigits: Number.isInteger(safe) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
 export function formatQty(qty: number, unit?: string): string {
@@ -149,7 +149,7 @@ export function calculateProductionCosting(params: {
 } {
   const materialCost = productionValue(
     params.consumptionLines.reduce(
-      (sum, l) => sum + productionValue((l.actualQty + l.extraRejectedQty) * l.unitCost),
+      (sum, l) => sum + (l.postedValue ?? productionValue((l.actualQty + l.extraRejectedQty) * l.unitCost)),
       0
     )
   );
@@ -284,39 +284,25 @@ export function computeProfitAndLoss(params: {
   const mult = params.periodMultiplier ?? 1;
   const postedInvoices = params.invoices.filter((inv) => inv.status === 'posted');
   const returns = params.salesReturns ?? [];
-  const netSales = Math.round(
+  const netSales = productionValue(
     (postedInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0) - returns.reduce((sum, entry) => sum + entry.credit, 0)) * mult
   );
-  const totalCogs = Math.round(
+  const totalCogs = productionValue(
     (postedInvoices.reduce((sum, inv) => sum + inv.totalCogs, 0) - returns.reduce((sum, entry) => sum + entry.recoveredCost, 0)) * mult
   );
 
-  const postedRuns = params.runs.filter((r) => r.status === 'posted');
-  const totalWindingLabor = postedRuns
-    .filter((r) => r.stage === 'winding')
-    .reduce((s, r) => s + r.directLaborCost, 0);
-  const totalAssemblyLabor = postedRuns
-    .filter((r) => r.stage === 'assembly')
-    .reduce((s, r) => s + r.directLaborCost, 0);
-  const totalProdCost = postedRuns.reduce((s, r) => s + r.materialCost + r.directLaborCost, 0) || 1;
+  const directMaterialCogs = 0;
+  const directWindingLaborCogs = 0;
+  const directAssemblyLaborCogs = 0;
+  const factoryWastageCogs = 0;
 
-  // Proportionally trace direct winding labor, assembly labor, and wastage inside COGS
-  const windingShare = Math.min(0.18, totalWindingLabor / totalProdCost || 0.055);
-  const assemblyShare = Math.min(0.14, totalAssemblyLabor / totalProdCost || 0.042);
-  const wastageShare = 0.018;
-
-  const directWindingLaborCogs = Math.round(totalCogs * windingShare);
-  const directAssemblyLaborCogs = Math.round(totalCogs * assemblyShare);
-  const factoryWastageCogs = Math.round(totalCogs * wastageShare);
-  const directMaterialCogs = totalCogs - directWindingLaborCogs - directAssemblyLaborCogs - factoryWastageCogs;
-
-  const grossProfit = netSales - totalCogs;
+  const grossProfit = productionValue(netSales - totalCogs);
   const grossMarginPct = netSales > 0 ? Math.round((grossProfit / netSales) * 1000) / 10 : 0;
 
-  const operatingExpenses = Math.round(
+  const operatingExpenses = productionValue(
     params.expenses.reduce((sum, exp) => sum + exp.amount, 0) * mult
   );
-  const netProfit = grossProfit - operatingExpenses;
+  const netProfit = productionValue(grossProfit - operatingExpenses);
   const netMarginPct = netSales > 0 ? Math.round((netProfit / netSales) * 1000) / 10 : 0;
 
   return {

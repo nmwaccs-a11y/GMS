@@ -1,3 +1,4 @@
+import { appendJournal, requireOpenDate } from './accounting-controls';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountCategory, AccountHead, JournalEntry, JournalLine, UserRole } from './erp-types';
 import { applyJournalDelta } from './journal-balances';
@@ -70,12 +71,13 @@ export type CashbookInput = CashbookEntry & { date: string; amount: number; edit
 
 export function cashbookOffsets(accounts: AccountHead[], kind: CashbookEntry['kind']) {
   return accounts.filter(account => kind === 'payment' ? account.type === 'Expense'
-    : account.type === 'Equity' || (account.type === 'Liability' && !['2010', '2110', '2190', '2200'].includes(account.code)));
+    : (account.type === 'Equity' && account.code !== '3090') || (account.type === 'Liability' && !['2010', '2025', '2110', '2190', '2200'].includes(account.code)));
 }
 
 export function applyCashbookEntry(data: ErpSeedData, input: CashbookInput, id: string, today: string) {
   const { date, amount, cashCode, offsetCode, kind, editId } = input;
   checkDate(date);
+  requireOpenDate(data, date);
   if (date > today) throw new Error('Enter today or a prior date.');
   if (kind !== 'receipt' && kind !== 'payment') throw new Error('Choose receipt or expense payment.');
   if (!Number.isFinite(amount) || amount <= 0 || Math.abs(money(amount) - amount) > 0.000001 || !Number.isSafeInteger(Math.round(amount * 100))) {
@@ -94,21 +96,28 @@ export function applyCashbookEntry(data: ErpSeedData, input: CashbookInput, id: 
     { accountCode: debit.code, accountName: debit.name, debit: amount, credit: 0 },
     { accountCode: credit.code, accountName: credit.name, debit: 0, credit: amount },
   ];
-  const sourceRef = existing?.sourceRef ?? documentNumber(kind === 'payment' ? 'EXP' : 'CBR', date,
+  if (existing && (existing.reversesEntryId || data.journalEntries.some(entry => entry.reversesEntryId === existing.id))) {
+    throw new Error('Choose the active replacement entry to make a further correction.');
+  }
+  const sourceRef = documentNumber(kind === 'payment' ? 'EXP' : 'CBR', date,
     [...data.expenses.map(expense => expense.voucherNo), ...data.journalEntries.map(entry => entry.sourceRef)]);
+  let current = data;
+  if (existing) {
+    const reversalDate = data.accountingClosedThrough && existing.date <= data.accountingClosedThrough ? date : existing.date;
+    current = appendJournal(current, { id: id + '-rev', entryNo: documentNumber('JV', reversalDate, data.journalEntries.map(entry => entry.entryNo)),
+      date: reversalDate, sourceRef: documentNumber('REV', reversalDate, data.journalEntries.map(entry => entry.sourceRef)),
+      reversesEntryId: existing.id, relatedRef: existing.sourceRef, description: 'Cashbook correction · ' + memo, category: existing.category,
+      lines: existing.lines.map(line => ({ ...line, debit: line.credit, credit: line.debit })),
+    });
+  }
   const journal: JournalEntry = {
-    id: existing?.id ?? id, date, sourceRef, description: memo, lines,
-    entryNo: existing?.entryNo ?? documentNumber('JV', date, data.journalEntries.map(entry => entry.entryNo)),
+    id, date, sourceRef, relatedRef: existing?.sourceRef, description: memo, lines,
+    entryNo: documentNumber('JV', date, current.journalEntries.map(entry => entry.entryNo)),
     category: kind === 'payment' ? 'expense' : 'receipt', cashbook: { kind, cashCode, offsetCode, memo },
   };
-  const expense = { id: existing?.id ?? id, voucherNo: sourceRef, date, category: offset.name,
+  const expense = { id, voucherNo: sourceRef, date, category: offset.name,
     description: memo, amount, paymentStatus: 'paid' as const };
-  return {
-    ...data, accounts: applyJournalDelta(data.accounts, existing?.lines ?? [], lines),
-    journalEntries: existing ? data.journalEntries.map(entry => entry.id === existing.id ? journal : entry) : [journal, ...data.journalEntries],
-    expenses: kind !== 'payment' ? data.expenses : existing
-      ? data.expenses.map(entry => entry.voucherNo === sourceRef ? expense : entry) : [expense, ...data.expenses],
-  };
+  return appendJournal({ ...current, expenses: kind === 'payment' ? [expense, ...current.expenses] : current.expenses }, journal);
 }
 
 export function cashbookDay(data: ErpSeedData, date: string, codes: string[]) {

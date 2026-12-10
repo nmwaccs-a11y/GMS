@@ -16,14 +16,18 @@ import {
 } from '@/components/ui/Primitives';
 
 export function SettingsView() {
-  const { data, route, role, setRole, resetDemoData, saveFactoryDetails } = useErp();
+  const { data, route, role, setRole, resetDemoData, saveFactoryDetails, closeAccountingThrough,
+    clearLedger, restoreClearedLedger, hasClearedLedgerBackup } = useErp();
   const details = data.factoryDetails ?? DEFAULT_FACTORY_DETAILS;
 
   const [plantName, setPlantName] = useState(details.name);
   const [plantAddress, setPlantAddress] = useState(details.address);
   const [copperTol, setCopperTol] = useState(details.copperTolerance);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [closeError, setCloseError] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [ledgerError, setLedgerError] = useState('');
 
   if (route.subpage === 'users_roles') {
     const roles: {
@@ -172,44 +176,21 @@ export function SettingsView() {
   }
 
   if (route.subpage === 'accounting_periods') {
-    const periods = [
-      { name: 'September 2026', range: '2026-09-01 – 2026-09-30', status: 'inactive', label: 'Closed' },
-      { name: 'October 2026', range: '2026-10-01 – 2026-10-31', status: 'inactive', label: 'Closed' },
-      { name: 'November 2026', range: '2026-11-01 – 2026-11-30', status: 'active', label: 'Open (Current)' },
-      { name: 'December 2026', range: '2026-12-01 – 2026-12-31', status: 'draft', label: 'Upcoming' },
-    ];
-    return (
-      <div className="space-y-5">
-        <PageHeader
-          title="Accounting Periods"
-          subtitle="Check which months are open for recording transactions."
-        />
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
-                <tr>
-                  <th className="py-3 px-5 font-medium">Period</th>
-                  <th className="py-3 px-4 font-medium">Date Range</th>
-                  <th className="py-3 px-5 font-medium">Posting Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
-                {periods.map((p) => (
-                  <tr key={p.name}>
-                    <td className="py-3 px-5 font-semibold">{p.name}</td>
-                    <td className="py-3 px-4 font-mono text-xs text-[#71717A]">{p.range}</td>
-                    <td className="py-3 px-5">
-                      <StatusLabel status={p.status} label={p.label} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </div>
-    );
+    return <div className="space-y-5">
+      <PageHeader title="Accounting periods" subtitle={data.accountingClosedThrough ? 'Closed through ' + data.accountingClosedThrough : 'All accounting dates are open'} />
+      {role === 'owner_admin' && <Card className="p-5"><form className="space-y-3 max-w-lg" onSubmit={event => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        setCloseError(closeAccountingThrough(String(values.get('date')), String(values.get('reason'))) ?? '');
+      }}>
+        <label className="block">Close through <input type="date" name="date" className={inputClass} required /></label>
+        <label className="block">Reason <textarea name="reason" className={inputClass} required /></label>
+        <button type="submit" className={primaryBtnClass}>Close accounting</button>
+        {closeError && <p role="alert">{closeError}</p>}
+      </form></Card>}
+      {(data.accountingCloses ?? []).map(entry => <Card key={entry.at} className="p-4"><strong>{entry.date}</strong> · {entry.reason}</Card>)}
+    </div>;
+
   }
 
   return (
@@ -224,6 +205,14 @@ export function SettingsView() {
           </button>
         }
       />
+
+      {role === 'owner_admin' && <Card className="p-4 space-y-2">
+        <h2 className="font-semibold">Ledger data</h2>
+        {hasClearedLedgerBackup
+          ? <button type="button" className={secondaryBtnClass} onClick={() => setLedgerError(restoreClearedLedger() ?? '')}>Restore previous ledger</button>
+          : <button type="button" className={secondaryBtnClass} onClick={() => { setLedgerError(''); setClearOpen(true); }}>Start with an empty ledger</button>}
+        {!clearOpen && ledgerError && <p role="alert">{ledgerError}</p>}
+      </Card>}
 
       <Card className="p-6 max-w-2xl space-y-4">
         <div>
@@ -307,6 +296,22 @@ export function SettingsView() {
           </button>
         </div>
       </Card>
+      <Modal open={clearOpen} onClose={() => setClearOpen(false)} title="Start with an empty ledger?"
+        subtitle="Clear transactions, items, recipes, parties, and personnel from the active ledger. Keep a restorable copy in this browser.">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={secondaryBtnClass} onClick={() => setClearOpen(false)}>Cancel</button>
+          <button type="button" className={primaryBtnClass} onClick={() => {
+            const error = clearLedger();
+            if (error) { setLedgerError(error); return; }
+            setPlantName(DEFAULT_FACTORY_DETAILS.name);
+            setPlantAddress(DEFAULT_FACTORY_DETAILS.address);
+            setCopperTol(DEFAULT_FACTORY_DETAILS.copperTolerance);
+            setSavedNotice(false);
+            setClearOpen(false);
+          }}>Clear active ledger</button>
+        </div>
+        {ledgerError && <p role="alert">{ledgerError}</p>}
+      </Modal>
       <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="Reset demo data?" subtitle="This restores the original sample data and removes changes saved in this browser.">
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={secondaryBtnClass} onClick={() => setResetOpen(false)}>Keep my changes</button>

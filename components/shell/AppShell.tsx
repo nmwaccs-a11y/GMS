@@ -7,6 +7,7 @@ import { ERP_NAVIGATION } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { cn } from '@/lib/utils';
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 
 const ROLE_META: Record<UserRole, { name: string; title: string; initials: string }> = {
@@ -19,6 +20,12 @@ const ROLE_META: Record<UserRole, { name: string; title: string; initials: strin
 const iconButtonClass = 'relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[#F4F4F6] text-[#52525B] hover:bg-[#EAEAEF] dark:bg-[#171820] dark:text-[#D4D4DC] dark:hover:bg-[#222430]';
 const panelClass = 'rounded-2xl border border-[#EBEBF0] bg-white shadow-lg dark:border-[#262833] dark:bg-[#14151A]';
 
+const searchScopes = { all: 'All', pages: 'Pages', items: 'Items', batches: 'Batches', customers: 'Customers' } as const;
+const sectionHeadings: Partial<Record<NavSectionId, string>> = { catalog: 'Factory', sales: 'Business', settings: 'Administration' };
+const navigation = [...ERP_NAVIGATION].sort((a, b) => {
+  const order: NavSectionId[] = ['dashboard', 'catalog', 'purchasing', 'inventory', 'production', 'sales', 'hr_payroll', 'finance', 'settings'];
+  return order.indexOf(a.id) - order.indexOf(b.id);
+});
 const salesTabs = new Set<SubPageId>(['sales_orders', 'sales_invoices', 'sales_returns', 'finished_goods_to_customers']);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -26,6 +33,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsedGroup, setCollapsedGroup] = useState<NavSectionId | null>(null);
+  const reduceMotion = useReducedMotion();
+  const searchInput = useRef<HTMLInputElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const workspace = useRef<HTMLElement>(null);
+  const [searchScope, setSearchScope] = useState<keyof typeof searchScopes>('all');
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [panel, setPanel] = useState<'alerts' | null>(null);
@@ -46,6 +59,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!switchingPurchaseTabs && !switchingSalesTabs && !switchingInventoryTabs) window.scrollTo(0, 0);
   }, [route]);
 
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInput.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
+
+  function closeNavigation() {
+    setMobileMenu(false);
+    menuTrigger.current?.focus();
+  }
+
   function openPage(section: NavSectionId, subpage: SubPageId, options?: { selectedId?: string; filter?: string }) {
     setMobileMenu(false);
     setCollapsedGroup(null);
@@ -59,31 +88,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const matches = (terms: string) => terms.toLowerCase().includes(query);
 
     return [
+      ...(matches('Dashboard Factory overview') ? [{
+        kind: 'pages', key: 'page-overview', label: 'Dashboard', detail: 'Factory overview',
+        section: 'dashboard' as const, subpage: 'overview' as const, selectedId: undefined,
+      }] : []),
       ...ERP_NAVIGATION.flatMap((group) => group.children
         .filter((child) => matches(`${child.label} ${child.description}`))
         .map((child) => ({
-          key: `page-${child.id}`, label: child.label, detail: group.label,
+          kind: 'pages', key: `page-${child.id}`, label: child.label, detail: group.label,
           section: group.id, subpage: child.id, selectedId: undefined,
         }))),
       ...data.items.filter((item) => matches(`${item.sku} ${item.name}`)).map((item) => ({
-        key: item.id, label: item.name, detail: `${item.sku} · ${formatQty(item.onHand, item.baseUnit)} in stock`,
+        kind: 'items', key: item.id, label: item.name, detail: `${item.sku} · ${formatQty(item.onHand, item.baseUnit)} in stock`,
         section: 'catalog' as const, subpage: 'items' as const, selectedId: item.id,
       })),
       ...data.productionRuns.filter((run) => matches(`${run.batchNumber} ${run.crewName}`)).map((run) => ({
-        key: run.id, label: run.batchNumber, detail: run.crewName,
+        kind: 'batches', key: run.id, label: run.batchNumber, detail: run.crewName,
         section: 'production' as const, subpage: 'production_runs' as const, selectedId: run.id,
       })),
       ...data.dealers.filter((dealer) => matches(`${dealer.name} ${dealer.city}`)).map((dealer) => ({
-        key: dealer.id, label: dealer.name, detail: dealer.city,
+        kind: 'customers', key: dealer.id, label: dealer.name, detail: dealer.city,
         section: 'sales' as const, subpage: 'customers_dealers' as const, selectedId: dealer.id,
       })),
-    ].slice(0, 8);
-  }, [data.dealers, data.items, data.productionRuns, searchQuery]);
+    ].filter(result => searchScope === 'all' || searchScope === result.kind)
+      .sort((a, b) => Number(b.label.toLowerCase().startsWith(query)) - Number(a.label.toLowerCase().startsWith(query)))
+      .slice(0, 8);
+  }, [data.dealers, data.items, data.productionRuns, searchQuery, searchScope]);
 
   function selectSearch(result: (typeof searchResults)[number]) {
     openPage(result.section, result.subpage, { selectedId: result.selectedId });
     setSearchQuery('');
     setSearchFocused(false);
+    workspace.current?.focus({ preventScroll: true });
   }
 
   const pendingBatches = data.productionRuns.filter((run) => run.status === 'pending_approval').length;
@@ -114,7 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex" onKeyDown={(event) => {
       if (event.key === 'Escape') {
-        setMobileMenu(false);
+        if (mobileMenu) closeNavigation();
         setPanel(null);
         setSearchFocused(false);
       }
@@ -123,28 +159,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to page content
       </a>
       {mobileMenu && (
-        <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={() => setMobileMenu(false)} />
+        <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={closeNavigation} />
       )}
       <aside
         id="factory-menu"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 h-dvh w-64 shrink-0 flex-col border-r border-[#E5E5E5] bg-[#F0F0F0] shadow-[6px_0_20px_#0000001A] dark:border-[#20222C] dark:bg-[#111217] md:sticky md:top-0 md:z-30 md:flex md:shadow-[2px_0_10px_#0000000D] md:dark:shadow-[2px_0_10px_#00000040]',
+          'fixed inset-y-0 left-0 z-50 h-dvh w-64 shrink-0 flex-col border-r border-[var(--erp-card-border)] bg-[var(--erp-navigation)] md:sticky md:top-0 md:z-30 md:flex',
           mobileMenu ? 'flex' : 'hidden',
           collapsed && 'md:w-[76px]'
         )}
       >
         <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-[var(--erp-card-border)] bg-white p-2 shadow-(--erp-card-shadow) dark:bg-[#181A22]">
+          <div className="mb-4 flex items-center gap-2 rounded-xl px-1.5 py-2">
             <button type="button" onClick={() => openPage('dashboard', 'overview')} aria-label="GMS Fans dashboard" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#111114] text-white dark:bg-white dark:text-[#111114]">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-fill)] text-white">
                 <Fan className="size-5" aria-hidden="true" />
               </span>
               <span className={cn('min-w-0', collapsed && 'md:hidden')}>
                 <span className="block text-sm font-semibold">GMS Fans</span>
-                <span className="block text-xs text-[#52525B] dark:text-[#A1A1AA]">Gujrat factory · Demo</span>
+                <span className="block text-xs text-[#52525B] dark:text-[#A1A1AA]">Factory workspace</span>
               </span>
             </button>
-            <button type="button" onClick={() => setMobileMenu(false)} aria-label="Close navigation" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-[#F4F4F6] dark:hover:bg-[#232531] md:hidden">
+            <button type="button" onClick={closeNavigation} aria-label="Close navigation" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-[#F4F4F6] dark:hover:bg-[#232531] md:hidden">
               <X className="size-4" aria-hidden="true" />
             </button>
             {!collapsed && (
@@ -159,14 +195,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
 
-          <nav aria-label="Primary navigation" className="space-y-1">
-            {ERP_NAVIGATION.map((group) => {
+          <nav aria-label="Primary navigation" className="space-y-1"><LayoutGroup id="factory-sidebar">
+            {navigation.map((group) => {
               const Icon = group.icon;
               const active = route.section === group.id;
-              const expandable = !group.flat && group.children.length > 0;
+              const expandable = group.children.length > 0;
               const expanded = expandable && active && collapsedGroup !== group.id;
               return (
                 <div key={group.id}>
+                  {sectionHeadings[group.id] && <p className={cn('mb-1 mt-5 px-2.5 text-[11px] font-semibold tracking-wide text-[var(--erp-chart-caption)]', collapsed && 'md:sr-only')}>
+                    {sectionHeadings[group.id]}
+                  </p>}
                   <button
                     type="button"
                     aria-label={group.label}
@@ -178,8 +217,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       if (collapsed && !mobileMenu) {
                         setCollapsed(false);
                         openPage(group.id, group.defaultSubpage);
-                      } else if (active && group.id === 'hr_payroll' && route.subpage !== group.defaultSubpage) {
-                        openPage(group.id, group.defaultSubpage);
                       } else if (active && expandable) {
                         setCollapsedGroup(expanded ? group.id : null);
                       } else if (mobileMenu && expandable) {
@@ -189,10 +226,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         openPage(group.id, group.defaultSubpage);
                       }
                     }}
-                    className={cn('flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-[background-color,color,box-shadow]',
-                      active ? 'bg-white font-semibold shadow-(--erp-card-shadow) dark:bg-[#1C1E28]' : 'font-medium text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#111114] hover:shadow-(--erp-card-shadow) dark:text-[#A1A1AA] dark:hover:bg-[#1C1E28] dark:hover:text-white',
+                    className={cn('relative isolate flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-[background-color,color,box-shadow]',
+                      active ? 'font-semibold text-[var(--accent-ink)]' : 'font-medium text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#111114] hover:shadow-(--erp-card-shadow) dark:text-[#A1A1AA] dark:hover:bg-[#1C1E28] dark:hover:text-white',
                       collapsed && 'md:justify-center')}
                   >
+                    {active && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-xl bg-[var(--accent-soft)]" aria-hidden="true" />
+                      : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 440, damping: 42 }}
+                        className="absolute inset-0 -z-10 rounded-xl bg-[var(--accent-soft)]" aria-hidden="true" />)}
                     <Icon className="size-[17px] shrink-0" aria-hidden="true" />
                     <span className={cn('min-w-0 flex-1', collapsed && 'md:hidden')}>{group.label}</span>
                     {expandable && <ChevronDown className={cn('size-4 shrink-0 transition-transform', expanded && 'rotate-180', collapsed && 'md:hidden')} aria-hidden="true" />}
@@ -214,7 +254,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             })}
-          </nav>
+          </LayoutGroup></nav>
         </div>
 
         <div className="space-y-0.5 border-t border-[#DEDEDE] p-3 dark:border-[#20222C]">
@@ -235,31 +275,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-[#EBEBF0] bg-white px-3 dark:border-[#20222C] dark:bg-[#0D0E12] sm:gap-3 sm:px-6">
-          <button type="button" aria-label="Open navigation" aria-expanded={mobileMenu} aria-controls="factory-menu" onClick={() => setMobileMenu(true)} className={cn(iconButtonClass, 'md:hidden')}>
+          <button type="button" ref={menuTrigger} aria-label="Open navigation" aria-expanded={mobileMenu} aria-controls="factory-menu" onClick={() => setMobileMenu(true)} className={cn(iconButtonClass, 'md:hidden')}>
             <Menu className="size-5" aria-hidden="true" />
           </button>
-          <span className="mr-auto hidden truncate text-sm font-medium text-[#52525B] dark:text-[#A1A1AA] lg:block">{currentGroup?.label}</span>
+          <span className="mr-auto hidden truncate text-sm font-medium text-[#52525B] dark:text-[#A1A1AA] lg:block">{currentGroup?.children.find(child => child.id === route.subpage)?.label ?? currentGroup?.label}</span>
           <div className="relative min-w-0 flex-1 lg:max-w-xs" onFocus={() => setSearchFocused(true)} onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocused(false);
           }}>
             <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-[#62626B]" aria-hidden="true" />
-            <input type="search" aria-label="Search items, batches, dealers, or pages" placeholder="Search items or pages" value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+            <input ref={searchInput} type="search" role="combobox" aria-autocomplete="list" aria-expanded={searchFocused}
+              aria-controls={searchFocused ? 'workspace-search-results' : undefined} aria-activedescendant={searchFocused && searchResults[activeSearchIndex] ? 'workspace-result-' + activeSearchIndex : undefined}
+              aria-label="Search items, batches, customers, or pages" placeholder="Search workspace" value={searchQuery}
+              onChange={(event) => { setSearchQuery(event.target.value); setActiveSearchIndex(0); setSearchFocused(true); }}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && searchResults[0]) selectSearch(searchResults[0]);
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  setSearchFocused(true);
+                  const offset = event.key === 'ArrowDown' ? 1 : -1;
+                  const nextIndex = searchFocused ? Math.max(0, Math.min(searchResults.length - 1, activeSearchIndex + offset)) : 0;
+                  setActiveSearchIndex(nextIndex);
+                  document.getElementById('workspace-result-' + nextIndex)?.scrollIntoView({ block: 'nearest' });
+                }
+                if (event.key === 'Enter' && searchFocused && searchResults[activeSearchIndex]) selectSearch(searchResults[activeSearchIndex]);
               }}
-              className="h-10 w-full rounded-xl border border-transparent bg-[#F4F4F6] pl-9 pr-2 text-sm text-[#111114] placeholder:text-[#62626B] dark:bg-[#171820] dark:text-white dark:placeholder:text-[#A1A1AA]" />
-            {searchFocused && searchQuery.trim() && (
-              <div className={cn(panelClass, 'absolute inset-x-0 top-full mt-2 max-h-[60dvh] overflow-auto p-1')}>
-                {searchResults.length ? searchResults.map((result) => (
-                  <button key={result.key} type="button" onClick={() => selectSearch(result)} className="block w-full rounded-lg p-2 text-left hover:bg-[#F7F7F9] dark:hover:bg-[#1D1F28]">
-                    <span className="block text-sm font-medium">{result.label}</span>
-                    <span className="block text-xs text-[#52525B] dark:text-[#A1A1AA]">{result.detail}</span>
-                  </button>
-                )) : <p className="p-2 text-sm text-[#52525B] dark:text-[#A1A1AA]">No matches. Try an item name or page title.</p>}
+              className="h-11 w-full rounded-full border border-[var(--erp-card-border)] bg-[var(--erp-workspace)] pl-9 pr-10 text-sm placeholder:text-[var(--erp-chart-caption)]" />
+            {!searchQuery && <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 text-xs text-[var(--erp-chart-caption)] sm:block" aria-hidden="true">⌘/Ctrl K</kbd>}
+            {searchFocused && (
+              <div className={cn(panelClass, 'erp-search-popover absolute inset-x-0 top-full mt-2 max-h-[60dvh] overflow-auto p-2 sm:right-0 sm:left-auto sm:min-w-96')}>
+                <div aria-label="Search filters" className="mb-1 flex flex-wrap gap-1 border-b border-[var(--erp-card-border)] pb-2">
+                  {Object.entries(searchScopes).map(([scope, label]) => <button key={scope} type="button"
+                    aria-pressed={scope === searchScope} onClick={() => { setSearchScope(scope as keyof typeof searchScopes); setActiveSearchIndex(0); searchInput.current?.focus(); }}
+                    className={cn('min-h-9 rounded-full px-2.5 text-xs font-medium', scope === searchScope ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'hover:bg-[var(--erp-workspace)]')}>
+                    {label}
+                  </button>)}
+                </div>
+                <div id="workspace-search-results" role="listbox" aria-label="Search results">
+                  {searchResults.map((result, index) => (
+                    <button id={'workspace-result-' + index} role="option" aria-selected={index === activeSearchIndex} tabIndex={-1} key={result.key}
+                      type="button" onPointerMove={() => setActiveSearchIndex(index)} onClick={() => selectSearch(result)}
+                      className={cn('block min-h-11 w-full rounded-lg p-2 text-left', index === activeSearchIndex && 'bg-[var(--accent-soft)]')}>
+                      <span className="block text-sm font-medium">{result.label}</span>
+                      <span className="block text-xs text-[var(--erp-chart-caption)]">{result.detail}</span>
+                    </button>
+                  ))}
+                </div>
+                <p role="status" className="px-2 py-1 text-xs text-[var(--erp-chart-caption)]">
+                  {searchQuery.trim() ? searchResults.length ? `${searchResults.length} shown · ↑ ↓ to browse · Enter to open` : 'No matches. Try another term or filter.' : 'Search by page, SKU, item name, batch, or customer.'}
+                </p>
               </div>
-            )}
-          </div>
+            )}          </div>
 
           <div className="relative">
             <button type="button" aria-label={`Factory alerts (${alerts.length})`} aria-expanded={panel === 'alerts'} className={iconButtonClass} onClick={() => setPanel(panel === 'alerts' ? null : 'alerts')}>
@@ -290,7 +354,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="workspace" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1440px] p-4 outline-none sm:p-6">
+        <main ref={workspace} id="workspace" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1440px] p-4 outline-none sm:p-6">
           {children}
         </main>
       </div>

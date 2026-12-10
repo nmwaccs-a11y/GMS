@@ -1,5 +1,7 @@
 'use client';
 
+import { AddPartyButton } from './AddPartyButton';
+
 import { CustomerPaymentsView } from './CustomerPaymentsView';
 
 import { useMemo, useState } from 'react';
@@ -9,6 +11,8 @@ import {
 import { useErp } from '@/lib/erp-store';
 import { formatPKR } from '@/lib/erp-engine';
 import { invoiceBalance } from '@/lib/sales';
+import { agedBalances, partyActivity } from '@/lib/party-ledger';
+import { factoryDate } from '@/lib/procurement';
 import { SalesWorkspace } from './SalesWorkspace';
 import {
   Card,
@@ -42,6 +46,8 @@ export function SalesView() {
   // =========================================================================
   if (route.subpage === 'customers_dealers') {
     const dealers = route.selectedId ? data.dealers.filter((dealer) => dealer.id === route.selectedId) : data.dealers;
+    const activity = partyActivity(data, 'ar');
+    const today = factoryDate();
     return (
       <div className="space-y-5">
         <PageHeader
@@ -58,6 +64,7 @@ export function SalesView() {
           }
         />
 
+        <AddPartyButton kind="customer" />
         {route.selectedId && (
           <button type="button" className={secondaryBtnClass} onClick={() => navigate('sales', 'customers_dealers')}>
             Show all dealers
@@ -77,7 +84,10 @@ export function SalesView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
-                {dealers.map((d) => (
+                {dealers.map((d) => {
+                  const aging = agedBalances(data.salesInvoices.filter(invoice => invoice.dealerId === d.id && invoice.status === 'posted'), activity.get(d.id) ?? [], today);
+                  const overdue = aging.upTo30 + aging.over30;
+                  return (
                   <tr key={d.id}>
                     <td className="py-3 px-5 font-mono text-xs font-semibold">{d.code}</td>
                     <td className="py-3 px-4">
@@ -93,19 +103,20 @@ export function SalesView() {
                       {formatPKR(d.creditLimit)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold">
-                      {formatPKR(d.outstandingBalance)}
+                      {formatPKR(aging.total)}
                     </td>
                     <td className="py-3 px-5 text-right font-mono tabular-nums text-xs">
-                      {d.overdueAmount > 0 ? (
+                      {overdue > 0 ? (
                         <span className="text-[var(--erp-danger)] font-semibold">
-                          {formatPKR(d.overdueAmount)}
+                          {formatPKR(overdue)}
                         </span>
                       ) : (
                         <span className="text-[var(--erp-success)]">Current</span>
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -118,7 +129,7 @@ export function SalesView() {
   // SUBPAGE: DISPATCH DESK
   // =========================================================================
   if (route.subpage === 'dispatch') {
-    const readyCount = data.dispatches.filter((d) => d.status === 'ready_to_ship').length;
+    const readyCount = data.dispatches.filter((d) => d.status === 'ready_to_ship' && !data.salesInvoices.some(invoice => invoice.invoiceNumber === d.invoiceNumber && invoice.voidedDate)).length;
 
     return (
       <div className="space-y-5">
@@ -141,7 +152,7 @@ export function SalesView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
-                {data.dispatches.map((dsp) => {
+                {data.dispatches.filter(dsp => !data.salesInvoices.some(invoice => invoice.invoiceNumber === dsp.invoiceNumber && invoice.voidedDate)).map((dsp) => {
                   const dealer = dealersById[dsp.dealerId];
                   const invoice = data.salesInvoices.find(entry => entry.invoiceNumber === dsp.invoiceNumber);
                   const veh = vehicleMap[dsp.id] ?? (dsp.vehicleNumber === 'Pending Loading' ? '' : dsp.vehicleNumber);

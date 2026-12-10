@@ -3,14 +3,17 @@
 import { EditRegisterButton } from './EditRegisterButton';
 
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeftRight, Calculator, Layers3, Recycle, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Calculator, Layers3, Recycle, SlidersHorizontal } from 'lucide-react';
+import { adjustedMovementCost } from '@/lib/cost-adjustments';
+import { costTotal, inventoryValue } from '@/lib/inventory-cost';
+import { ReversePostingButton } from './ReversePostingButton';
 import { useErp } from '@/lib/erp-store';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate } from '@/lib/procurement';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import type { CatalogItem, MovementSource, StockMovement } from '@/lib/erp-types';
 import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, availableStock, fanFamily, itemKind } from '@/lib/item-master';
-import { Card, EmptyState, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { cn } from '@/lib/utils';
 import { StockAdjustmentsView } from './StockAdjustmentsView';
@@ -136,7 +139,7 @@ export function InventoryView() {
     .sort((a, b) => b.move.date.localeCompare(a.move.date)) : [];
   const valuation = tab === 'valuation' && canViewCost;
   const metrics = [
-    ...(canViewCost ? [{ label: 'Stock value', value: money(data.items.reduce((sum, item) => sum + item.onHand * item.weightedAvgCost, 0)),
+    ...(canViewCost ? [{ label: 'Stock value', value: money(data.items.reduce((sum, item) => sum + inventoryValue(item), 0)),
       detail: 'At weighted average cost', icon: Calculator, action: () => selectStock('valuation') }] : []),
     { label: 'Active items', value: formatQty(data.items.filter(item => item.status === 'active').length), detail: 'Active catalog items', icon: Layers3, action: () => selectStock('active_items') },
     { label: 'Low stock', value: formatQty(lowStock.length), detail: 'At or below reorder level', icon: AlertTriangle, action: () => selectStock('low_stock'), critical: lowStock.length > 0 },
@@ -167,18 +170,14 @@ export function InventoryView() {
       <span className={muted}>Copper materials received <strong className="text-[#111114] dark:text-white">{formatQty(copperReceived, 'kg')}</strong></span>
       <span className={muted}>Recoverable scrap issued <strong className="text-[#111114] dark:text-white">{formatQty(scrapIssued, 'kg')}</strong></span>
     </Card>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <PageTabs tabs={stockTabs.filter(entry => entry.id !== 'valuation' || canViewCost)} active={tab} onChange={id => {
+    <RegisterToolbar label="Inventory filters">
+      <PageTabs label="Inventory views" tabs={stockTabs.filter(entry => entry.id !== 'valuation' || canViewCost)} active={tab} onChange={id => {
         setFamily('all');
         setLocation('all');
         openTab(id);
       }} />
-      <div className="relative w-full sm:max-w-52">
-        <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-[#71717A]" aria-hidden="true" />
-        <input type="search" aria-label="Search inventory" placeholder="Search inventory"
-          value={search} onChange={event => setSearch(event.target.value)} className={cn(inputClass, 'pl-9')} />
-      </div>
-    </div>
+      <RegisterSearch label="Search inventory" placeholder="Search inventory" value={search} onChange={setSearch} />
+    </RegisterToolbar>
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EBEBF0] p-4 dark:border-[#242630]">
         <div>
@@ -199,7 +198,7 @@ export function InventoryView() {
       </div>
       {!movementTab && <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit item" choices={stock.map(item => ({ collection: 'items', id: item.id, label: item.sku, detail: item.name }))} />}
       {movementTab ? <InventoryTable
-        columns={['Date', 'Item', 'Movement', 'Source document', 'Supplier or customer', 'Quantity', ...(canViewCost ? ['Value'] : []), 'Notes']}
+        columns={['Date', 'Item', 'Movement', 'Source document', 'Supplier or customer', 'Quantity', ...(canViewCost ? ['Value', 'Cost trace'] : []), 'Notes']}
         empty="No matching stock movements"
         rows={moves.map(({ move, party }) => {
           const item = items.get(move.itemId);
@@ -219,8 +218,22 @@ export function InventoryView() {
             <span key="qty" className={cn('whitespace-nowrap font-medium', move.direction === 'in' ? 'text-[var(--erp-success)]' : 'text-[var(--erp-danger)]')}>
               {move.direction === 'in' ? '+' : '−'}{formatQty(move.quantity, move.unit)}
             </span>,
-            ...(canViewCost ? [money(move.totalValue)] : []),
-            <div key="notes">{move.notes}{move.lot && <div className="text-xs">Lot / receipt: {move.lot}</div>}</div>,
+            ...(canViewCost ? [money(move.totalValue), move.stockBefore && move.stockAfter ? <details key="trace" className="min-w-40 text-xs">
+              <summary className="cursor-pointer">View calculation</summary>
+              <p>Before {formatQty(move.stockBefore.quantity, move.unit)} · {money(costTotal(move.stockBefore.cost) / 100)}</p>
+              <p>After {formatQty(move.stockAfter.quantity, move.unit)} · {money(costTotal(move.stockAfter.cost) / 100)}</p>
+              <p>Adjusted movement value {money(costTotal(adjustedMovementCost(data, move)) / 100)}</p>
+              {data.costAdjustments?.filter(note => note.movementChanges.some(change => change.movementId === move.id && Object.values(change.cost).some(Boolean)))
+                .map(note => <p key={note.id}>{note.number} · {note.date}</p>)}
+              {move.costSourceMovementId && <p>Original cost entry {move.costSourceMovementId}</p>}
+              {move.reversesMovementId && <p>Reverses {move.reversesMovementId}</p>}
+            </details> : 'Imported balance history'] : []),
+            <div key="notes">{move.notes}{move.lot && <div className="text-xs">Lot / receipt: {move.lot}</div>}
+              {move.sourceType === 'scrap_adjustment' && move.cost && !move.reversesMovementId &&
+                !data.stockMovements.some(entry => entry.reversesMovementId === move.id) &&
+                data.journalEntries.some(entry => entry.sourceRef === move.sourceRef) &&
+                <ReversePostingButton kind="scrap_adjustment" reference={move.sourceRef} />}
+            </div>,
           ] };
         })} /> :
         <InventoryTable columns={['Item code', 'Item', 'Default location', 'On hand', 'Available', 'On hold', 'Unit of measure', ...(valuation ? ['Average unit cost', 'Stock value'] : ['Reorder level', 'Status'])]}
@@ -233,12 +246,12 @@ export function InventoryView() {
             formatQty(availableStock(item)),
             formatQty(item.heldQty ?? 0),
             UNIT_LABELS[item.baseUnit],
-            ...(valuation ? [money(item.weightedAvgCost), money(item.onHand * item.weightedAvgCost)] :
+            ...(valuation ? [money(item.weightedAvgCost), money(inventoryValue(item))] :
               [item.reorderLevel > 0 ? formatQty(item.reorderLevel) : '—',
                 <StatusLabel key="status" status={isLow(item) ? 'low_stock' : item.status === 'active' && item.onHand <= 0 ? 'out_of_stock' : item.status}
                   label={isLow(item) ? 'Low stock' : item.status === 'active' ? item.onHand > 0 ? 'In stock' : 'Out of stock' : undefined} />]),
           ] }))}
-          footer={valuation ? <strong>Total shown {money(stock.reduce((sum, item) => sum + item.onHand * item.weightedAvgCost, 0))}</strong> : undefined} />}
+          footer={valuation ? <strong>Total shown {money(stock.reduce((sum, item) => sum + inventoryValue(item), 0))}</strong> : undefined} />}
     </Card>
   </div>;
 }

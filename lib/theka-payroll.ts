@@ -1,6 +1,7 @@
+import { batchLaborCost } from './cost-adjustments';
+import { appendJournal, requireOpenDate } from './accounting-controls';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, CrewSplitAllocation, Employee, JournalEntry, JournalLine, ProductionRun, ThekaPayrollLine, UserRole } from './erp-types';
-import { applyJournalDelta } from './journal-balances';
 import { checkDate, documentNumber, shiftDate } from './procurement';
 
 const legacyPayDate = '2026-11-26';
@@ -62,7 +63,7 @@ export function weeklyThekaLines(data: ErpSeedData, payDate?: string) {
     const date = batchPayDate(first.date);
     const operation = first.stage === 'winding' ? 'Motor Winding' : 'Fan Assembly';
     const crew = data.employees.find(employee => employee.crewId === first.crewId);
-    const grossEarnings = money(runs.reduce((total, batch) => total + batch.directLaborCost, 0));
+    const grossEarnings = money(runs.reduce((total, batch) => total + batchLaborCost(data, batch).total, 0));
     const approvedUnits = runs.reduce((total, batch) => total + batch.goodQty, 0);
     const adjustments = existing?.adjustments ?? 0;
     lines.set(key, {
@@ -151,7 +152,7 @@ function withJournal(data: ErpSeedData, id: string, date: string, sourceRef: str
     id, entryNo: documentNumber('JV', date, data.journalEntries.map(entry => entry.entryNo)),
     date, sourceRef, description, category: 'payroll', lines,
   };
-  return { ...data, accounts: applyJournalDelta(data.accounts, [], lines), journalEntries: [journal, ...data.journalEntries] };
+  return appendJournal(data, journal);
 }
 
 export function applyThekaAction(data: ErpSeedData, action: ThekaAction, actor: { id: string; role: UserRole; today: string; at: string }): ErpSeedData {
@@ -232,6 +233,7 @@ export function applyThekaAction(data: ErpSeedData, action: ThekaAction, actor: 
     throw new Error('Only an approved, unpaid amount can be paid.');
   }
   checkDate(action.date);
+  requireOpenDate(data, action.date);
   if (action.date < action.payDate || action.date > today) throw new Error('Enter a payment date from the payday through today.');
   if (action.method !== 'Cash' && action.method !== 'Bank Transfer') throw new Error('Choose cash or bank transfer.');
   const voucherNo = documentNumber('PV', action.date, data.payments.map(entry => entry.voucherNo));

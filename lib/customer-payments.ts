@@ -1,8 +1,10 @@
-import type { CustomerReceipt, JournalEntry } from './erp-types';
+import { appendJournal, requireOpenDate } from './accounting-controls';
+import type { CustomerReceipt, CustomerRefund, JournalEntry, UserRole } from './erp-types';
 import type { ErpSeedData } from './erp-seed';
-import { applyJournalDelta } from './journal-balances';
-import { documentNumber } from './procurement';
+import { checkDate, documentNumber } from './procurement';
 import { invoiceBalance, salesAmount } from './sales';
+import { paise } from './inventory-cost';
+import { partyActivity, requireSettlementDate } from './party-ledger';
 
 export type CustomerPaymentInput = Pick<CustomerReceipt, 'dealerId' | 'invoiceNumber' | 'manualInvoice' | 'amount' | 'method' | 'reference'>;
 
@@ -12,6 +14,9 @@ export function isRecordedInvoiceNumber(data: ErpSeedData, reference: string) {
 }
 
 export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymentInput, id: string, today: string) {
+  checkDate(today);
+  requireOpenDate(previous, today);
+  if (previous.customerReceipts.some(row => row.id === id)) throw new Error('This customer receipt has already been posted.');
   const invoiceNumber = input.invoiceNumber.trim();
   const dealer = previous.dealers.find(entry => entry.id === input.dealerId);
   const amount = input.amount;
@@ -26,19 +31,20 @@ export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymen
   } else if (!invoice || invoice.date > today || amount > invoiceBalance(previous, invoice)) {
     throw new Error('Choose an open invoice for this customer and enter an amount within the balance due.');
   }
+  if (invoice) requireSettlementDate(partyActivity(previous, 'ar').get(dealer.id) ?? [], invoice.id, today);
 
   const reference = documentNumber('RCP', today, previous.customerReceipts.map(receipt => receipt.receiptNumber));
   const accountCode = input.method === 'Cash' ? '1010' : '1020';
   const journal: JournalEntry = {
     id: 'je-' + id, entryNo: documentNumber('JV', today, previous.journalEntries.map(entry => entry.entryNo)),
-    date: today, sourceRef: reference,
+    date: today, sourceRef: reference, dealerId: dealer.id, relatedRef: invoiceNumber,
     description: 'Customer receipt from ' + dealer.name + ' (' + input.method + ')' + (input.manualInvoice ? ' · Older invoice ' + invoiceNumber : ''),
     category: 'receipt', lines: [
       { accountCode, accountName: previous.accounts.find(account => account.code === accountCode)?.name ?? input.method, debit: amount, credit: 0 },
       { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: 0, credit: amount },
     ],
   };
-  return { reference, next: {
+  return { reference, next: appendJournal({
     ...previous,
     customerReceipts: [{ ...input, invoiceNumber, id, receiptNumber: reference, date: today, reference: input.reference.trim() }, ...previous.customerReceipts],
     salesInvoices: invoice ? previous.salesInvoices.map(entry => entry.id === invoice.id
@@ -47,7 +53,34 @@ export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymen
       ...entry, outstandingBalance: salesAmount(entry.outstandingBalance - amount),
       ...(invoice && invoice.dueDate < today && { overdueAmount: Math.max(0, salesAmount(entry.overdueAmount - amount)) }),
     } : entry),
-    accounts: applyJournalDelta(previous.accounts, [], journal.lines),
-    journalEntries: [journal, ...previous.journalEntries],
-  } };
+  }, journal) };
+}
+
+export function postCustomerRefund(data: ErpSeedData, input: Omit<CustomerRefund, 'id' | 'number' | 'date'>,
+  id: string, date: string, role: UserRole) {
+  checkDate(date);
+  if (role !== 'owner_admin' && role !== 'accounts_officer') throw new Error('An accounts approver must post refunds.');
+  const invoice = data.salesInvoices.find(row => row.id === input.invoiceId && row.status === 'posted');
+  const amount = paise(input.amount);
+  const reason = input.reason.trim();
+  if (!invoice || amount <= 0 || amount / 100 !== input.amount || !reason || !['Cash', 'Bank Transfer'].includes(input.method)) {
+    throw new Error('Choose an invoice and enter the amount, refund method, and reason.');
+  }
+  const activity = partyActivity(data, 'ar').get(invoice.dealerId) ?? [];
+  requireSettlementDate(activity, invoice.id, date);
+  const historical = activity.filter(line => line.invoiceId === invoice.id && line.date <= date)
+    .reduce((sum, line) => sum + paise(line.amount), 0);
+  if (amount > -historical || amount > -paise(invoiceBalance(data, invoice))) throw new Error('The refund exceeds the available invoice credit.');
+  const number = documentNumber('RFD', date, (data.customerRefunds ?? []).map(row => row.number));
+  const cash = input.method === 'Cash' ? '1010' : '1020';
+  return { reference: number, data: appendJournal({ ...data,
+    customerRefunds: [{ ...input, id, number, date, reason }, ...(data.customerRefunds ?? [])],
+    dealers: data.dealers.map(row => row.id === invoice.dealerId ? { ...row, outstandingBalance: (paise(row.outstandingBalance) + amount) / 100 } : row),
+  }, { id: 'je-' + id, date, sourceRef: number, relatedRef: invoice.invoiceNumber, dealerId: invoice.dealerId,
+    entryNo: documentNumber('JV', date, data.journalEntries.map(entry => entry.entryNo)), description: 'Customer refund · ' + reason,
+    category: 'receipt', lines: [
+      { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: input.amount, credit: 0 },
+      { accountCode: cash, accountName: data.accounts.find(row => row.code === cash)?.name ?? cash, debit: 0, credit: input.amount },
+    ],
+  }) };
 }

@@ -4,9 +4,10 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { IconAction } from '@/components/ui/IconAction';
 import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Trash2, Truck } from 'lucide-react';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { OrderCard, orderGridClass } from '@/components/ui/OrderCard';
 import { ProcurementDate } from './ProcurementControls';
+import { ReversePostingButton } from './ReversePostingButton';
 import { SalesEntryForm, type SalesFormState } from './SalesEntryForm';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
@@ -21,10 +22,10 @@ import type { SalesInvoice } from '@/lib/erp-types';
 import { groupReturnNotes } from '@/lib/return-notes';
 
 const tabs = [
-  { id: 'sales_orders', label: 'Sales orders' },
-  { id: 'sales_invoices', label: 'Sales invoices' },
-  { id: 'sales_returns', label: 'Sales returns' },
-  { id: 'finished_goods_to_customers', label: 'Finished goods to customers' },
+  { id: 'sales_orders', label: 'Sales orders', description: 'Record customer orders and track the fans still to invoice.' },
+  { id: 'sales_invoices', label: 'Sales invoices', description: 'Post invoices and review balances, costs, and dispatch status.' },
+  { id: 'sales_returns', label: 'Sales returns', description: 'Review returned fans and the linked customer credit notes.' },
+  { id: 'finished_goods_to_customers', label: 'Finished goods to customers', description: 'Review fans dispatched and returned by customer and date.' },
 ] as const;
 
 type SalesTab = (typeof tabs)[number]['id'];
@@ -65,6 +66,8 @@ export function SalesWorkspace() {
   const [form, setForm] = useState<SalesFormState | null>(null);
   const [preview, setPreview] = useState<PurchaseDocument | null>(null);
   const [draftToDelete, setDraftToDelete] = useState<SalesInvoice | null>(null);
+  const [voidInvoice, setVoidInvoice] = useState<SalesInvoice | null>(null);
+  const [voidReason, setVoidReason] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [invoiceFilter, setInvoiceFilter] = useState('all');
   const [searches, setSearches] = useState<Partial<Record<SalesTab, string>>>({});
@@ -132,17 +135,22 @@ export function SalesWorkspace() {
         const canReturn = dispatchDate(data, invoice) && invoice.lines.some((line, index) => items.get(line.itemId)?.role === 'finished_good' && returnAmounts(data, invoice, index, 0).remaining > 0);
         return { id: invoice.id, cells: [
           <div key="ref"><strong>{invoice.invoiceNumber}</strong><div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{invoice.date}</div></div>,
-          customer(invoice.dealerId), invoiceOrderReferences(data, invoice).join(', ') || 'Direct invoice', money(invoice.totalAmount),
+          customer(invoice.dealerId), invoiceOrderReferences(data, invoice).join(', ') || 'Direct invoice', <div key="total">{money(invoice.totalAmount)}{data.salesPriceNotes?.filter(note => note.invoiceId === invoice.id).map(note =>
+            <div key={note.id} className="text-xs">{note.number} · {money(note.amount)} · {note.reason}</div>)}</div>,
           ...(canViewCost ? [invoice.status === 'draft' ? '—' : money(invoice.totalCogs)] : []),
           invoice.status === 'draft' ? '—' : due < 0 ? money(-due) + ' customer credit' : money(due),
-          <StatusLabel key="status" status={invoice.status === 'draft' ? 'draft' : invoice.dispatchStatus} />,
+          <StatusLabel key="status" status={invoice.status === 'draft' ? 'draft' : invoice.dispatchStatus} label={invoice.voidedDate ? 'Reversed' : undefined} />,
           <div key="actions" className="flex items-center gap-0.5" role="group" aria-label={'Actions for ' + invoice.invoiceNumber}>
-            <InvoiceAction icon={Pencil} action="edit" label={'Edit ' + invoice.invoiceNumber} hint="Edit sales invoice"
-              onClick={() => setForm(invoice.status === 'draft' ? { kind: 'invoice', draft: invoice, order } : { kind: 'invoice', posted: invoice, order })} />
+            {!invoice.voidedDate && <InvoiceAction icon={Pencil} action="edit" label={'Edit ' + invoice.invoiceNumber} hint="Edit sales invoice"
+              onClick={() => setForm(invoice.status === 'draft' ? { kind: 'invoice', draft: invoice, order } : { kind: 'invoice', posted: invoice, order })} />}
             {invoice.status === 'draft' ? <>
               <InvoiceAction icon={Trash2} action="delete" label="Delete draft" hint="Delete invoice draft" onClick={() => { setDeleteError(''); setDraftToDelete(invoice); }} />
             </> : <>
               <InvoiceAction icon={Printer} action="print" label="Print invoice" hint="Open invoice print preview" onClick={() => setPreview(salesInvoiceDocument(data, invoice))} />
+              {!invoice.voidedDate && !dispatchDate(data, invoice) && canViewCost &&
+                <InvoiceAction icon={RotateCcw} action="return" label="Reverse unshipped invoice" hint="Reverse unshipped invoice" onClick={() => {
+                  setDeleteError(''); setVoidReason(''); setVoidInvoice(invoice);
+                }} />}
               <InvoiceAction icon={Truck} action="dispatch" label="Dispatch note" hint="Preview dispatch note" onClick={() => setPreview(salesInvoiceDocument(data, invoice, true))} />
               {canReturn && <InvoiceAction icon={RotateCcw} action="return" label="Return fans" hint="Record a sales return" onClick={() => setForm({ kind: 'return', invoiceId: invoice.id })} />}
             </>}
@@ -172,7 +180,8 @@ export function SalesWorkspace() {
           money(rows.reduce((sum, row) => sum + row.entry.credit, 0)), reasons,
           <div key="actions" className="flex items-center gap-0.5">
             <InvoiceAction icon={Printer} action="print" label={'Print ' + entry.number} hint="Print sales return" onClick={() => setPreview(salesReturnDocument(data, rows))} />
-            <InvoiceAction icon={Pencil} action="edit" label={'Edit ' + entry.number} hint="Edit sales return" onClick={() => setForm({ kind: 'return', edit: rows.map(row => row.entry) })} />
+            <InvoiceAction icon={Pencil} action="edit" label={'Edit ' + entry.number} hint="Edit sales return notes" onClick={() => setForm({ kind: 'return', edit: rows.map(row => row.entry) })} />
+            {entry.reversal ? <span>{entry.reversal.number}</span> : <ReversePostingButton kind="sales_return" reference={entry.number} />}
           </div>,
         ] }];
       })} /></section>;
@@ -202,20 +211,22 @@ export function SalesWorkspace() {
         {validDates ? <dl className="grid grid-cols-2 gap-3 border-t border-[#EBEBF0] pt-3 text-sm sm:grid-cols-4 dark:border-[#262833]">
           {[
             ['Customers served', history.filter(entry => entry.sent > 0).length], ['Fans dispatched', history.reduce((sum, entry) => sum + entry.sent, 0)],
-            ['Fans returned', history.reduce((sum, entry) => sum + entry.returned, 0)], ['Net fans sent', net],
+            ['Net fans returned', history.reduce((sum, entry) => sum + entry.returned, 0)], ['Net fans sent', net],
           ].map(([label, value]) => <div key={label}><dt className="text-[#62626B] dark:text-[#A1A1AA]">{label}</dt><dd className="text-lg font-semibold tabular-nums">{formatQty(Number(value))}</dd></div>)}
         </dl> :
           <p role="alert" className="text-sm text-[var(--erp-danger)]">Choose a start date on or before the end date.</p>}
       </Card>
-      <SalesTable headers={['Customer', 'Fans sent', 'Fans returned', 'Net fans', 'Sales invoices', 'Last dispatch']} empty="No finished goods activity in this date range"
+      <SalesTable headers={['Customer', 'Fans sent', 'Net fans returned', 'Net fans', 'Sales invoices', 'Last dispatch']} empty="No finished goods activity in this date range"
         rows={history.map(entry => ({ id: entry.customerId, cells: [
           customer(entry.customerId), formatQty(entry.sent), formatQty(entry.returned), formatQty(entry.sent - entry.returned), formatQty(entry.invoices), entry.lastDispatch || '—',
         ] }))} />
     </div>;
   }
 
+  const currentView = tabs.find(view => view.id === tab) ?? tabs[0];
+
   return <div className="space-y-5">
-    <PageHeader title="Sales" subtitle="Manage customer orders, send invoices to dispatch, and record returns."
+    <PageHeader title={currentView.label} subtitle={currentView.description}
       actions={<div className="grid min-h-9 md:min-w-56">
         <div className={cn('col-start-1 row-start-1 flex flex-wrap gap-2 md:justify-end', tab !== 'sales_invoices' && 'opacity-0')}
           inert={tab !== 'sales_invoices'} aria-hidden={tab !== 'sales_invoices'}>
@@ -245,14 +256,24 @@ export function SalesWorkspace() {
         </button>
       </Card>)}
     </section>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <PageTabs tabs={[...tabs]} active={tab} onChange={value => link(value as SalesTab)} />
-      <input type="search" aria-label="Search sales" placeholder="Search customer, number, or fan model" className={inputClass + ' sm:max-w-xs'}
-        value={search} onChange={event => setSearches(previous => ({ ...previous, [tab]: event.target.value }))} />
-    </div>
+    <RegisterToolbar label="Sales filters">
+      <PageTabs label="Sales views" tabs={[...tabs]} active={tab} onChange={value => link(value as SalesTab)} />
+      <RegisterSearch label="Search sales" placeholder="Search customer, number, or fan model" value={search}
+        onChange={value => setSearches(previous => ({ ...previous, [tab]: value }))} />
+    </RegisterToolbar>
     {content}
     {form && <SalesEntryForm form={form} onClose={() => setForm(null)} />}
     {preview && <PurchasePrintPreview record={preview} company={data.factoryDetails ?? DEFAULT_FACTORY_DETAILS} onClose={() => setPreview(null)} />}
+    {voidInvoice && <Modal open compact title="Reverse unshipped invoice" subtitle={voidInvoice.invoiceNumber} onClose={() => setVoidInvoice(null)}
+      footer={<button type="button" className={primaryBtnClass} disabled={!voidReason.trim()} onClick={() => {
+        const result = saveSale({ kind: 'void_invoice', date: today, invoiceId: voidInvoice.id, reason: voidReason });
+        if ('error' in result) setDeleteError(result.error);
+        else setVoidInvoice(null);
+      }}>Post reversal</button>}>
+      <p className="mb-3 text-sm">Cancel the sale and restore the issued stock at its recorded cost. Any prior payment becomes customer credit.</p>
+      <label>Reason<textarea className={inputClass} value={voidReason} onChange={event => setVoidReason(event.target.value)} required /></label>
+      {deleteError && <p role="alert" className="mt-2 text-sm text-[var(--erp-danger)]">{deleteError}</p>}
+    </Modal>}
     {draftToDelete && <Modal open compact title="Delete invoice draft" subtitle={draftToDelete.invoiceNumber} onClose={() => setDraftToDelete(null)}
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={() => setDraftToDelete(null)}>Cancel</button>

@@ -53,12 +53,12 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
   const [editLineId, setEditLineId] = useState('');
   const editLine = editReceipts.find(receipt => receipt.id === editLineId);
   const getLine = (receipt: GoodsReceipt) => receipt.id === receiptEdit?.id
-    ? { ...receiptLine(receipt), quantity: Number(quantity), rate: Number(rate), costs: Number(additional) }
-    : lineEdits[receipt.id] ?? receiptLine(receipt);
+    ? { ...receiptLine(data, receipt), quantity: Number(quantity), rate: Number(rate), costs: Number(additional) }
+    : lineEdits[receipt.id] ?? receiptLine(data, receipt);
   const otherReceivingCosts = receiptEdit
     ? editReceipts.filter(receipt => receipt.id !== receiptEdit.id).reduce((total, receipt) => total + getLine(receipt).costs, 0) : 0;
-  const invoiceChanges = invoiceEdit ? editReceipts.map(getLine).filter((line, index) => receiptLineChanged(editReceipts[index], line)) : [];
-  const invoiceCosts = invoiceChanges.length ? round(editReceipts.reduce((sum, receipt) => sum + getLine(receipt).costs, 0)) : invoiceEdit?.landedCost;
+  const invoiceChanges = invoiceEdit ? editReceipts.map(getLine).filter((line, index) => receiptLineChanged(data, editReceipts[index], line)) : [];
+  const invoiceCosts = invoiceEdit ? round(editReceipts.reduce((sum, receipt) => sum + getLine(receipt).costs, 0)) : undefined;
   const lines = edit ? editReceipts.map(receipt => ({ ...toLine(receipt), quantity: getLine(receipt).quantity, rate: getLine(receipt).rate })) : newLines;
   const [error, setError] = useState('');
   const materials = data.items.filter(item => editReceipts.some(receipt => receipt.itemId === item.id) || (isPurchasable(item) && item.status === 'active'));
@@ -114,7 +114,7 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
       const details = { notes: value('notes'), vehicleNumber: value('vehicle'), driverName: value('driver') };
       const result = invoiceEdit ? update.update([{ collection: 'purchaseInvoices', id: invoiceEdit.id,
         values: { ...details, supplierReference: value('reference'), dueDate: value('dueDate') }, receiptLines: invoiceChanges,
-      }]) : update.update(editReceipts.filter(receipt => receipt.id === receiptEdit?.id || receiptLineChanged(receipt, getLine(receipt)))
+      }]) : update.update(editReceipts.filter(receipt => receipt.id === receiptEdit?.id || receiptLineChanged(data, receipt, getLine(receipt)))
         .map(receipt => {
           const change = getLine(receipt);
           return { collection: 'goodsReceipts', id: receipt.id, values: { ...details, receivedQty: String(change.quantity),

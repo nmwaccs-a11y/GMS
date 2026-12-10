@@ -325,13 +325,9 @@ test('computeProfitAndLoss reconciles Net Sales - COGS = Gross Profit and Gross 
   assert.equal(pnl.grossMarginPct, 30);
   assert.equal(pnl.operatingExpenses, 120000);
   assert.equal(pnl.netProfit, 180000);
-  assert.equal(
-    pnl.directMaterialCogs +
-      pnl.directWindingLaborCogs +
-      pnl.directAssemblyLaborCogs +
-      pnl.factoryWastageCogs,
-    pnl.totalCogs
-  );
+  assert.equal(pnl.directMaterialCogs, 0);
+  assert.equal(pnl.directWindingLaborCogs, 0);
+  assert.equal(pnl.directAssemblyLaborCogs, 0);
 });
 
 test('getRolePermissions restricts wages and payroll totals for factory floor roles', () => {

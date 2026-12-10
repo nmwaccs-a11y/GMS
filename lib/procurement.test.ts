@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { paise } from './inventory-cost';
 import { createInitialSeedData } from './erp-seed';
 import { applyPurchaseAction, orderProgress, receiptInvoice } from './procurement';
 
@@ -122,7 +123,7 @@ test('purchase order, partial receipt, invoice and return update the linked ledg
   assert.equal(debit.data.suppliers.find(({ id }) => id === supplier.id)?.payableBalance, supplier.payableBalance + 6350);
   assert.equal(orderProgress(debit.data, debit.data.purchaseOrders[0]).remaining, 10);
   for (const entry of debit.data.journalEntries.slice(0, 3)) {
-    assert.equal(Math.round(entry.lines.reduce((sum, line) => sum + line.debit - line.credit, 0) * 100), 0);
+    assert.equal(entry.lines.reduce((sum, line) => sum + paise(line.debit) - paise(line.credit), 0), 0);
   }
 });
 

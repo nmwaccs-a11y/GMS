@@ -1,4 +1,6 @@
+import { requireOpenDate } from './accounting-controls';
 import { productionValue } from './erp-engine';
+import { checkStockDate, costIn, itemCost, paise, valueMovement } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, JournalLine, StockMovement } from './erp-types';
 import { availableStock, quantityStep, roundQuantity, stockAsset, validQuantity } from './item-master';
@@ -6,12 +8,14 @@ import { applyJournalDelta } from './journal-balances';
 import { checkDate, documentNumber } from './procurement';
 
 export type StockAdjustment = {
-  itemId: string; direction: 'in' | 'out' | 'hold' | 'release'; quantity: number; reason: string; date?: string; openingRate?: number;
+  itemId: string; direction: 'in' | 'out' | 'hold' | 'release'; quantity: number; reason: string; date?: string;
+  opening?: boolean; openingRate?: number;
 };
 
 export function applyStockAdjustment(data: ErpSeedData, input: StockAdjustment, today: string, id: string) {
   const date = input.date ?? today;
   checkDate(date);
+  requireOpenDate(data, date);
   if (date > today) throw new Error('The adjustment date cannot be in the future.');
   const item = data.items.find(entry => entry.id === input.itemId);
   if (!item) throw new Error('Choose an inventory item.');
@@ -19,6 +23,7 @@ export function applyStockAdjustment(data: ErpSeedData, input: StockAdjustment, 
   if (input.quantity <= 0 || !validQuantity(input.quantity, item.baseUnit)) {
     throw new Error('Enter a positive quantity in increments of ' + quantityStep(item.baseUnit) + ' ' + item.baseUnit + '.');
   }
+  checkStockDate(data, date, [item.id]);
   const { direction, quantity } = input;
   const held = item.heldQty ?? 0;
   if ((direction === 'out' || direction === 'hold') && quantity > availableStock(item)) {
@@ -27,24 +32,29 @@ export function applyStockAdjustment(data: ErpSeedData, input: StockAdjustment, 
   if (direction === 'release' && quantity > held) throw new Error('The quantity exceeds stock on quality hold.');
   const quality = direction === 'hold' || direction === 'release';
   const incoming = direction === 'in' || direction === 'release';
-  const opening = direction === 'in' && item.onHand === 0 && item.weightedAvgCost <= 0;
-  const rate = opening ? input.openingRate ?? 0 : item.weightedAvgCost;
-  if (opening && (!Number.isFinite(rate) || rate <= 0 || productionValue(rate) !== rate)) {
-    throw new Error('Enter an approved opening unit cost before adding stock to this item.');
+  const needsRate = direction === 'in' && item.onHand === 0;
+  const opening = input.opening === true;
+  if (opening && (!needsRate || data.stockMovements.some(move => move.itemId === item.id))) {
+    throw new Error('Opening stock can only be posted before the item has a movement history.');
+  }
+  const rate = needsRate ? input.openingRate ?? 0 : item.weightedAvgCost;
+  if (needsRate && (!Number.isFinite(rate) || rate <= 0 || productionValue(rate) !== rate)) {
+    throw new Error('Enter an approved unit cost before adding stock to this item.');
   }
   const reference = documentNumber(quality ? 'QH' : 'ADJ', date, data.stockMovements.map(movement => movement.sourceRef));
   const sourceType = direction === 'hold' ? 'quality_hold' : direction === 'release' ? 'quality_release' : 'scrap_adjustment';
-  const value = quality ? 0 : productionValue(quantity * rate);
+  const fixedCost = incoming && !quality
+    ? costIn(item.role === 'raw_material' ? 'materials' : 'unclassified', paise(quantity * rate))
+    : undefined;
+  const valuation = quality ? undefined : valueMovement(item, incoming ? 'in' : 'out', quantity, fixedCost);
+  const value = valuation?.fields.totalValue ?? 0;
   const movement: StockMovement = {
     id: 'mv-' + id, date, itemId: item.id, direction: incoming ? 'in' : 'out',
     quantity, unit: item.baseUnit, unitCost: quality ? 0 : rate, totalValue: value,
-    sourceType, sourceRef: reference, notes: input.reason.trim(), averageCostBefore: item.weightedAvgCost,
+    sourceType, sourceRef: reference, notes: input.reason.trim(), averageCostBefore: item.weightedAvgCost, ...valuation?.fields,
   };
-  const items = data.items.map(entry => entry.id !== item.id ? entry : {
-    ...entry,
-    onHand: quality ? item.onHand : roundQuantity(item.onHand + (incoming ? quantity : -quantity), item.baseUnit),
-    heldQty: quality ? roundQuantity(held + (incoming ? -quantity : quantity), item.baseUnit) : held,
-    weightedAvgCost: opening ? rate : item.weightedAvgCost,
+  const items = data.items.map(entry => entry.id !== item.id ? entry : valuation?.next ?? {
+    ...entry, heldQty: roundQuantity(held + (incoming ? -quantity : quantity), item.baseUnit),
   });
   const next = { ...data, items, stockMovements: [movement, ...data.stockMovements] };
   if (quality || !value) return { next, reference };

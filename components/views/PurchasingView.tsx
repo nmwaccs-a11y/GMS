@@ -1,15 +1,19 @@
 'use client';
 
+import { AddPartyButton } from './AddPartyButton';
+
 import { EditRegisterButton, type EditChoice } from './EditRegisterButton';
 
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { CalendarDays, ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Truck } from 'lucide-react';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { ProcurementForm, type PurchaseFormState } from '@/components/views/ProcurementForm';
 import { PurchaseDeliveryEntry } from '@/components/views/PurchaseDeliveryEntry';
 import { PurchasePrintPreview } from '@/components/views/PurchasePrintPreview';
 import { IconAction } from '@/components/ui/IconAction';
 import { OrderCard, orderGridClass } from '@/components/ui/OrderCard';
+import { supplierInvoiceBalance } from '@/lib/party-ledger';
+import { ReversePostingButton } from './ReversePostingButton';
 import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
@@ -19,11 +23,11 @@ import type { BaseUnit, GoodsReceipt, PurchaseInvoice } from '@/lib/erp-types';
 import { groupReturnNotes } from '@/lib/return-notes';
 
 const tabs = [
-  { id: 'purchase_orders', label: 'Purchase orders' },
-  { id: 'goods_receipts', label: 'Inward supply' },
-  { id: 'debit_notes', label: 'Purchase returns' },
-  { id: 'supplier_materials', label: 'RM from suppliers' },
-  { id: 'purchase_invoices', label: 'Supplier invoices' },
+  { id: 'purchase_orders', label: 'Purchase orders', description: 'Order materials and see what is still due from each supplier.' },
+  { id: 'goods_receipts', label: 'Goods receipts', description: 'Receive materials into stock and see which deliveries still need a supplier invoice.' },
+  { id: 'debit_notes', label: 'Purchase returns', description: 'Review returned materials and the linked supplier debit notes.' },
+  { id: 'supplier_materials', label: 'Material deliveries', description: 'Review deliveries by supplier, material, and date.' },
+  { id: 'purchase_invoices', label: 'Supplier invoices', description: 'Match bills to receipts and review supplier charges.' },
 ] as const;
 
 type PurchaseTab = (typeof tabs)[number]['id'];
@@ -78,7 +82,7 @@ export function PurchasingView() {
   const returns = data.purchaseReturns ?? [];
   const returnNotes = useMemo(() => groupReturnNotes(data.purchaseReturns ?? []), [data.purchaseReturns]);
   const orders = useMemo(() => data.purchaseOrders.map(order => ({ order, progress: orderProgress(data, order) })), [data]);
-  const needsInvoice = useCallback((receipt: GoodsReceipt) => !receiptInvoice(data, receipt)
+  const needsInvoice = useCallback((receipt: GoodsReceipt) => !receipt.reversedDate && !receiptInvoice(data, receipt)
     && receiptAmount(receipt) > receiptReturns(data, receipt).credit, [data]);
   const matching = (...terms: (string | undefined)[]) => terms.join(' ').toLowerCase().includes(query);
   const link = useCallback((page: PurchaseTab, filter?: string) => navigate('purchasing', page, { filter }), [navigate]);
@@ -142,6 +146,7 @@ export function PurchasingView() {
   if (route.subpage === 'suppliers') {
     return <div className="space-y-5">
       <PageHeader title="Suppliers" subtitle="Find supplier contacts, payment terms, and balances." actions={<button type="button" className={primaryBtnClass} onClick={() => setForm({ type: 'order' })}><Plus className="size-4" /> New order</button>} />
+      <AddPartyButton kind="supplier" />
       <PurchaseTable editLabel="Edit supplier" headers={['Supplier', 'City', 'Materials', 'Phone', 'Terms', 'Balance']} empty="No suppliers" rows={data.suppliers.map(supplier => ({
         id: supplier.id, cells: [<strong key="supplier">{supplier.name}</strong>, supplier.city, supplier.specialty, supplier.phone, supplier.paymentTermsDays + ' days', money(supplier.payableBalance)], editChoices: [{ collection: "suppliers", id: supplier.id, label: supplier.name, detail: supplier.code + " · " + supplier.city }],
       }))} />
@@ -204,11 +209,12 @@ export function PurchasingView() {
             <div key="material">{suppliers.get(receipt.supplierId)}<div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{item?.name}</div></div>,
             receipt.date, formatQty(receipt.receivedQty, item?.baseUnit), money(receiptAmount(receipt)),
             invoice ? <button key="invoice" type="button" className="font-medium underline underline-offset-4" onClick={() => { setSearchState({ page: 'purchase_invoices', value: invoice.invoiceNumber }); link('purchase_invoices'); }}>{invoice.invoiceNumber}</button>
-              : <StatusLabel key="pending" status={needsInvoice(receipt) ? 'pending' : 'received'} label={needsInvoice(receipt) ? 'Awaiting invoice' : 'No balance to invoice'} />,
+              : <StatusLabel key="pending" status={needsInvoice(receipt) ? 'pending' : 'received'} label={receipt.reversedDate ? 'Reversed' : needsInvoice(receipt) ? 'Awaiting invoice' : 'No balance to invoice'} />,
             <div key="actions" className="flex flex-wrap items-center gap-2">
               {needsInvoice(receipt) && <button type="button" className={secondaryBtnClass} onClick={() => setForm({ type: 'invoice', receipt })}>Create invoice</button>}
               {!!item && item.onHand > 0 && receipt.receivedQty > receiptReturns(data, receipt).quantity &&
                 <button type="button" className={secondaryBtnClass} onClick={() => setForm({ type: 'return', receipt })}>Return materials</button>}
+              {!receiptInvoice(data, receipt) && !receipt.reversedDate && <ReversePostingButton kind="goods_receipt" reference={receipt.grnNumber} />}
               {documentActions(receipt.grnNumber, 'receipt', () => editReceipt(receipt),
                 () => goodsReceiptDocument(receipt, supplierRecord(receipt.supplierId), item))}
             </div>,
@@ -216,24 +222,26 @@ export function PurchasingView() {
         })} />
     </div>;
   } else if (tab === 'purchase_invoices') {
-    content = <PurchaseTable headers={['Invoice', 'Supplier', 'PO / receipt', 'Date', 'Total', 'Return credits', 'Balance', 'Actions']} empty="No matching supplier invoices"
+    content = <PurchaseTable headers={['Invoice', 'Supplier', 'PO / receipt', 'Date', 'Total', 'Return credits', 'Balance', 'Actions', 'Reversal']} empty="No matching supplier invoices"
       rows={data.purchaseInvoices.filter(invoice => matching(invoice.invoiceNumber, invoice.supplierReference, invoice.poNumber, (invoice.receiptNumbers ?? [invoice.grnNumber]).join(' '), suppliers.get(invoice.supplierId))).map(invoice => {
         const invoiceReceipts = (invoice.receiptNumbers ?? [invoice.grnNumber]).flatMap(number => {
           const receipt = receiptForInvoice(number);
           return receipt ? [{ receipt, item: items.get(receipt.itemId) }] : [];
         });
-        const credits = returns.filter(entry => entry.invoiceId === invoice.id).reduce((sum, entry) => sum + entry.credit, 0);
-        const balance = Math.round((invoice.totalAmount - invoice.paidAmount - credits) * 100) / 100;
+        const credits = returns.filter(entry => entry.invoiceId === invoice.id && !entry.reversal).reduce((sum, entry) => sum + entry.credit, 0);
+        const balance = supplierInvoiceBalance(data, invoice);
         return { id: invoice.id, cells: [
-          <div key="number"><strong>{invoice.invoiceNumber}</strong>{invoice.supplierReference && <div className="text-xs">{invoice.supplierReference}</div>}</div>,
+          <div key="number"><strong>{invoice.invoiceNumber}</strong>{invoice.supplierReference && <div className="text-xs">{invoice.supplierReference}</div>}{data.costAdjustments?.filter(note => note.invoiceId === invoice.id).map(note =>
+            <div key={note.id} className="text-xs">{note.number} · {money(note.amount)} · {note.reason}</div>)}</div>,
           suppliers.get(invoice.supplierId), <div key="linked">{invoice.poNumber}<div className="text-xs">{(invoice.receiptNumbers ?? [invoice.grnNumber]).join(', ')}</div></div>,
           invoice.date, money(invoice.totalAmount), credits ? money(credits) : '—', balance < 0 ? money(-balance) + ' supplier credit' : money(balance),
           documentActions(invoice.invoiceNumber, 'supplier invoice', () => editInvoice(invoice),
             () => purchaseInvoiceDocument(invoice, credits, invoiceReceipts, supplierRecord(invoice.supplierId))),
+          invoice.reversal ? invoice.reversal.number : <ReversePostingButton key="reverse-invoice" kind="purchase_invoice" reference={invoice.invoiceNumber} />,
         ] };
       })} />;
   } else if (tab === 'debit_notes') {
-    content = <PurchaseTable headers={['Return ID', 'Receipt / PO', 'Supplier and material', 'Date', 'Returned', 'Credit', 'Reason', 'Actions']} empty="No matching purchase returns"
+    content = <PurchaseTable headers={['Return ID', 'Receipt / PO', 'Supplier and material', 'Date', 'Returned', 'Credit', 'Reason', 'Actions', 'Reversal']} empty="No matching purchase returns"
       rows={returnNotes.flatMap(note => {
         const rows = note.flatMap(entry => {
           const receipt = receipts.find(record => record.id === entry.receiptId);
@@ -254,6 +262,7 @@ export function PurchasingView() {
           money(rows.reduce((sum, row) => sum + row.entry.credit, 0)), reasons,
           documentActions(entry.number, 'purchase return', () => setForm({ type: 'return', edit: rows.map(row => row.entry) }),
             () => purchaseReturnDocument(rows, supplierRecord(partyId))),
+          entry.reversal ? <span key="reversal">{entry.reversal.number}</span> : <ReversePostingButton key="reversal" kind="purchase_return" reference={entry.number} />,
         ] }];
       })} />;
   } else {
@@ -277,9 +286,11 @@ export function PurchasingView() {
     </div>;
   }
 
+  const currentView = tabs.find(view => view.id === tab) ?? tabs[0];
+
   return (
     <div className="space-y-5">
-      <PageHeader title="Purchasing" subtitle="Order raw materials, receive deliveries, and record supplier invoices or returns."
+      <PageHeader title={currentView.label} subtitle={currentView.description}
         actions={<div className="grid min-w-0">
           {/* Reserve space for the widest action group across tab changes. */}
           <div inert={tab !== 'goods_receipts'} aria-hidden={tab !== 'goods_receipts'}
@@ -298,10 +309,11 @@ export function PurchasingView() {
           </div>}
         </div>} />
       {summary}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTabs tabs={[...tabs]} active={tab} onChange={value => link(value as PurchaseTab)} />
-        <input type="search" aria-label="Search purchase documents" placeholder="Search number, supplier, or material" className={inputClass + ' sm:max-w-xs'} value={search} onChange={event => setSearchState({ page: route.subpage, value: event.target.value })} />
-      </div>
+      <RegisterToolbar label="Purchasing filters">
+        <PageTabs label="Purchasing views" tabs={[...tabs]} active={tab} onChange={value => link(value as PurchaseTab)} />
+        <RegisterSearch label="Search purchase documents" placeholder="Search number, supplier, or material" value={search}
+          onChange={value => setSearchState({ page: route.subpage, value })} />
+      </RegisterToolbar>
       {actionError && <p role="alert" className="text-sm text-[var(--erp-danger)]">{actionError}</p>}
       {content}
       {deliveryEdit && <PurchaseDeliveryEntry key={deliveryEdit.edit.id} {...deliveryEdit} onClose={() => setDeliveryEdit(null)} />}

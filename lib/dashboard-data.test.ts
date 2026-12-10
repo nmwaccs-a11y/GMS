@@ -15,9 +15,12 @@ test('dashboard dates include both ends and compare full months or equal-length 
 test('daily activity uses selected days, posted sales, and credits on their own date', () => {
   const data = createInitialSeedData();
   const range = { start: '2026-11-23', end: '2026-12-02' };
-  const returns = [{ id: 'return', number: 'SR-1', invoiceId: 'inv-305', lineIndex: 0, quantity: 1,
-    credit: 7450, recoveredCost: 5350, reason: 'Return', date: '2026-12-02' }];
-  const months = activityMonths(data.salesInvoices, data.productionRuns, range, returns);
+  data.journalEntries.push({ id: 'return', entryNo: 'JV-RETURN', sourceRef: 'SR-1', date: range.end,
+    category: 'sales', description: 'Return', lines: [
+      { accountCode: '4010', accountName: 'Sales', debit: 7450, credit: 0 },
+      { accountCode: '1100', accountName: 'AR', debit: 0, credit: 7450 },
+    ] });
+  const months = activityMonths(data, data.productionRuns, range);
   assert.deepEqual(months.map(month => month.days.length), [8, 2]);
   assert.equal(months[0].offset, 0);
   assert.equal(months[0].days[0].sales, 1341000);

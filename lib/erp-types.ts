@@ -107,10 +107,14 @@ export interface CatalogItem {
   onHand: number;
   heldQty?: number;
   weightedAvgCost: number; // PKR per baseUnit
+  inventoryCost?: InventoryCost;
   reorderLevel: number;
   specNote?: string;
   profile?: ItemProfile;
 }
+
+/** Integer paise, split by the source of cost. */
+export type InventoryCost = Record<'materials' | 'winding' | 'assembly' | 'overhead' | 'scrap' | 'unclassified', number>;
 
 export type ConsumptionMode = 'measured_weight' | 'actual_issue' | 'auto_backflush';
 
@@ -178,6 +182,7 @@ export interface GoodsReceipt {
   unitPrice: number;
   landedCost: number;
   status: 'draft' | 'posted';
+  reversedDate?: string;
   notes: string;
 }
 
@@ -200,6 +205,7 @@ export interface PurchaseInvoice {
   paidAmount: number;
   matchStatus: 'matched' | 'variance_review' | 'pending';
   status: 'unpaid' | 'partial' | 'paid';
+  reversal?: { number: string; date: string };
 }
 
 export type ManualReturnReference = { partyId: string; itemId: string; reference: string; rate: number };
@@ -211,6 +217,7 @@ export type PurchaseReturn = {
   quantity: number;
   credit: number;
   reason: string;
+  reversal?: { number: string; date: string };
 } & ({ receiptId: string; invoiceId?: string; manual?: never } | { manual: ManualReturnReference; receiptId?: never; invoiceId?: never });
 
 export type MovementSource =
@@ -240,6 +247,11 @@ export interface StockMovement {
   productionRunId?: string;
   bomId?: string;
   lot?: string;
+  stockBefore?: { quantity: number; cost: InventoryCost };
+  stockAfter?: { quantity: number; cost: InventoryCost };
+  cost?: InventoryCost;
+  costSourceMovementId?: string;
+  reversesMovementId?: string;
 }
 
 export type ProductionStatus = 'draft' | 'pending_approval' | 'posted' | 'reversed';
@@ -254,6 +266,7 @@ export interface ProductionConsumptionLine {
   issuedQty?: number;
   returnedQty?: number;
   receiptRef?: string;
+  postedValue?: number;
 }
 
 export interface ProductionRun {
@@ -431,6 +444,7 @@ export interface SalesInvoiceLine extends OrderLineReference {
   unitCogs: number;
   lineTotal: number;
   lineCogs: number;
+  stockMovementId?: string;
 }
 
 export interface SalesInvoiceDetails {
@@ -469,6 +483,36 @@ export interface SalesInvoice {
   stockIssueRef: string;
   dispatchStatus: 'ready_to_ship' | 'dispatched' | 'delivered';
   status: 'draft' | 'posted';
+  voidedDate?: string;
+}
+
+export interface SalesPriceNote {
+  id: string;
+  number: string;
+  invoiceId: string;
+  date: string;
+  unitPrices: number[];
+  discount: number;
+  amount: number; // Signed amount payable by the customer
+  reason: string;
+  role: UserRole;
+  at: string;
+  voidsInvoice?: boolean;
+}
+
+export interface CostAdjustment {
+  id: string;
+  number: string;
+  invoiceId?: string;
+  receiptId?: string;
+  productionRunId?: string;
+  date: string;
+  rate: number;
+  landedCost: number;
+  amount: number;
+  reason: string;
+  movementChanges: { movementId: string; cost: InventoryCost; before?: InventoryCost }[];
+  stockChanges: { itemId: string; cost: InventoryCost }[];
 }
 
 export interface DispatchRecord {
@@ -506,7 +550,9 @@ export type SalesReturn = {
   quantity: number;
   credit: number;
   recoveredCost: number;
+  condition?: 'saleable' | 'quarantine';
   reason: string;
+  reversal?: { number: string; date: string };
 } & ({ invoiceId: string; lineIndex: number; manual?: never } | { manual: ManualReturnReference; invoiceId?: never; lineIndex?: never });
 
 export interface CustomerReceipt {
@@ -519,6 +565,17 @@ export interface CustomerReceipt {
   amount: number;
   method: 'Bank Transfer' | 'Cheque' | 'Cash';
   reference: string;
+  reversal?: { number: string; date: string };
+}
+
+export interface CustomerRefund {
+  id: string;
+  number: string;
+  invoiceId: string;
+  date: string;
+  method: 'Cash' | 'Bank Transfer';
+  amount: number;
+  reason: string;
 }
 
 export interface AccountCategory {
@@ -556,6 +613,7 @@ export interface PaymentVoucher {
   method: 'Cash' | 'Bank Transfer' | 'Cheque';
   amount: number;
   reconciled: boolean;
+  reversal?: { number: string; date: string };
 }
 
 export interface JournalLine {
@@ -571,6 +629,10 @@ export interface JournalEntry {
   entryNo: string;
   date: string;
   sourceRef: string;
+  relatedRef?: string;
+  reversesEntryId?: string;
+  dealerId?: string;
+  supplierId?: string;
   description: string;
   category: 'sales' | 'cogs' | 'production' | 'purchasing' | 'payroll' | 'expense' | 'receipt' | 'adjustment';
   lines: JournalLine[];

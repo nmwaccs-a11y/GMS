@@ -14,18 +14,23 @@
 }
 
 :root {
-  --accent-ink: #27272a;
-  --accent-focus: #27272a;
-  --accent-soft: #eeeef0;
-  --accent-fill: #27272a;
+  --accent-ink: #184e45;
+  --accent-focus: #28695c;
+  --accent-soft: #e2eee8;
+  --accent-fill: #24594f;
   --erp-chart-caption: #62626b;
   --erp-success: #007547;
   --erp-success-soft: #e4f8ec;
   --erp-danger: #bd143e;
   --erp-danger-soft: #ffe8ee;
   --scrollbar-thumb: #858590;
-  --erp-workspace: #f6f6f6;
-  --erp-card-border: #ebebeb;
+  --erp-workspace: #f8f7f3;
+  --erp-navigation: #f1efe8;
+  --erp-card-border: #e3e2d9;
+  --erp-surface: #fff;
+  --erp-register-heading: #f1efe8;
+  --erp-register-hover: #f8f7f3;
+  --erp-action-hover: #184e45;
   --erp-card-border-hover: #d8d8d8;
   --erp-card-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 3px 8px rgb(0 0 0 / 3%);
   --erp-card-shadow-hover: 0 2px 4px rgb(0 0 0 / 5%), 0 5px 12px rgb(0 0 0 / 5%);
@@ -39,10 +44,10 @@
 }
 
 .dark {
-  --accent-ink: #e4e4e7;
-  --accent-focus: #a1a1aa;
-  --accent-soft: #29292e;
-  --accent-fill: #3f3f46;
+  --accent-ink: #a8ddcc;
+  --accent-focus: #87c8b3;
+  --accent-soft: #203b34;
+  --accent-fill: #286051;
   --erp-chart-caption: #a1a1aa;
   --erp-success: #58e4a4;
   --erp-success-soft: #14372b;
@@ -50,7 +55,12 @@
   --erp-danger-soft: #461c2b;
   --scrollbar-thumb: #787885;
   --erp-workspace: #0d0e12;
+  --erp-navigation: #151918;
   --erp-card-border: #242630;
+  --erp-surface: #15171b;
+  --erp-register-heading: #202623;
+  --erp-register-hover: #1b2220;
+  --erp-action-hover: #347361;
   --erp-card-border-hover: #42444d;
   --erp-card-shadow: 0 1px 2px rgb(0 0 0 / 22%);
   --erp-card-shadow-hover: 0 2px 8px rgb(0 0 0 / 28%);
@@ -125,6 +135,33 @@
   display: none;
 }
 
+.erp-metric {
+  animation: erp-reveal 220ms ease-out both;
+  transition: scale 120ms ease-out;
+}
+.erp-metric:active { scale: .992; }
+.erp-value-roll { animation: erp-roll 220ms cubic-bezier(.2,.75,.25,1) both; }
+.erp-search-popover { animation: erp-reveal 150ms ease-out both; transform-origin: top right; }
+.erp-attention { border-top: 3px solid var(--accent-fill); }
+.erp-skeleton { background: var(--erp-card-border); }
+.erp-page-placeholder { animation: erp-reveal 160ms 100ms ease-out both; }
+
+@keyframes erp-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes erp-roll {
+  from { opacity: .45; transform: translateY(65%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-metric, .erp-value-roll, .erp-search-popover, .erp-page-placeholder { animation: none; }
+  .erp-metric { transition: none; }
+  .erp-metric:active { scale: 1; }
+}
+
 @supports not (scrollbar-gutter: stable) {
   html {
     overflow-y: scroll;
@@ -162,9 +199,13 @@
   }
 }
 
-:where(button, a, input, select, textarea):focus-visible {
+:where(button, a, input, select, textarea, [role="region"][tabindex="0"]):focus-visible {
   outline: 2px solid var(--accent-focus);
   outline-offset: 2px;
+}
+
+:where([role="region"][tabindex="0"]):focus-visible {
+  outline-offset: -2px;
 }
 
 .procurement-dialog::backdrop {
@@ -232,6 +273,38 @@
 
 :where(main) table {
   line-height: 1.5;
+}
+
+#workspace table, .erp-entry-dialog table {
+  font-variant-numeric: tabular-nums;
+}
+
+#workspace thead, .erp-entry-dialog thead {
+  background: var(--erp-register-heading);
+  color: var(--erp-chart-caption);
+}
+
+#workspace tbody tr, .erp-entry-dialog tbody tr {
+  border-bottom: 1px solid var(--erp-card-border);
+}
+
+#workspace tbody tr:last-child, .erp-entry-dialog tbody tr:last-child {
+  border-bottom-width: 0;
+}
+
+@media (hover: hover) {
+  #workspace tbody tr:hover, .erp-entry-dialog tbody tr:hover {
+    background-color: var(--erp-register-hover);
+  }
+}
+
+.erp-entry-dialog[open] {
+  animation: erp-dialog-appear 140ms ease-out;
+}
+
+@keyframes erp-dialog-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 :where(main, dialog) :is(td, th) {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createInitialSeedData } from './erp-seed';
 import { applyAccountSetup, applyCashbookEntry, cashbookDay } from './finance-registers';
 
-test('categorized expenses post to the ledger and backdated edits update cashbook balances once', () => {
+test('cashbook corrections reverse the original journal and post a replacement', () => {
   let data = createInitialSeedData();
   data = applyAccountSetup(data, { kind: 'category', name: 'Workshop', type: 'Expense' }, 'workshop');
   data = applyAccountSetup(data, { kind: 'account', categoryId: 'workshop', name: 'Tools and supplies' }, 'unused');
@@ -22,8 +22,10 @@ test('categorized expenses post to the ledger and backdated edits update cashboo
   assert.equal(cashbookDay(expense, date, ['1010']).opening, before.opening);
   assert.equal(cashbookDay(expense, date, ['1010']).closing, before.closing - 120.5);
   const edited = applyCashbookEntry(expense, { ...payment, amount: 80, date: today, editId: entry.id }, 'unused', today);
-  assert.equal(edited.expenses.length, expense.expenses.length);
-  assert.equal(edited.expenses[0].voucherNo, expense.expenses[0].voucherNo);
+  assert.equal(edited.expenses.length, expense.expenses.length + 1);
+  assert.notEqual(edited.expenses[0].voucherNo, expense.expenses[0].voucherNo);
+  assert.ok(edited.journalEntries.some(journal => journal.reversesEntryId === entry.id));
+  assert.deepEqual(edited.journalEntries.find(journal => journal.id === entry.id), entry);
   assert.equal(cashbookDay(edited, date, ['1010']).closing, before.closing);
   assert.equal(cashbookDay(edited, today, ['1010']).paid, 80);
   assert.equal(edited.accounts.find(account => account.code === expenseCode)?.balance, 80);

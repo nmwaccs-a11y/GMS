@@ -5,7 +5,9 @@ import type {
   AttendanceRecord,
   BomRevision,
   CatalogItem,
+  CostAdjustment,
   CustomerReceipt,
+  CustomerRefund,
   Dealer,
   DispatchRecord,
   Employee,
@@ -21,6 +23,7 @@ import type {
   PurchaseOrder,
   PurchaseReturn,
   SalesInvoice,
+  SalesPriceNote,
   SalesOrder,
   SalesReturn,
   StockMovement,
@@ -36,6 +39,11 @@ export const DEFAULT_FACTORY_DETAILS = {
 };
 
 export interface ErpSeedData {
+  customerRefunds?: CustomerRefund[];
+  salesPriceNotes?: SalesPriceNote[];
+  costAdjustments?: CostAdjustment[];
+  accountingClosedThrough?: string;
+  accountingCloses?: { date: string; reason: string; at: string; role: string }[];
   entryCorrections?: EntryCorrection[];
   salesOrders?: SalesOrder[];
   deletedSalesDraftNumbers?: string[];
@@ -66,6 +74,16 @@ export interface ErpSeedData {
   expenses: ExpenseRecord[];
   payments: PaymentVoucher[];
   journalEntries: JournalEntry[];
+}
+
+export function createBlankLedger(): ErpSeedData {
+  return {
+    items: [], boms: [], suppliers: [], purchaseOrders: [], goodsReceipts: [], purchaseInvoices: [],
+    stockMovements: [], productionRuns: [], employees: [], attendance: [], leaveRequests: [], pieceRates: [],
+    thekaLines: [], thekaExceptions: [], dealers: [], salesInvoices: [], dispatches: [], customerReceipts: [],
+    expenses: [], payments: [], journalEntries: [],
+    accounts: createInitialSeedData().accounts.map(account => ({ ...account, balance: 0 })),
+  };
 }
 
 export function createInitialSeedData(): ErpSeedData {

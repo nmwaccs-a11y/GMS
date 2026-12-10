@@ -1,3 +1,4 @@
+import { paise } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import type { JournalLine, ManualReturnReference } from './erp-types';
 
@@ -35,11 +36,8 @@ export function postReturnLines<T>(
   for (const journal of journals) {
     for (const line of journal.lines) {
       const previous = byAccount.get(line.accountCode);
-      byAccount.set(line.accountCode, previous ? {
-        ...previous,
-        debit: Math.round((previous.debit + line.debit) * 100) / 100,
-        credit: Math.round((previous.credit + line.credit) * 100) / 100,
-      } : line);
+      const net = paise(previous?.debit ?? 0) + paise(line.debit) - paise(previous?.credit ?? 0) - paise(line.credit);
+      byAccount.set(line.accountCode, { ...line, debit: Math.max(0, net) / 100, credit: Math.max(0, -net) / 100 });
     }
   }
   return { reference, data: {

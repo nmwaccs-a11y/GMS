@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Copy, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { explodeBomForBatch, formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
@@ -114,11 +114,11 @@ export function BomWorkspace() {
   }
 
   return <div className="space-y-4">
-    <PageHeader title="Bills of Materials" subtitle="Manage the material recipe for each fan and winding output."
+    <PageHeader title="Bills of materials" subtitle="Manage the material recipe for each fan and winding output."
       actions={<button className={secondaryBtnClass} onClick={() => navigate('catalog', 'items')}>Item catalog</button>} />
-    <PageTabs tabs={[{ id: '2', label: 'Fan Assembly BOMs' }, { id: '1', label: 'Motor Winding BOMs' }]} active={String(level)}
+    <PageTabs label="Recipe types" tabs={[{ id: '2', label: 'Fan Assembly BOMs' }, { id: '1', label: 'Motor Winding BOMs' }]} active={String(level)}
       onChange={value => { setLevel(value === '1' ? 1 : 2); setFamily('all'); setOutputId(''); setRevisionId(''); setError(''); }} />
-    <Card className="space-y-3 p-4">
+    <EntrySection title="Product and revision">
       <div className="grid items-end gap-3 md:grid-cols-3">
         {level === 2 && <label className="space-y-1 text-sm"><span className="block font-medium">Fan family</span>
           <select value={family} className={inputClass} onChange={event => { setFamily(event.target.value); setOutputId(''); setRevisionId(''); setError(''); }}>
@@ -133,7 +133,7 @@ export function BomWorkspace() {
           </select></label>}
       </div>
       {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
-    </Card>
+    </EntrySection>
     {!bom || !preview ? <Card className="p-5">
       <EmptyState title={output ? 'No recipe for this item' : 'Choose a production output'}
         description={output ? 'Create a draft and add the approved components from Item Master.' : 'Only active, manufactured items are available.'}
@@ -151,7 +151,7 @@ export function BomWorkspace() {
       </div>
       {editable ? <RecipeDetails key={bom.id} bom={bom} save={(date, notes) => setError(saveBomDetails(bom.id, date, notes) ?? '')} />
         : bom.notes && <p className="px-4 py-2 text-sm">{bom.notes}</p>}
-      <div className="flex flex-wrap items-center gap-3 p-4">
+      <div className="flex flex-wrap items-center gap-3 bg-[var(--erp-register-hover)] p-4">
         <label className="flex items-center gap-2 text-sm">Preview batch
           <input className={inputClass + ' w-24'} aria-label="Preview batch quantity" type="number" min="1" step="1" value={batchSize}
             onChange={event => setBatchSize(Math.max(1, Math.floor(Number(event.target.value) || 1)))} /></label>
@@ -160,9 +160,9 @@ export function BomWorkspace() {
           {expanded ? 'Hide motor inputs' : 'Show motor inputs'}</button>}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[660px] text-left text-sm">
           <thead><tr>{['Component', 'Per output', 'Issue method', 'Required incl. allowance', 'On hand', 'Shortage', ...(editable ? ['Actions'] : [])]
-            .map(label => <th key={label} className="whitespace-nowrap p-3 text-xs font-medium">{label}</th>)}</tr></thead>
+            .map(label => <th key={label} scope="col" className="whitespace-nowrap p-3 text-xs font-medium">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-[var(--erp-card-border)]">{preview.rows.map(row => <tr key={row.lineId}>
             <td className="p-3"><span className="font-medium">{row.name}</span><div className="font-mono text-xs">{row.sku}</div></td>
             <td className="p-3">{formatQty(row.qtyPerParent, row.unit)}</td><td className="p-3">{modes[row.consumptionMode as ConsumptionMode]}</td>

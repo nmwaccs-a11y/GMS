@@ -11,7 +11,7 @@ import { salesAmount } from '@/lib/sales';
 
 export type DocumentLineValues = { itemId: string; quantity: string; rate: string; reason?: string; gross?: string; tare?: string; costs?: string };
 
-export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, limitation, getAmount, itemLabel = 'Fan model', unit = 'fans', rateLabel, amountLabel, onClose, onSave }: {
+export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Fan model', unit = 'fans', rateLabel, amountLabel, onClose, onSave }: {
   title: string;
   reference?: string;
   initial: DocumentLineValues;
@@ -19,6 +19,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
   modelEditable?: boolean;
   quantityEditable: boolean;
   rateEditable: boolean;
+  costsEditable?: boolean;
   limitation?: string;
   itemLabel?: string;
   unit?: string | ((itemId: string) => string);
@@ -78,7 +79,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
         </label>
       </div>}
       {values.costs !== undefined && <label className="block space-y-1 font-medium">Receiving costs (PKR)
-        <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!quantityEditable} value={values.costs}
+        <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!costsEditable} value={values.costs}
           onChange={event => setValues(current => ({ ...current, costs: event.target.value }))} />
       </label>}
       {values.reason !== undefined && <label className="block space-y-1 font-medium">Reason for return

@@ -1,10 +1,12 @@
-import { computeWeightedAverageCost } from './erp-engine';
+import { requireOpenDate } from './accounting-controls';
+import { receiptCostTerms } from './cost-adjustments';
+import { checkStockDate, costIn, paise, valueMovement } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import type { BaseUnit, GoodsReceipt, JournalLine, ManualReturnReference, OrderLineReference, PurchaseOrder, StockMovement } from './erp-types';
 import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, stockAsset, validQuantity } from './item-master';
 import { postReturnLines, validateManualReturn } from './return-notes';
 
-const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const round = (value: number) => paise(value) / 100;
 
 export const purchaseAccounts = {
   inventory: { accountCode: '1210', accountName: 'Raw Material Inventory' },
@@ -13,8 +15,8 @@ export const purchaseAccounts = {
   variance: { accountCode: '5130', accountName: 'Purchase Return Valuation Difference' },
 };
 
-export function factoryDate() {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export function factoryDate(at = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 }
 
 export function shiftDate(date: string, days: number) {
@@ -46,7 +48,7 @@ export function receiptAmount(receipt: Pick<GoodsReceipt, 'receivedQty' | 'unitP
 }
 
 export function orderProgress(data: ErpSeedData, order: PurchaseOrder) {
-  const receipts = data.goodsReceipts.filter((receipt) => receipt.status === 'posted' &&
+  const receipts = data.goodsReceipts.filter((receipt) => receipt.status === 'posted' && !receipt.reversedDate &&
     receipt.poNumber === order.poNumber && receipt.itemId === order.itemId && receipt.supplierId === order.supplierId);
   const unit = data.items.find(item => item.id === order.itemId)?.baseUnit ?? 'pcs';
   const received = roundQuantity(receipts.reduce((sum, receipt) => sum + receipt.receivedQty, 0), unit);
@@ -56,7 +58,7 @@ export function orderProgress(data: ErpSeedData, order: PurchaseOrder) {
 }
 
 export function receiptReturns(data: ErpSeedData, receipt: GoodsReceipt) {
-  const returns = (data.purchaseReturns ?? []).filter((record) => record.receiptId === receipt.id);
+  const returns = (data.purchaseReturns ?? []).filter((record) => record.receiptId === receipt.id && !record.reversal);
   return {
     quantity: roundQuantity(returns.reduce((sum, record) => sum + record.quantity, 0), data.items.find(item => item.id === receipt.itemId)?.baseUnit ?? 'pcs'),
     credit: round(returns.reduce((sum, record) => sum + record.credit, 0)),
@@ -64,14 +66,17 @@ export function receiptReturns(data: ErpSeedData, receipt: GoodsReceipt) {
 }
 
 export function receiptInvoice(data: ErpSeedData, receipt: GoodsReceipt) {
-  return data.purchaseInvoices.find((invoice) => invoice.grnNumber === receipt.grnNumber || invoice.receiptNumbers?.includes(receipt.grnNumber));
+  return data.purchaseInvoices.find(invoice => !invoice.reversal && (invoice.grnNumber === receipt.grnNumber || invoice.receiptNumbers?.includes(receipt.grnNumber)));
 }
 
 export function receiptBillingDetails(data: ErpSeedData, receipt: GoodsReceipt) {
   const receipts = receipt.deliveryId ? data.goodsReceipts.filter(entry => entry.deliveryId === receipt.deliveryId
-    && entry.supplierId === receipt.supplierId && entry.status === 'posted') : [receipt];
-  const value = round(receipts.reduce((sum, entry) => sum + receiptAmount(entry), 0));
-  const landedCost = round(receipts.reduce((sum, entry) => sum + entry.landedCost, 0));
+    && entry.supplierId === receipt.supplierId && entry.status === 'posted' && !entry.reversedDate) : [receipt];
+  const value = round(receipts.reduce((sum, entry) => {
+    const terms = receiptCostTerms(data, entry.id);
+    return sum + receiptAmount({ ...entry, unitPrice: terms.rate, landedCost: terms.landedCost });
+  }, 0));
+  const landedCost = round(receipts.reduce((sum, entry) => sum + receiptCostTerms(data, entry.id).landedCost, 0));
   const credits = round(receipts.reduce((sum, entry) => sum + receiptReturns(data, entry).credit, 0));
   return { receipts, value, landedCost, credits, total: round(value - credits) };
 }
@@ -106,12 +111,16 @@ type DirectDelivery = { date: string; supplierId: string; orderId?: string; exte
 export type { PurchaseAction };
 
 export function applyPurchaseAction(data: ErpSeedData, action: PurchaseAction, id: string): { data: ErpSeedData; reference: string } {
+  if (data.purchaseOrders.some(order => order.id === id) || data.journalEntries.some(entry => entry.id === 'je-' + id || entry.id.startsWith('je-' + id + '-'))) {
+    throw new Error('This purchase action has already been posted.');
+  }
   return applyPurchaseLine(data, action, id);
 }
 
 function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string, returnReference?: string,
   deliverySource?: { order?: PurchaseOrder; deliveryId?: string; vehicleNumber?: string; driverName?: string }): { data: ErpSeedData; reference: string } {
   checkDate(action.date);
+  if (action.kind !== 'order') requireOpenDate(data, action.date);
   const date = action.date;
 
   if (action.kind === 'return' && 'lines' in action) {
@@ -123,10 +132,11 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
   }
 
   function postJournal(reference: string, description: string, lines: JournalLine[], current = data) {
+    if (lines.reduce((sum, line) => sum + paise(line.debit) - paise(line.credit), 0) !== 0) throw new Error('The purchase journal does not balance.');
     const accounts = new Map(current.accounts.map(account => [account.code, account]));
     for (const line of lines) {
       const account = accounts.get(line.accountCode);
-      const type = account?.type ?? (line.accountCode === purchaseAccounts.accrual.accountCode ? 'Liability' : 'COGS');
+      const type = account?.type ?? (['2010', '2025'].includes(line.accountCode) ? 'Liability' : line.accountCode.startsWith('12') ? 'Asset' : 'COGS');
       const delta = type === 'Liability' ? line.credit - line.debit : line.debit - line.credit;
       accounts.set(line.accountCode, {
         code: line.accountCode, name: account?.name ?? line.accountName, type, balance: round((account?.balance ?? 0) + delta),
@@ -157,7 +167,9 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     if (!reason) throw new Error('Enter a reason for the return.');
     if (quantity > availableStock(item)) throw new Error('There is not enough stock to return this quantity.');
     const credit = round(manual.rate * quantity);
-    const value = round(item.weightedAvgCost * quantity);
+    checkStockDate(data, date, [item.id]);
+    const valuation = valueMovement(item, 'out', quantity);
+    const value = valuation.fields.totalValue;
     if (!Number.isFinite(credit) || !Number.isFinite(value)) throw new Error('The return amount is too large.');
     const variance = round(value - credit);
     const reference = returnReference ?? documentNumber('DN', date, (data.purchaseReturns ?? []).map(entry => entry.number));
@@ -170,10 +182,10 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       ...data,
       suppliers: updateSupplier(manual.partyId, -credit),
       purchaseReturns: [{ id, number: reference, manual, date, quantity, credit, reason }, ...(data.purchaseReturns ?? [])],
-      items: data.items.map(entry => entry.id === item.id ? { ...entry, onHand: roundQuantity(entry.onHand - quantity, item.baseUnit) } : entry),
+      items: data.items.map(entry => entry.id === item.id ? valuation.next : entry),
       stockMovements: [{
         id: 'mv-' + id, date, itemId: item.id, direction: 'out', quantity, unit: item.baseUnit,
-        unitCost: item.weightedAvgCost, totalValue: value, sourceType: 'purchase_return', sourceRef: reference,
+        ...valuation.fields, sourceType: 'purchase_return', sourceRef: reference,
         notes: manual.reference + ' · ' + reason,
       }, ...data.stockMovements],
       ...postJournal(reference, 'Purchase return against ' + manual.reference, lines),
@@ -281,7 +293,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     const available = deliverySource?.order ? order.orderedQty : orderProgress(data, order).remaining;
     if (action.quantity > available) throw new Error('Received quantity exceeds the balance on this order.');
     const reference = documentNumber('GRN', date, data.goodsReceipts.map((receipt) => receipt.grnNumber));
-    const wac = computeWeightedAverageCost({ existingQty: item.onHand, existingWac: item.weightedAvgCost, receivedQty: action.quantity, unitPrice: order.unitPrice, landedCost: action.freight });
+    checkStockDate(data, date, [item.id]);
     const receipt: GoodsReceipt = {
       id, grnNumber: reference, poNumber: order.poNumber, supplierId: order.supplierId, date, itemId: item.id,
       deliveryId: deliverySource?.deliveryId,
@@ -291,10 +303,11 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       vehicleNumber: deliverySource?.vehicleNumber, driverName: deliverySource?.driverName,
       notes: action.notes.trim(), status: 'posted',
     };
-    const inventory = deliverySource ? round(round(action.quantity * order.unitPrice) + action.freight) : wac.receiptTotalValue;
+    const inventory = (paise(action.quantity * order.unitPrice) + paise(action.freight)) / 100;
+    const valuation = valueMovement(item, 'in', action.quantity, costIn('materials', paise(inventory)));
     const movement: StockMovement = {
       id: 'mv-' + id, date, itemId: item.id, direction: 'in', unit: item.baseUnit, quantity: action.quantity,
-      unitCost: wac.effectiveReceiptUnitCost, totalValue: inventory, averageCostBefore: item.weightedAvgCost, sourceType: 'goods_receipt', sourceRef: reference, notes: order.poNumber, lot: receipt.supplierLot,
+      ...valuation.fields, sourceType: 'goods_receipt', sourceRef: reference, notes: order.poNumber, lot: receipt.supplierLot,
     };
     const remaining = available - action.quantity;
     return { reference, data: {
@@ -302,7 +315,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       purchaseOrders: data.purchaseOrders.map((entry) => entry.id === order.id
         ? { ...entry, status: remaining > 0 ? 'partially_received' : 'received' } : entry),
       goodsReceipts: [receipt, ...data.goodsReceipts],
-      items: data.items.map((entry) => entry.id === item.id ? { ...entry, onHand: wac.newQty, weightedAvgCost: wac.newWac } : entry),
+      items: data.items.map((entry) => entry.id === item.id ? valuation.next : entry),
       stockMovements: [movement, ...data.stockMovements],
       ...postJournal(reference, 'Material received for ' + order.poNumber, [
         { ...stockAsset(item), debit: inventory, credit: 0 },
@@ -311,7 +324,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     } };
   }
 
-  const receipt = data.goodsReceipts.find((entry) => entry.id === action.receiptId && entry.status === 'posted');
+  const receipt = data.goodsReceipts.find((entry) => entry.id === action.receiptId && entry.status === 'posted' && !entry.reversedDate);
   if (!receipt) throw new Error('Choose a posted receipt.');
   if (date < receipt.date) throw new Error('The document date cannot precede the receipt.');
   const invoice = receiptInvoice(data, receipt);
@@ -322,14 +335,15 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     if (billing.receipts.some(entry => receiptInvoice(data, entry))) throw new Error('An invoice is already linked to this receipt.');
     if (billing.receipts.some(entry => entry.date > date)) throw new Error('The invoice date cannot precede the delivery.');
     const receiptIds = new Set(billing.receipts.map(entry => entry.id));
-    if ((data.purchaseReturns ?? []).some(entry => entry.receiptId && receiptIds.has(entry.receiptId) && entry.date > date)) {
+    if ((data.purchaseReturns ?? []).some(entry => entry.receiptId && !entry.reversal && receiptIds.has(entry.receiptId) && entry.date > date)) {
       throw new Error('The invoice date cannot precede a return included in this invoice.');
     }
     const reference = documentNumber('PINV', date, data.purchaseInvoices.map((entry) => entry.invoiceNumber));
     const supplierReference = action.supplierReference.trim();
     if (!supplierReference) throw new Error('Enter the supplier’s invoice number.');
-    if (data.purchaseInvoices.some((entry) => entry.supplierId === receipt.supplierId &&
+    if (data.purchaseInvoices.some((entry) => !entry.reversal && entry.supplierId === receipt.supplierId &&
       entry.supplierReference?.toLowerCase() === supplierReference.toLowerCase())) throw new Error('This supplier invoice number is already recorded.');
+    if (data.costAdjustments?.some(note => note.receiptId && receiptIds.has(note.receiptId) && note.date > date)) throw new Error('The invoice cannot precede a linked cost adjustment.');
     const { total, landedCost } = billing;
     if (total <= 0) throw new Error('There is no balance to invoice on this receipt.');
     const supplier = data.suppliers.find((entry) => entry.id === receipt.supplierId);
@@ -360,8 +374,10 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
   if (action.quantity > availableStock(item)) throw new Error('There is not enough stock to return this quantity.');
 
   const reference = returnReference ?? documentNumber('DN', date, (data.purchaseReturns ?? []).map((entry) => entry.number));
-  const credit = purchaseReturnCredit(receipt, returned, action.quantity);
-  const value = round(item.weightedAvgCost * action.quantity);
+  const credit = purchaseReturnCredit({ ...receipt, unitPrice: receiptCostTerms(data, receipt.id).rate }, returned, action.quantity);
+  checkStockDate(data, date, [item.id]);
+  const valuation = valueMovement(item, 'out', action.quantity);
+  const value = valuation.fields.totalValue;
   const variance = round(value - credit);
   const lines: JournalLine[] = [
     { ...(invoice ? purchaseAccounts.payable : purchaseAccounts.accrual), debit: credit, credit: 0 },
@@ -379,10 +395,10 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     purchaseOrders,
     suppliers: invoice ? updateSupplier(receipt.supplierId, -credit) : data.suppliers,
     purchaseReturns: [{ id, number: reference, receiptId: receipt.id, invoiceId: invoice?.id, date, quantity: action.quantity, credit, reason: action.reason.trim() }, ...(data.purchaseReturns ?? [])],
-    items: data.items.map((entry) => entry.id === item.id ? { ...entry, onHand: roundQuantity(entry.onHand - action.quantity, item.baseUnit) } : entry),
+    items: data.items.map((entry) => entry.id === item.id ? valuation.next : entry),
     stockMovements: [{
       id: 'mv-' + id, date, itemId: item.id, direction: 'out', unit: item.baseUnit, quantity: action.quantity,
-      unitCost: item.weightedAvgCost, totalValue: value, sourceType: 'purchase_return', sourceRef: reference, notes: receipt.grnNumber + ' · ' + action.reason.trim(),
+      ...valuation.fields, sourceType: 'purchase_return', sourceRef: reference, notes: receipt.grnNumber + ' · ' + action.reason.trim(),
     }, ...data.stockMovements],
     ...postJournal(reference, 'Purchase return against ' + receipt.grnNumber, lines),
   } };

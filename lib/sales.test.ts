@@ -144,7 +144,7 @@ test('deleting an invoice draft preserves posted records and does not reuse its 
   assert.throws(() => applySale(deleted.data, { kind: 'delete_invoice_draft', date, invoiceId: initial.salesInvoices[0].id }, 'reject'), /Only draft/);
 });
 
-test('posted invoice lines can correct quantity before dispatch and update inventory and the journal once', () => {
+test('posted invoice quantity requires reversal and a new invoice', () => {
   const data = createInitialSeedData();
   const dealerId = data.dealers[0].id;
   const item = data.items.find(row => row.role === 'finished_good' && row.onHand > 3)!;
@@ -154,15 +154,13 @@ test('posted invoice lines can correct quantity before dispatch and update inven
   const action = { kind: 'correct_invoice_details' as const, date, invoiceId: invoice.id, reason: 'Counted stock',
     details: { notes: '', vehicleNumber: '', driverName: '' }, lines: [{ quantity: 3, unitPrice: 700 }] };
   const actor = { at: date, role: 'owner_admin' as const };
-  const corrected = applySale(posted, action, 'correction', actor).data;
-  assert.equal(corrected.salesInvoices[0].invoiceNumber, invoice.invoiceNumber);
-  assert.equal(corrected.salesInvoices[0].totalAmount, 2100);
-  assert.equal(corrected.items.find(row => row.id === item.id)?.onHand, item.onHand - 3);
-  assert.equal(corrected.stockMovements[0].quantity, 3);
-  assert.equal(corrected.dispatches[0].cartons, 3);
-  assert.equal(corrected.journalEntries[0].lines.find(line => line.accountCode === '5010')?.debit, item.weightedAvgCost * 3);
-  assert.equal(corrected.journalEntries.length, posted.journalEntries.length);
-  const shipped = { ...posted, dispatches: posted.dispatches.map(row => row.invoiceNumber === invoice.invoiceNumber
-    ? { ...row, status: 'delivered' as const } : row) };
-  assert.throws(() => applySale(shipped, action, 'correction', actor), /locked by dispatch/);
+  assert.throws(() => applySale(posted, action, 'correction', actor), /Reverse and reissue/);
+  const cancelled = applySale(posted, { kind: 'void_invoice', date, invoiceId: invoice.id, reason: 'Counted stock' }, 'reversal', actor).data;
+  const replacement = applySale(cancelled, { kind: 'invoice', date, dealerId, itemId: item.id, quantity: 3, unitPrice: 700, discount: 0 }, 'replacement').data;
+  assert.notEqual(replacement.salesInvoices[0].invoiceNumber, invoice.invoiceNumber);
+  assert.equal(replacement.salesInvoices[0].totalAmount, 2100);
+  assert.equal(replacement.items.find(row => row.id === item.id)?.onHand, item.onHand - 3);
+  assert.equal(replacement.stockMovements[0].quantity, 3);
+  assert.equal(replacement.dispatches[0].cartons, 3);
+  assert.equal(replacement.journalEntries.length, posted.journalEntries.length + 2);
 });

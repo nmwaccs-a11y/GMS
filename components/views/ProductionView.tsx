@@ -13,9 +13,10 @@ import {
   Factory,
   Pencil,
   Plus,
-  RotateCcw,
   Trash2,
 } from 'lucide-react';
+import { batchLaborCost } from '@/lib/cost-adjustments';
+import { ProductionRateAdjustment, ReverseProductionButton } from './ProductionRateAdjustment';
 import { useErp } from '@/lib/erp-store';
 import {
   calculateProductionCosting,
@@ -32,6 +33,7 @@ import { batchScrapLines, canEditProduction, nextProductionNumber, productionScr
 import {
   Card,
   EmptyState,
+  EntrySection,
   Modal,
   PageHeader,
   PageTabs,
@@ -246,20 +248,22 @@ function ProductionBatchForm({ stage, editing, onClose }: {
       {perms.canApproveProduction && <button type="button" className={primaryBtnClass} disabled={!canSave} onClick={() => submit('posted')}>Post production</button>}
     </div>}>
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <label className="space-y-1 text-sm font-medium"><span className="block">Fan family {isWinding ? '(optional)' : ''}</span>
-          <select className={inputClass} value={family} onChange={event => { setFamily(event.target.value as FanFamily | ''); selectOutput(''); }}>
-            <option value="">{isWinding ? 'All motor models' : 'Choose a fan family'}</option>
-            {Object.entries(FAN_FAMILIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select></label>
-        <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor / stator model' : 'Fan model / variant'}</label>
-          <SearchableDropdown id="production-output" value={output} onChange={selectOutput}
-            placeholder={isWinding ? 'Choose a motor or stator' : family ? 'Choose a fan model' : 'Choose a family first'}
-            options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku }))} /></div>
-        <div className="space-y-1"><label htmlFor="production-crew" className="block text-sm font-medium">Crew</label>
-          <SearchableDropdown id="production-crew" value={crewId} onChange={setCrewId} placeholder="Choose a crew"
-            options={crewOptions.map(item => ({ value: item.id, label: item.name }))} /></div>
-      </div>
+      <EntrySection title="Product and crew">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="space-y-1 text-sm font-medium"><span className="block">Fan family {isWinding ? '(optional)' : ''}</span>
+            <select className={inputClass} value={family} onChange={event => { setFamily(event.target.value as FanFamily | ''); selectOutput(''); }}>
+              <option value="">{isWinding ? 'All motor models' : 'Choose a fan family'}</option>
+              {Object.entries(FAN_FAMILIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select></label>
+          <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor / stator model' : 'Fan model / variant'}</label>
+            <SearchableDropdown id="production-output" value={output} onChange={selectOutput}
+              placeholder={isWinding ? 'Choose a motor or stator' : family ? 'Choose a fan model' : 'Choose a family first'}
+              options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku }))} /></div>
+          <div className="space-y-1"><label htmlFor="production-crew" className="block text-sm font-medium">Crew</label>
+            <SearchableDropdown id="production-crew" value={crewId} onChange={setCrewId} placeholder="Choose a crew"
+              options={crewOptions.map(item => ({ value: item.id, label: item.name }))} /></div>
+        </div>
+      </EntrySection>
       {output && (!bom || recipeIssue) && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
         <span>{recipeIssue ?? 'No approved recipe is effective for this item.'}</span>
         <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('catalog', 'boms', { selectedId: output }); }}>Open BOMs</button>
@@ -269,46 +273,50 @@ function ProductionBatchForm({ stage, editing, onClose }: {
         <button className={secondaryBtnClass} onClick={() => { setMaterialEntries({}); setConfirmedRecipe(bom?.id ?? ''); }}>Use effective revision</button>
       </div>}
       {activeRecipe && <>
-        <div className="grid items-end gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 sm:grid-cols-4">
-          <div className="text-sm"><span className="block text-xs">BOM revision</span><strong>{activeRecipe.code} · {activeRecipe.revision}</strong></div>
-          <label className="space-y-1 text-sm"><span className="block">Accepted {isWinding ? 'motors / stators' : 'fans'}</span>
-            <QuantityInput value={good} min="0" step="1" onQuantityChange={setGood} className={inputClass} /></label>
-          <label className="space-y-1 text-sm"><span className="block">Rejected units</span>
-            <QuantityInput value={rejects} min="0" step="1" onQuantityChange={setRejects} className={inputClass} /></label>
-          {isWinding && <label className="space-y-1 text-sm"><span className="block">Planned output</span>
-            <input type="number" min="1" step="1" value={planned ?? ''} placeholder={String(good + rejects)} className={inputClass}
-              onChange={event => setPlanned(event.target.value ? Number(event.target.value) : undefined)} /></label>}
-        </div>
-        <section className="overflow-x-auto rounded-lg border border-[var(--erp-card-border)]">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead><tr>{['Component', 'BOM quantity', 'Issue / return', 'Net used', 'Available / shortage'].map(label =>
-              <th key={label} scope="col" className="p-3 text-xs font-medium">{label}</th>)}</tr></thead>
-            <tbody className="divide-y divide-[var(--erp-card-border)]">{lines.map((line, index) => {
-              const item = items[line.itemId];
-              const method = activeRecipe.lines[index].consumptionMode;
-              const used = roundQuantity(line.actualQty + line.extraRejectedQty, line.unit);
-              const available = availableStock(item);
-              const sources = itemKind(item) === 'wire' || itemKind(item) === 'motor' ? data.stockMovements.filter(move =>
-                move.itemId === item.id && move.direction === 'in' && move.date <= date && !move.sourceRef.endsWith(' (REV)') &&
-                (move.sourceType === 'goods_receipt' || move.sourceType === 'motor_winding') &&
-                !data.productionRuns.some(run => run.batchNumber === move.sourceRef && run.status === 'reversed')) : [];
-              return <tr key={line.itemId}>
-                <td className="p-3"><strong>{item.name}</strong><div className="text-xs">{item.sku}</div>
-                  {sources.length > 0 && <select aria-label={'Source lot for ' + item.name} className={inputClass + ' mt-1 text-xs'} value={line.receiptRef ?? ''}
-                    onChange={event => changeLine(line.itemId, 'receiptRef', event.target.value || undefined)}>
-                    <option value="">Link source receipt / batch</option>
-                    {sources.map(move => <option key={move.id} value={move.sourceRef}>{move.sourceRef}{move.lot ? ' · ' + move.lot : ''}</option>)}
-                  </select>}</td>
-                <td className="p-3">{formatQty(line.proposedQty, line.unit)}</td>
-                <td className="p-3">{method === 'auto_backflush' ? inputQuantity(line, 'extraRejectedQty', 'Extra used') :
-                  <div className="grid grid-cols-2 gap-2">{inputQuantity(line, 'issuedQty', 'Issued')}{inputQuantity(line, 'returnedQty', 'Returned')}</div>}</td>
-                <td className="p-3">{formatQty(used, line.unit)}</td>
-                <td className="p-3">{formatQty(available, line.unit)}
-                  {used > available + 1e-9 && <div><StockShortage itemName={item.name} required={used} onHand={available} unit={line.unit} /></div>}</td>
-              </tr>;
-            })}</tbody>
-          </table>
-        </section>
+        <EntrySection title="Batch output">
+          <div className="grid items-end gap-3 sm:grid-cols-4">
+            <div className="text-sm"><span className="block text-xs">BOM revision</span><strong>{activeRecipe.code} · {activeRecipe.revision}</strong></div>
+            <label className="space-y-1 text-sm"><span className="block">Accepted {isWinding ? 'motors / stators' : 'fans'}</span>
+              <QuantityInput value={good} min="0" step="1" onQuantityChange={setGood} className={inputClass} /></label>
+            <label className="space-y-1 text-sm"><span className="block">Rejected units</span>
+              <QuantityInput value={rejects} min="0" step="1" onQuantityChange={setRejects} className={inputClass} /></label>
+            {isWinding && <label className="space-y-1 text-sm"><span className="block">Planned output</span>
+              <input type="number" min="1" step="1" value={planned ?? ''} placeholder={String(good + rejects)} className={inputClass}
+                onChange={event => setPlanned(event.target.value ? Number(event.target.value) : undefined)} /></label>}
+          </div>
+        </EntrySection>
+        <EntrySection title="Material issues and returns">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead><tr>{['Component', 'BOM quantity', 'Issue / return', 'Net used', 'Available / shortage'].map(label =>
+                <th key={label} scope="col" className="p-3 text-xs font-medium">{label}</th>)}</tr></thead>
+              <tbody className="divide-y divide-[var(--erp-card-border)]">{lines.map((line, index) => {
+                const item = items[line.itemId];
+                const method = activeRecipe.lines[index].consumptionMode;
+                const used = roundQuantity(line.actualQty + line.extraRejectedQty, line.unit);
+                const available = availableStock(item);
+                const sources = itemKind(item) === 'wire' || itemKind(item) === 'motor' ? data.stockMovements.filter(move =>
+                  move.itemId === item.id && move.direction === 'in' && move.date <= date && !move.sourceRef.endsWith(' (REV)') &&
+                  (move.sourceType === 'goods_receipt' || move.sourceType === 'motor_winding') &&
+                  !data.productionRuns.some(run => run.batchNumber === move.sourceRef && run.status === 'reversed')) : [];
+                return <tr key={line.itemId}>
+                  <td className="p-3"><strong>{item.name}</strong><div className="text-xs">{item.sku}</div>
+                    {sources.length > 0 && <select aria-label={'Source lot for ' + item.name} className={inputClass + ' mt-1 text-xs'} value={line.receiptRef ?? ''}
+                      onChange={event => changeLine(line.itemId, 'receiptRef', event.target.value || undefined)}>
+                      <option value="">Link source receipt / batch</option>
+                      {sources.map(move => <option key={move.id} value={move.sourceRef}>{move.sourceRef}{move.lot ? ' · ' + move.lot : ''}</option>)}
+                    </select>}</td>
+                  <td className="p-3">{formatQty(line.proposedQty, line.unit)}</td>
+                  <td className="p-3">{method === 'auto_backflush' ? inputQuantity(line, 'extraRejectedQty', 'Extra used') :
+                    <div className="grid grid-cols-2 gap-2">{inputQuantity(line, 'issuedQty', 'Issued')}{inputQuantity(line, 'returnedQty', 'Returned')}</div>}</td>
+                  <td className="p-3">{formatQty(used, line.unit)}</td>
+                  <td className="p-3">{formatQty(available, line.unit)}
+                    {used > available + 1e-9 && <div><StockShortage itemName={item.name} required={used} onHand={available} unit={line.unit} /></div>}</td>
+                </tr>;
+              })}</tbody>
+            </table>
+          </div>
+        </EntrySection>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm"><span className="block">Material variance reason</span>
             <input className={inputClass} value={varianceReason} onChange={event => setVarianceReason(event.target.value)} placeholder="Required for extra use or material variance outside the recipe" /></label>
@@ -316,7 +324,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
             <input className={inputClass} value={notes} onChange={event => setNotes(event.target.value)} /></label>
         </div>
         <ScrapEditor items={data.items} entries={scrap} onChange={setScrap} />
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-[var(--erp-card-border)] bg-[var(--erp-navigation)] p-4 text-sm">
           {isWinding && <span>Wire expected <strong>{formatQty(wirePlanned, 'kg')}</strong> · Net used <strong>{formatQty(wireNet, 'kg')}</strong> · Variance <strong>{formatQty(roundQuantity(wireNet - wirePlanned, 'kg'), 'kg')}</strong></span>}
           {perms.canViewUnitCosts && <span>Estimated unit cost <strong>{formatPKR(cost.unitOutputCost)}</strong></span>}
           {pieceRate <= 0 && <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('hr_payroll', 'piece_rates'); }}>Set effective piece rate before posting</button>}
@@ -369,12 +377,12 @@ function ProductionRegister() {
   </>;
 
   if (route.subpage === 'quality_wastage') {
-    const windingRuns = data.productionRuns.filter((r) => r.stage === 'winding');
+    const windingRuns = data.productionRuns.filter((r) => r.stage === 'winding' && r.status === 'posted');
     const totalPlannedCu = windingRuns.reduce((s, r) => s + (r.plannedCopperKg ?? 0), 0);
     const totalActualCu = windingRuns.reduce((s, r) => s + (r.actualCopperKg ?? 0), 0);
     const totalScrapCu = data.productionRuns.filter(run => run.status === 'posted')
       .flatMap(run => batchScrapLines(run, data.items))
-      .filter(line => line.itemId === 'item-scrap-cu')
+      .filter(line => line.unit === 'kg' && (itemsById[line.itemId]?.profile?.specs.material ?? itemsById[line.itemId]?.name ?? '').toLowerCase().includes('copper'))
       .reduce((total, line) => total + line.quantity, 0);
 
     return (
@@ -507,6 +515,7 @@ function ProductionRegister() {
           Show all batches
         </button>
       ) : <PageTabs
+        label="Batch status"
         active={runFilter}
         onChange={setRunFilter}
         tabs={[
@@ -585,7 +594,7 @@ function ProductionRegister() {
                         <span className="text-[var(--erp-danger)]">{run.rejectQty}</span>
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
-                        {perms.canViewPayrollTotals ? formatPKR(run.directLaborCost) : 'Restricted'}
+                        {perms.canViewPayrollTotals ? formatPKR(batchLaborCost(data, run).total) : 'Restricted'}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold">
                         {perms.canViewUnitCosts ? formatPKR(run.unitOutputCost) : '—'}
@@ -614,16 +623,8 @@ function ProductionRegister() {
                               Approve &amp; Post
                             </button>
                           )}
-                          {run.status === 'posted' && perms.canApproveProduction && (
-                            <button
-                              type="button"
-                              onClick={() => transitionProductionStatus(run.id, 'reversed')}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--erp-danger)] hover:underline cursor-pointer"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              Reverse
-                            </button>
-                          )}
+                          {run.status === 'posted' && perms.canApproveProduction && <ReverseProductionButton run={run} />}
+                          {run.status === 'posted' && perms.canViewAccountsCogs && <ProductionRateAdjustment run={run} />}
                           {editAction(run)}
                         </div>
                       </td>

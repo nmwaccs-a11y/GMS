@@ -5,6 +5,7 @@ import { documentNumber } from './procurement';
 import { bomReleaseIssue, effectiveBom, standardComponentQty } from './manufacturing-boms';
 import { availableStock, itemKind, roundQuantity, validQuantity } from './item-master';
 import { calculateProductionCosting, productionValue } from './erp-engine';
+import { valueMovement } from './inventory-cost';
 
 export type ProductionInput = Pick<ProductionRun, 'stage' | 'outputItemId' | 'bomId' | 'crewId' | 'crewName' |
   'plannedQty' | 'goodQty' | 'rejectQty' | 'plannedCopperKg' | 'actualCopperKg' | 'consumptionLines' | 'pieceRate' | 'notes' | 'varianceReason'> & {
@@ -89,8 +90,10 @@ export function prepareProduction(data: ErpSeedData, batch: ProductionRun, posti
       (actualQty + 1e-9 < proposedQty && line.consumptionMode === 'actual_issue'))) {
       throw new Error('Enter a reason for the material variance on ' + item.name + '.');
     }
+    const quantity = roundQuantity(actualQty + extraRejectedQty, item.baseUnit);
+    const valuation = posting && quantity > 0 && quantity <= availableStock(item) ? valueMovement(item, 'out', quantity).fields : undefined;
     return { itemId: item.id, unit: item.baseUnit, proposedQty, actualQty, extraRejectedQty, issuedQty, returnedQty, receiptRef: entry.receiptRef,
-      unitCost: item.weightedAvgCost };
+      unitCost: valuation?.unitCost ?? item.weightedAvgCost, postedValue: valuation?.totalValue };
   });
   const copper = consumptionLines.filter(line => items.some(item => item.id === line.itemId && itemKind(item) === 'wire'));
   const plannedCopperKg = roundQuantity(copper.reduce((sum, line) => sum + line.proposedQty, 0), 'kg');
@@ -153,13 +156,17 @@ export function productionCorrectionBase(data: ErpSeedData, run: ProductionRun, 
     expected.some(line => Math.abs((movesByKey.get(key(line))?.quantity ?? -1) - line.quantity) > 1e-9)) {
     throw new Error('The original batch has incomplete stock or accounting history. Its posted figures cannot be corrected here.');
   }
+  const reversedPairs = new Set(data.stockMovements.flatMap(move => move.reversesMovementId ? [move.id, move.reversesMovementId] : []));
   const items = data.items.map(item => {
     const movements = moves.filter(move => move.itemId === item.id);
     if (!movements.length) return item;
     const latest = data.stockMovements.findIndex(move => movements.includes(move));
-    if (data.stockMovements.some((move, index) => move.itemId === item.id && !movements.includes(move) &&
+    if (data.stockMovements.some((move, index) => move.itemId === item.id && !movements.includes(move) && !reversedPairs.has(move.id) &&
       (index < latest || move.date > run.date))) {
       throw new Error(item.name + ' has later stock movements. Correct the downstream stock records before editing this batch.');
+    }
+    if (movements.every(move => move.cost)) {
+      return movements.reduce((current, move) => valueMovement(current, move.direction === 'in' ? 'out' : 'in', move.quantity, move.cost).next, item);
     }
     let onHand = item.onHand;
     let weightedAvgCost = item.weightedAvgCost;
@@ -175,7 +182,7 @@ export function productionCorrectionBase(data: ErpSeedData, run: ProductionRun, 
         : movement.unitCost);
       onHand = remaining;
     }
-    return { ...item, onHand: roundQuantity(onHand, item.baseUnit), weightedAvgCost };
+    return { ...item, inventoryCost: undefined, onHand: roundQuantity(onHand, item.baseUnit), weightedAvgCost };
   });
   return { journal: journal[0], data: {
     ...data, items, stockMovements: data.stockMovements.filter(move => !moves.includes(move)),

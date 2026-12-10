@@ -10,7 +10,7 @@ import { documentEntryLayout, ProcurementDate, procurementInputClass as inputCla
 import { useErp } from '@/lib/erp-store';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate, orderLineKey } from '@/lib/procurement';
-import { invoiceDiscountJournal, canCorrectInvoiceQuantity, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
+import { invoiceDiscountJournal, invoicePriceTerms, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
 import type { SalesInvoice, SalesOrder, SalesOrderLine, SalesReturn } from '@/lib/erp-types';
@@ -74,6 +74,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const draft = invoice ? form.draft : undefined;
   const posted = invoice ? form.posted : undefined;
   const savedInvoice = posted ?? draft;
+  const postedTerms = posted && invoicePriceTerms(data, posted);
   const postedDetails = posted && salesInvoiceDetails(data, posted);
   const canEditDiscount = !!posted && Boolean(invoiceDiscountJournal(data, posted, role));
   const [correctionReason, setCorrectionReason] = useState('');
@@ -84,7 +85,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const [dealerId, setDealerId] = useState(savedInvoice?.dealerId ?? order?.dealerId ?? editOrder?.dealerId ?? (sample ? 'dlr-lahore' : ''));
   const [lines, setLines] = useState<SalesOrderLine[]>(() => {
     if (editOrder) return salesOrderLines(editOrder);
-    if (savedInvoice) return savedInvoice.lines.map(line => ({ itemId: line.itemId, quantity: line.qty, unitPrice: line.unitPrice,
+    if (savedInvoice) return savedInvoice.lines.map((line, index) => ({ itemId: line.itemId, quantity: line.qty, unitPrice: postedTerms ? postedTerms.unitPrices[index] : line.unitPrice,
       orderId: line.orderId ?? savedInvoice.salesOrderId, externalOrderReference: line.externalOrderReference ?? savedInvoice.externalOrderReference }));
     if (order) return ordered.map(line => ({ ...line, orderId: order.id, quantity: line.quantity - orderInvoiced(data, order, line.itemId) })).filter(line => line.quantity > 0);
     if (sample) return [{ itemId: 'item-fan-56d', quantity: 80, unitPrice: 7450 }];
@@ -100,7 +101,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const [external, setExternal] = useState(draft?.externalOrderReference ?? '');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
-  const [discount, setDiscount] = useState(savedInvoice ? String(savedInvoice.discount) : '');
+  const [discount, setDiscount] = useState(savedInvoice ? String(postedTerms ? postedTerms.discount : savedInvoice.discount) : '');
   const [error, setError] = useState('');
   const [date, setDate] = useState(editOrder?.date ?? savedInvoice?.date ?? (order && order.date > today ? order.date : today));
   const chosenOrderLine = ordered.find(line => line.itemId === model);
@@ -305,7 +306,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           <TotalsRow label="Total fans" value={formatQty(lines.reduce((sum, line) => sum + line.quantity, 0))} />
           <TotalsRow label="Subtotal" value={money(subtotal)} />
           {invoice && <div className="flex items-center justify-between gap-3"><label htmlFor={id + '-discount'}>Discount</label>
-            <input id={id + '-discount'} required={canEditDiscount} type="number" value={discount} readOnly={!!posted && !canEditDiscount} onChange={event => setDiscount(event.target.value)} min="0" max={subtotal - (posted?.paidAmount ?? 0)} step="0.01" className={inputClass + ' max-w-32 text-right'} placeholder="0.00" /></div>}
+            <input id={id + '-discount'} required={canEditDiscount} type="number" value={discount} readOnly={!!posted && !canEditDiscount} onChange={event => setDiscount(event.target.value)} min="0" max={subtotal} step="0.01" className={inputClass + ' max-w-32 text-right'} placeholder="0.00" /></div>}
           {invoice && getRolePermissions(role).canViewAccountsCogs && <TotalsRow label={posted ? "Cost of fans sold" : "Estimated cost of fans sold"}
             value={money(posted?.totalCogs ?? lines.reduce((sum, line) => sum + line.quantity * (itemById.get(line.itemId)?.weightedAvgCost ?? 0), 0))} />}
           <div className="border-t border-[#E4E4E9] pt-2 dark:border-[#2C2F3C]"><TotalsRow label={invoice ? 'Total payable' : 'Order total'} value={money(Math.max(0, total))} /></div>
@@ -316,9 +317,9 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   {editingLine && lineEditor !== null && <DocumentLineEditor key={lineEditor} title={invoice ? 'Edit invoice line' : 'Edit order line'}
     reference={titleNote} initial={{ itemId: editingLine.itemId, quantity: String(editingLine.quantity), rate: String(editingLine.unitPrice) }}
     models={lineModels} modelEditable={!posted && !editingLine.orderId}
-    quantityEditable={!posted || canCorrectInvoiceQuantity(data, posted, role, lineEditor)}
+    quantityEditable={!posted}
     rateEditable={posted ? canEditDiscount : !editingLine.orderId}
-    limitation={posted && !canCorrectInvoiceQuantity(data, posted, role, lineEditor)
+    limitation={posted
       ? 'The quantity is locked by dispatch, later stock activity, or missing posting history.' : undefined}
     onSave={saveLine} onClose={() => setLineEditor(null)} />}
   </>;
@@ -348,6 +349,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
   const [lineId, setLineId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
+  const [condition, setCondition] = useState<'saleable' | 'quarantine'>('saleable');
   const [queued, setQueued] = useState<(ReturnNoteLine & { input: SalesReturnInput; earliest: string })[]>([]);
   const [manual, setManual] = useState(false);
   const [legacyReference, setLegacyReference] = useState('');
@@ -395,12 +397,12 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
   function addItem() {
     if (!canAdd || !item || !Number.isFinite(amount)) return;
     const input: SalesReturnInput | undefined = manual
-      ? { manual: { partyId: customerId, itemId: item.id, reference, rate: unitRate }, quantity: count, reason: reason.trim() }
-      : document && selected ? { invoiceId: document.invoice.id, lineIndex: selected.index, quantity: count, reason: reason.trim() } : undefined;
+      ? { manual: { partyId: customerId, itemId: item.id, reference, rate: unitRate }, quantity: count, reason: reason.trim(), condition }
+      : document && selected ? { invoiceId: document.invoice.id, lineIndex: selected.index, quantity: count, reason: reason.trim(), condition } : undefined;
     if (!input) return;
     setQueued(previous => [...previous, {
       key, name: item.name, reference, input, quantityLabel: formatQty(count, 'fans'),
-      reason: input.reason, amount, earliest: !manual && document ? [document.invoice.date, document.dispatched].sort().at(-1)! : '',
+      reason: input.reason + (condition === 'quarantine' ? ' · Quality hold' : ''), amount, earliest: !manual && document ? [document.invoice.date, document.dispatched].sort().at(-1)! : '',
     }]);
     setLineId('');
     setQuantity('');
@@ -475,6 +477,11 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
           min={manual ? '0.01' : undefined} step={manual ? '0.01' : undefined} readOnly={!!edit || !manual}
           value={activeChange ? money(Number(activeChange.returnRate)) : manual ? rate : validQuantity && count ? money(amount / count) : 'From the original invoice'}
           onChange={event => setRate(event.target.value)} /></Field>
+        {!edit && <Field name={id + '-condition'} label="Inspection result">
+          <select id={id + '-condition'} className={inputClass} value={condition} onChange={event => setCondition(event.target.value === 'quarantine' ? 'quarantine' : 'saleable')}>
+            <option value="saleable">Saleable</option><option value="quarantine">Hold for inspection</option>
+          </select>
+        </Field>}
         <Field name={id + '-reason'} label="Reason for return"><textarea id={id + '-reason'} rows={2} className={inputClass}
           required={!!edit} value={activeChange?.reason ?? reason} onChange={event => edit ? change('reason', event.target.value) : setReason(event.target.value)} /></Field>
         {edit ? <EntryUpdateReason value={update.reason} onChange={update.setReason} limitation={activeFields?.limitation} /> :

@@ -1,4 +1,5 @@
 import type {NextConfig} from 'next';
+import {PHASE_DEVELOPMENT_SERVER} from 'next/constants';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -33,4 +34,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  // A production build replaces its asset directory while the dev server can still be running.
+  return phase === PHASE_DEVELOPMENT_SERVER ? {...nextConfig, distDir: '.next-dev'} : nextConfig;
+}

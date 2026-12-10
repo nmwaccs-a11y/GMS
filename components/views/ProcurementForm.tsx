@@ -67,11 +67,11 @@ export function ProcurementForm({ form, onClose, onPreview }: {
     data.goodsReceipts.filter(source => source.grnNumber === number)) : [];
   const invoiceChanges = invoiceReceipts.flatMap(source => {
     const change = invoiceLineEdits[source.id];
-    return change && receiptLineChanged(source, change) ? [change] : [];
+    return change && receiptLineChanged(data, source, change) ? [change] : [];
   });
   const editedInvoiceReceipt = invoiceReceipts.find(source => source.id === lineEditor);
   const invoiceTotal = invoiceChanges.length ? invoiceReceipts.reduce((sum, source) => {
-    const change = invoiceLineEdits[source.id] ?? receiptLine(source);
+    const change = invoiceLineEdits[source.id] ?? receiptLine(data, source);
     return sum + receiptAmount({ receivedQty: change.quantity, unitPrice: change.rate, landedCost: change.costs });
   }, 0) : invoiceEdit?.totalAmount;
   const invoiceCosts = invoiceChanges.length ? invoiceReceipts.reduce((sum, source) => sum + (invoiceLineEdits[source.id]?.costs ?? source.landedCost), 0) : invoiceEdit?.landedCost;
@@ -419,7 +419,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
                 ['Purchase order', invoiceEdit.poNumber],
                 ...invoiceReceipts.map((source): [string, ReactNode] => {
                   const material = data.items.find(entry => entry.id === source.itemId);
-                  const line = invoiceLineEdits[source.id] ?? receiptLine(source);
+                  const line = invoiceLineEdits[source.id] ?? receiptLine(data, source);
                   return [material?.name ?? source.itemId, <span key={source.id} className="flex items-center justify-end gap-2">
                     <span><span className="block">{formatQty(line.quantity, material?.baseUnit)} × {purchaseMoney(line.rate)}</span>
                       <span className="text-xs text-[var(--erp-chart-caption)]">{source.grnNumber}</span></span>
@@ -464,7 +464,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
         setLineEditor(''); setError('');
       }} />}
     {editedInvoiceReceipt && <PurchaseReceiptLineEditor key={editedInvoiceReceipt.id} receipt={editedInvoiceReceipt} invoice={invoiceEdit}
-      initial={invoiceLineEdits[editedInvoiceReceipt.id] ?? receiptLine(editedInvoiceReceipt)} onClose={() => setLineEditor('')}
+      initial={invoiceLineEdits[editedInvoiceReceipt.id] ?? receiptLine(data, editedInvoiceReceipt)} onClose={() => setLineEditor('')}
       onSave={line => { setInvoiceLineEdits(current => ({ ...current, [line.receiptId]: line })); setLineEditor(''); setError(''); }} />}
     {lineEditor === 'return' && activeReturn && item && <DocumentLineEditor key={activeReturn.id} title="Edit purchase return line"
       reference={[activeReturn.number, activeReturn.manual?.reference ?? receipt?.grnNumber].filter(Boolean).join(' · ')}

@@ -1,4 +1,6 @@
-import type { ProductionRun, SalesInvoice, SalesReturn } from './erp-types';
+import type { ErpSeedData } from './erp-seed';
+import type { ProductionRun } from './erp-types';
+import { paise } from './inventory-cost';
 import { shiftDate } from './procurement';
 
 export type DashboardRange = { start: string; end: string };
@@ -54,7 +56,7 @@ export type ActivityDay = {
   fans: number;
 };
 
-export function activityMonths(invoices: SalesInvoice[], runs: ProductionRun[], range: DashboardRange, returns: SalesReturn[] = []) {
+export function activityMonths(data: ErpSeedData, runs: ProductionRun[], range: DashboardRange, showSales = true) {
   const daysByDate = new Map<string, ActivityDay>();
   const { start, end } = range;
   const months: { id: string; name: string; offset: number; days: ActivityDay[] }[] = [];
@@ -71,16 +73,17 @@ export function activityMonths(invoices: SalesInvoice[], runs: ProductionRun[], 
     daysByDate.set(id, entry);
   }
 
-  for (const invoice of invoices) {
-    const entry = daysByDate.get(invoice.date);
-    if (entry && invoice.status === 'posted') {
-      entry.sales += invoice.totalAmount;
-      entry.invoices += 1;
+  if (showSales) {
+    const revenue = new Set(data.accounts.filter(account => account.type === 'Revenue').map(account => account.code));
+    const invoices = new Set(data.salesInvoices.filter(invoice => invoice.status === 'posted').map(invoice => invoice.invoiceNumber));
+    for (const journal of data.journalEntries) {
+      const day = daysByDate.get(journal.date);
+      if (!day) continue;
+      const value = journal.lines.filter(line => revenue.has(line.accountCode))
+        .reduce((sum, line) => sum + paise(line.credit) - paise(line.debit), 0);
+      day.sales = (paise(day.sales) + value) / 100;
+      if (invoices.has(journal.sourceRef)) day.invoices += 1;
     }
-  }
-  for (const entry of returns) {
-    const day = daysByDate.get(entry.date);
-    if (day) day.sales -= entry.credit;
   }
   for (const run of runs) {
     const entry = daysByDate.get(run.date);
