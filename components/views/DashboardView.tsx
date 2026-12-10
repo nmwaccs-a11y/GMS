@@ -13,6 +13,10 @@ import { agedBalances, partyActivity } from '@/lib/party-ledger';
 import { factoryDate } from '@/lib/procurement';
 import { postedProfitAndLoss } from '@/lib/posted-reports';
 import { useErp } from '@/lib/erp-store';
+import { useEffect, useMemo } from 'react';
+
+// KPI entrance plays once per period per session; a tool opened many times a day should not replay it.
+const animatedRanges = new Set<string>();
 
 type Indicator = {
   label: string;
@@ -54,6 +58,8 @@ export function DashboardView() {
   const { data, liveThekaLines, navigate, role, dashboardRange: range, setDashboardRange, setWalkthroughOpen } = useErp();
   const permissions = getRolePermissions(role);
   const rangeKey = range.start + '_' + range.end;
+  const animateFigures = useMemo(() => !animatedRanges.has(rangeKey), [rangeKey]);
+  useEffect(() => { animatedRanges.add(rangeKey); }, [rangeKey]);
   const postedRuns = recordsInRange(data.productionRuns, range).filter((run) => run.status === 'posted');
   const production = (['winding', 'assembly'] as const).map((stage) => {
     const runs = postedRuns.filter((run) => run.stage === stage);
@@ -211,14 +217,14 @@ export function DashboardView() {
         </div>
       </header>
 
-      <section aria-label="Key figures" className={cn('grid overflow-hidden rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)',
-        permissions.canViewAccountsCogs ? 'sm:grid-cols-2 xl:grid-cols-4' : 'max-w-2xl sm:grid-cols-2')}>
+      <section aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)',
+        permissions.canViewAccountsCogs ? 'xl:grid-cols-4' : 'max-w-2xl')}>
         {metrics.map((metric, index) => (
           <button key={metric.label} type="button" onClick={metric.action} style={{ ['--stagger' as string]: index }}
-            className={cn('group erp-metric relative flex min-h-[9.5rem] flex-col p-5 text-left transition-colors hover:bg-surface-2',
-              index > 0 && 'border-t border-line sm:border-t-0',
-              index % 2 === 1 && 'sm:border-l',
-              index > 1 && 'sm:border-t xl:border-t-0',
+            className={cn('group relative flex min-w-0 flex-col p-3.5 text-left transition-colors hover:bg-surface-2 sm:min-h-[9.5rem] sm:p-5',
+              animateFigures && 'erp-metric',
+              index % 2 === 1 && 'border-l border-line',
+              index > 1 && 'border-t border-line xl:border-t-0',
               index > 0 && 'xl:border-l')}>
             <span className="flex w-full items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-fg-2">
@@ -227,8 +233,8 @@ export function DashboardView() {
               </span>
               <ArrowRight className="size-3.5 shrink-0 -translate-x-1 text-fg-4 opacity-0 transition-[opacity,translate,color] duration-200 ease-(--ease-out-quint) group-hover:translate-x-0 group-hover:text-accent-ink group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
             </span>
-            <span className="mt-4 overflow-hidden text-[28px] font-semibold leading-8 tracking-[-0.03em] tabular-nums">
-              <span className="erp-value-roll" key={metric.value}>{metric.value}</span>
+            <span className="mt-3 overflow-hidden text-[20px] font-semibold leading-7 tracking-[-0.03em] tabular-nums sm:mt-4 sm:text-[28px] sm:leading-8">
+              <span className={animateFigures ? 'erp-value-roll' : undefined} key={metric.value}>{metric.value}</span>
             </span>
             <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-3">
               {metric.indicator && (
@@ -261,7 +267,7 @@ export function DashboardView() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium">{label}</span>
-                      <span className="block truncate text-[13px] text-fg-3 tabular-nums">{detail}</span>
+                      <span className="line-clamp-2 block text-[13px] text-fg-3 tabular-nums">{detail}</span>
                     </span>
                     <ArrowRight className="size-3.5 shrink-0 text-fg-4 transition-[translate,color] duration-200 ease-(--ease-out-quint) group-hover:translate-x-0.5 group-hover:text-fg-2" aria-hidden="true" />
                   </button>

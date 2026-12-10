@@ -34,7 +34,7 @@
 }
 
 .overviewPlot {
-  --overview-ink: light-dark(#5b5bd6, #9b9bff);
+  --overview-ink: var(--fg-2);
   position: relative;
   display: flex;
   gap: 0.375rem;
@@ -43,7 +43,7 @@
 }
 
 .overviewPlot[data-metric='production'] {
-  --overview-ink: light-dark(#0d7f72, #4fd1bf);
+  --overview-ink: var(--fg-2);
 }
 
 .overviewBaseline {
@@ -329,3 +329,10 @@
     transform: none;
   }
 }
+
+.productionBar {
+  transform-origin: left center;
+  animation: production-grow 520ms var(--ease-out-quint) both;
+}
+@keyframes production-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .productionBar { animation: none; } }

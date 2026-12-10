@@ -47,11 +47,11 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
   ];
 
   return <section aria-label={sales ? 'Sales overview' : 'Production overview'}
-    className="flex min-w-0 flex-col justify-between gap-4 rounded-lg border border-line bg-surface-2 p-4">
+    className="flex min-w-0 flex-col justify-between gap-4">
     <div>
-      <h3 className="text-sm font-semibold">{sales ? 'Sales overview' : 'Production overview'}</h3>
-      <p className="mt-2 text-xs text-fg-3 dark:text-fg-3">{sales ? 'Net sales' : 'Accepted output'}</p>
-      <p className="mt-1 break-words text-xl font-semibold tabular-nums">{sales ? formatPKR(total, true) : formatQty(total, 'units')}</p>
+      <h3 className="sr-only">{sales ? 'Sales overview' : 'Production overview'}</h3>
+      <p className="text-xs text-fg-3">{sales ? 'Net sales' : 'Accepted output'}</p>
+      <p className="mt-1 break-words text-[22px] font-semibold leading-7 tracking-[-0.02em] tabular-nums">{sales ? formatPKR(total, true) : formatQty(total, 'units')}</p>
       {change !== undefined && <p className="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-fg-3 dark:text-fg-3">
         <span className={cn('inline-flex items-center gap-0.5 font-semibold tabular-nums',
           change > 0 && 'text-[var(--erp-success)]', change < 0 && 'text-[var(--erp-danger)]')}>
@@ -63,7 +63,7 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
     </div>
     <figure aria-label={sales ? 'Weekly net sales' : 'Weekly accepted output'}>
       <figcaption className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-xs text-fg-3 dark:text-fg-3">
-        <span>Weekly totals</span>
+        <span>Weekly totals · week starting</span>
         <span className="font-semibold tabular-nums text-fg-2">
           {selectedWeek && weekAmount(selectedWeek.value)}
         </span>
@@ -89,9 +89,8 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
           </button>;
         })}
       </div>
-      <p className="mt-2 text-xs text-fg-3 dark:text-fg-3">Week starting on</p>
     </figure>
-    <dl className="space-y-2 border-t border-line pt-3 text-xs dark:border-line">
+    <dl className="mt-2 space-y-2 border-t border-line pt-3 text-xs">
       {metrics.map(({ label, value }) => (
         <div key={label} className="flex justify-between gap-2">
           <dt className="text-fg-3 dark:text-fg-3">{label}</dt>
@@ -288,70 +287,45 @@ export function ProductionChart({ production, onOpen }: { production: Production
       </div>
 
       {hasOutput ? (
-        <figure className={cn(styles.productionFigure, 'mt-5 flex flex-1 flex-col')} aria-label="Production output by stage">
-          <ul className="grid flex-1 content-center gap-2 sm:gap-3"
-            style={{ gridTemplateColumns: `repeat(${production.length}, minmax(0, 1fr))` }}>
-            {production.map(({ stage, label, accepted, rejected }, index) => {
+        <figure className="mt-5 flex flex-1 flex-col" aria-label="Production output by stage">
+          <ul className="flex flex-1 flex-col justify-center gap-5">
+            {production.map(({ stage, label, accepted, rejected }) => {
               const total = accepted + rejected;
               const acceptedRate = total ? accepted / total : 0;
               const rejectedRate = total ? rejected / total : 0;
               const yieldLabel = total ? productionRate(acceptedRate) : '—';
-              const rejectLabel = total ? productionRate(rejectedRate) : '—';
-
+              const selected = selectedStage === stage;
               return (
-                <li key={stage} className={cn(styles.productionStageColor, 'min-w-0')} data-stage={stage}>
-                  <button type="button" className={styles.productionStage}
-                    aria-label={`${label}, ${formatQty(total)} processed, ${formatQty(accepted)} accepted, ${formatQty(rejected)} rejected, ${total ? `${yieldLabel} yield, ${rejectLabel} rejected` : 'no output'}`}
-                    aria-pressed={selectedStage === stage}
-                    onClick={() => setSelectedStage(selectedStage === stage ? null : stage)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') setSelectedStage(null);
-                    }}>
-                    <span className={styles.productionDial} aria-hidden="true">
-                      <svg viewBox="0 0 120 120" className="size-full" fill="none">
-                        <circle cx="60" cy="60" r="51" className={styles.productionTrack} />
-                        {accepted > 0 && <circle cx="60" cy="60" r="51" pathLength="100"
-                          transform="rotate(-90 60 60)" strokeDasharray={`${acceptedRate * 100} 100`}
-                          style={{ animationDelay: `${index * 85}ms` }}
-                          className={cn(styles.productionArc, styles.productionAccepted)} />}
-                        {rejected > 0 && <circle cx="60" cy="60" r="51" pathLength="100"
-                          transform={`rotate(${acceptedRate * 360 - 90} 60 60)`} strokeDasharray={`${rejectedRate * 100} 100`}
-                          style={{ animationDelay: `${index * 85}ms` }}
-                          className={cn(styles.productionArc, styles.productionRejected)} />}
-                      </svg>
-                      <span className={styles.productionReading}>
-                        <strong>{yieldLabel}</strong>
-                        <span>{total ? 'Yield' : 'No output'}</span>
-                      </span>
-                      {total > 0 && <span className={cn(styles.productionReading, styles.productionRejectReading)}>
-                        <strong>{rejectLabel}</strong>
-                        <span>Rejected</span>
-                      </span>}
+                <li key={stage} className="min-w-0">
+                  <button type="button" aria-pressed={selected}
+                    aria-label={`${label}, ${formatQty(total)} processed, ${formatQty(accepted)} accepted, ${formatQty(rejected)} rejected, ${total ? `${yieldLabel} yield` : 'no output'}`}
+                    onClick={() => setSelectedStage(selected ? null : stage)}
+                    onKeyDown={(event) => { if (event.key === 'Escape') setSelectedStage(null); }}
+                    className={cn('-mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2', selected && 'bg-surface-2')}>
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate text-[13px] font-medium">{label}</span>
+                      <span className="shrink-0 text-[13px] font-semibold tabular-nums">{yieldLabel}<span className="ml-1 text-xs font-normal text-fg-3">yield</span></span>
                     </span>
-                    <span className="block text-sm font-semibold">{label}</span>
-                    <span className="mt-0.5 block text-xs text-fg-3 dark:text-fg-3">{formatQty(total)} units processed</span>
-                    <span className="mt-2 flex flex-wrap justify-center gap-x-2.5 gap-y-1 text-xs font-medium tabular-nums">
-                      <span className={styles.productionAcceptedText}>{formatQty(accepted)} accepted</span>
-                      <span className={rejected ? 'text-[var(--erp-danger)]' : 'text-fg-3 dark:text-fg-3'}>{formatQty(rejected)} rejected</span>
+                    <span className="mt-2 flex h-2 w-full gap-px overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+                      {accepted > 0 && <span className={cn(styles.productionBar, 'h-full rounded-l-full bg-fg-2', !rejected && 'rounded-r-full')} style={{ width: `${acceptedRate * 100}%` }} />}
+                      {rejected > 0 && <span className={cn(styles.productionBar, 'h-full min-w-1 rounded-r-full bg-danger', !accepted && 'rounded-l-full')} style={{ width: `${rejectedRate * 100}%` }} />}
+                    </span>
+                    <span className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums text-fg-3">
+                      <span>{formatQty(total)} processed</span>
+                      <span className="whitespace-nowrap"><span className="text-fg-2">{formatQty(accepted)} accepted</span> · <span className={rejected ? 'text-danger' : undefined}>{formatQty(rejected)} rejected</span></span>
                     </span>
                   </button>
                 </li>
               );
             })}
           </ul>
-          <figcaption className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-fg-3 dark:border-line dark:text-fg-3">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-flex gap-0.5" aria-hidden="true">
-                {production.map(({ stage }) => (
-                  <span key={stage} data-stage={stage} className={cn(styles.productionStageColor, styles.productionStageSwatch, 'size-2 rounded-sm')} />
-                ))}
-              </span> Accepted
-            </span>
-            <span className="inline-flex items-center gap-1.5"><span className={cn(styles.productionRejected, 'size-2 rounded-sm')} aria-hidden="true" /> Rejected</span>
+          <figcaption className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-fg-3">
+            <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-fg-2" aria-hidden="true" /> Accepted</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-danger" aria-hidden="true" /> Rejected</span>
           </figcaption>
         </figure>
       ) : (
-        <p className="mt-4 rounded-xl bg-surface-2 p-4 text-sm text-fg-3 dark:bg-surface-2 dark:text-fg-3">No posted production batches in this period.</p>
+        <p className="mt-4 rounded-lg bg-surface-2 p-4 text-[13px] text-fg-3">No posted production batches in this period.</p>
       )}
     </Card>
   );

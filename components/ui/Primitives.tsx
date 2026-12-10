@@ -140,7 +140,7 @@ export function EntrySection({ title, children, className }: {
   title: string; children: React.ReactNode; className?: string;
 }) {
   const headingId = React.useId();
-  return <section aria-labelledby={headingId} className={cn('space-y-3 rounded-xl border border-line bg-surface p-4', className)}>
+  return <section aria-labelledby={headingId} className={cn('space-y-3 border-t border-line pt-4 first:border-t-0 first:pt-0', className)}>
     <h3 id={headingId} className="text-[13px] font-semibold text-fg">{title}</h3>
     {children}
   </section>;
@@ -358,10 +358,10 @@ export function FieldError({ message }: { message?: string }) {
 }
 
 export const primaryBtnClass =
-  'inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 text-center text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/16%),0_1px_2px_rgb(20_20_60/24%),0_0_0_1px_rgb(60_60_170/60%)] transition-[background-color,scale,box-shadow] duration-150 ease-out enabled:hover:bg-accent-hover enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4';
+  'erp-btn inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 text-center text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/16%),0_1px_2px_rgb(20_20_60/24%),0_0_0_1px_rgb(60_60_170/60%)] transition-[background-color,scale,box-shadow] duration-150 ease-out enabled:hover:bg-accent-hover enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4';
 
 export const secondaryBtnClass =
-  'inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-center text-[13px] font-medium text-fg shadow-[0_1px_2px_rgb(20_20_30/5%)] transition-[background-color,border-color,scale] duration-150 ease-out enabled:hover:border-line-strong enabled:hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:text-fg-3';
+  'erp-btn inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-center text-[13px] font-medium text-fg shadow-[0_1px_2px_rgb(20_20_30/5%)] transition-[background-color,border-color,scale] duration-150 ease-out enabled:hover:border-line-strong enabled:hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:text-fg-3';
 
 export const inputClass =
   'min-h-9 w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-[13px] text-fg';

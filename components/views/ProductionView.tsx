@@ -365,7 +365,7 @@ function ProductionRegister() {
   function editAction(run: ProductionRun) {
     if (!canEditProduction(run) && role === 'dispatch_clerk') return null;
     return <IconAction icon={Pencil} label={`Edit batch ${run.batchNumber}`} hint="Edit batch"
-      className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+      className="text-fg-3 hover:bg-surface-3 hover:text-fg"
       iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
       onClick={() => openBatchEditor(run)} />;
   }
@@ -556,14 +556,14 @@ function ProductionRegister() {
             <table className="w-full text-left text-[13px]">
               <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
-                  <th className="py-3 px-5 font-medium">Batch #</th>
-                  <th className="py-3 px-4 font-medium">{stage ? 'Output' : 'Stage & Output'}</th>
-                  <th className="py-3 px-4 font-medium">Crew</th>
-                  <th className="py-3 px-3 font-medium text-right">Accepted / rejected</th>
-                  <th className="py-3 px-4 font-medium text-right">Piecework pay</th>
-                  <th className="py-3 px-4 font-medium text-right">Unit Cost</th>
-                  <th className="py-3 px-4 font-medium">State</th>
-                  <th className="py-3 px-5 font-medium text-right">Actions</th>
+                  <th className="py-3 px-4 font-medium">Batch #</th>
+                  <th className="min-w-[170px] py-3 px-4 font-medium">{stage ? 'Output' : 'Stage & Output'}</th>
+                  <th className="min-w-[136px] py-3 px-4 font-medium">Crew</th>
+                  <th className="py-3 px-3 font-medium text-right">Good / rejected</th>
+                  <th className="py-3 px-3 font-medium text-right">Piecework pay</th>
+                  <th className="py-3 px-3 font-medium text-right">Unit cost</th>
+                  <th className="py-3 px-3 font-medium">State</th>
+                  <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line dark:divide-line">
@@ -571,7 +571,7 @@ function ProductionRegister() {
                   const out = itemsById[run.outputItemId];
                   return (
                     <tr key={run.id}>
-                      <td className="py-3 px-5">
+                      <td className="py-3 px-4">
                         <div className="whitespace-nowrap font-mono text-xs font-semibold text-fg dark:text-white">
                           {run.batchNumber}
                         </div>
@@ -585,7 +585,7 @@ function ProductionRegister() {
                           {run.stage === 'winding' ? 'Motor winding' : 'Fan assembly'}
                         </div>}
                       </td>
-                      <td className="py-3 px-4 text-xs text-fg-2 dark:text-fg-3">
+                      <td className="py-3 px-4 text-xs text-fg-2">
                         {run.crewName}
                       </td>
                       <td className="py-3 px-3 text-right tabular-nums text-xs">
@@ -593,22 +593,22 @@ function ProductionRegister() {
                         <span className="text-fg-4"> / </span>
                         <span className="text-[var(--erp-danger)]">{run.rejectQty}</span>
                       </td>
-                      <td className="py-3 px-4 text-right tabular-nums text-xs">
+                      <td className="py-3 px-3 text-right tabular-nums text-xs">
                         {perms.canViewPayrollTotals ? formatPKR(batchLaborCost(data, run).total) : 'Restricted'}
                       </td>
-                      <td className="py-3 px-4 text-right tabular-nums text-xs font-semibold">
+                      <td className="py-3 px-3 text-right tabular-nums text-xs font-semibold">
                         {perms.canViewUnitCosts ? formatPKR(run.unitOutputCost) : '—'}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3">
                         <StatusLabel status={run.status} />
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3 text-right align-top">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-0.5">
                           {run.status === 'draft' && (
                             <button
                               type="button"
                               onClick={() => transitionProductionStatus(run.id, 'pending_approval')}
-                              className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                              className={secondaryBtnClass}
                             >
                               Send for approval
                             </button>
@@ -618,9 +618,9 @@ function ProductionRegister() {
                               type="button"
                               disabled={!perms.canApproveProduction}
                               onClick={() => transitionProductionStatus(run.id, 'posted')}
-                              className="text-xs font-semibold text-[var(--erp-success)] hover:underline cursor-pointer disabled:opacity-40"
+                              className={primaryBtnClass}
                             >
-                              Approve &amp; Post
+                              Approve &amp; post
                             </button>
                           )}
                           {run.status === 'posted' && perms.canApproveProduction && <ReverseProductionButton run={run} />}

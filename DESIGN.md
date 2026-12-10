@@ -66,3 +66,9 @@ Disclose progress only when the application has meaningful work to report. Resea
 Support reduced motion with stable state changes and keep text, focus, and interaction outcomes available regardless of animation. Use native scrolling for inertia and boundaries. Keep morphing and scroll-linked effects for contexts where they clarify continuity and the regular reading order still works. [WCAG animation from interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html)
 
 Fitts's law motivates generous control sizes and placement close to the work. The Doherty threshold informs the feedback target. The Von Restorff effect motivates selective emphasis. The peak-end rule motivates clear, retrievable confirmation at the end of a posting. [Fitts's law](https://lawsofux.com/fittss-law/) · [Doherty threshold](https://lawsofux.com/doherty-threshold/) · [Von Restorff effect](https://lawsofux.com/von-restorff-effect/) · [Peak-end rule](https://lawsofux.com/peak-end-rule/)
+
+### Register and chart notes
+
+- Production yield is shown as neutral stacked bars (accepted in fg-2, rejected in danger), not donuts.
+- Repeat row actions in registers (reverse, adjust rate, edit) are icon buttons. Only the one decision a row is waiting on (for example "Approve & post") is a text button.
+- Dialog sections (EntrySection) are flat, separated by a hairline rule, never nested cards.
