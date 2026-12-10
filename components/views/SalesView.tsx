@@ -7,7 +7,7 @@ import { CustomerPaymentsView } from './CustomerPaymentsView';
 import { useMemo, useState } from 'react';
 import {
   Truck,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { formatPKR } from '@/lib/erp-engine';
 import { invoiceBalance } from '@/lib/sales';
@@ -73,7 +73,7 @@ export function SalesView() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Code</th>
                   <th className="py-3 px-4 font-medium">Dealer</th>
@@ -83,7 +83,7 @@ export function SalesView() {
                   <th className="py-3 px-5 font-medium text-right">Overdue</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {dealers.map((d) => {
                   const aging = agedBalances(data.salesInvoices.filter(invoice => invoice.dealerId === d.id && invoice.status === 'posted'), activity.get(d.id) ?? [], today);
                   const overdue = aging.upTo30 + aging.over30;
@@ -91,21 +91,21 @@ export function SalesView() {
                   <tr key={d.id}>
                     <td className="py-3 px-5 font-mono text-xs font-semibold">{d.code}</td>
                     <td className="py-3 px-4">
-                      <div className="font-medium text-[#111114] dark:text-white">{d.name}</div>
-                      <div className="text-[11px] text-[#8A8A96]">
+                      <div className="font-medium text-fg dark:text-white">{d.name}</div>
+                      <div className="text-[11px] text-fg-4">
                         {d.city} · {d.phone}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                    <td className="py-3 px-4 text-xs text-fg-2 dark:text-fg-3">
                       {d.territory}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
+                    <td className="py-3 px-4 text-right tabular-nums text-xs">
                       {formatPKR(d.creditLimit)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold">
+                    <td className="py-3 px-4 text-right tabular-nums text-xs font-semibold">
                       {formatPKR(aging.total)}
                     </td>
-                    <td className="py-3 px-5 text-right font-mono tabular-nums text-xs">
+                    <td className="py-3 px-5 text-right tabular-nums text-xs">
                       {overdue > 0 ? (
                         <span className="text-[var(--erp-danger)] font-semibold">
                           {formatPKR(overdue)}
@@ -141,7 +141,7 @@ export function SalesView() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Dispatch number</th>
                   <th className="py-3 px-4 font-medium">Customer and invoice</th>
@@ -151,7 +151,7 @@ export function SalesView() {
                   <th className="py-3 px-5 font-medium text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {data.dispatches.filter(dsp => !data.salesInvoices.some(invoice => invoice.invoiceNumber === dsp.invoiceNumber && invoice.voidedDate)).map((dsp) => {
                   const dealer = dealersById[dsp.dealerId];
                   const invoice = data.salesInvoices.find(entry => entry.invoiceNumber === dsp.invoiceNumber);
@@ -161,18 +161,18 @@ export function SalesView() {
                     <tr key={dsp.id}>
                       <td className="py-3 px-5">
                         <div className="font-mono text-xs font-semibold">{dsp.dispatchNumber}</div>
-                        <div className="text-[11px] text-[#8A8A96]">{dsp.date}</div>
+                        <div className="text-[11px] text-fg-4">{dsp.date}</div>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-medium text-[#111114] dark:text-white text-xs">
+                        <div className="font-medium text-fg dark:text-white text-xs">
                           {dealer?.name}
                         </div>
                         <div className="text-[11px] font-mono text-[var(--accent-ink)]">
                           {dsp.invoiceNumber} · {dealer?.city}
                         </div>
-                        {dsp.driverName && <div className="text-xs text-[#52525B] dark:text-[#A1A1AA]">Driver: {dsp.driverName}</div>}
+                        {dsp.driverName && <div className="text-xs text-fg-2 dark:text-fg-3">Driver: {dsp.driverName}</div>}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-xs">
+                      <td className="py-3 px-3 text-right tabular-nums font-semibold text-xs">
                         {invoice?.lines.reduce((sum, line) => sum + line.qty, 0) ?? '—'}
                       </td>
                       <td className="py-3 px-4">
@@ -184,7 +184,7 @@ export function SalesView() {
                               placeholder="Vehicle number"
                               value={veh}
                               onChange={(e) => setVehicleMap((m) => ({ ...m, [dsp.id]: e.target.value }))}
-                              className="w-36 rounded-lg bg-[#F8F8FA] dark:bg-[#1B1D26] border border-[#E4E4E9] dark:border-[#2C2F3C] px-2 py-1 text-xs"
+                              className="w-36 rounded-lg bg-surface-2 dark:bg-surface-2 border border-line dark:border-line px-2 py-1 text-xs"
                             />
                             <input
                               type="text"
@@ -192,13 +192,13 @@ export function SalesView() {
                               placeholder="Receipt number"
                               value={blt}
                               onChange={(e) => setBiltyMap((m) => ({ ...m, [dsp.id]: e.target.value }))}
-                              className="w-28 rounded-lg bg-[#F8F8FA] dark:bg-[#1B1D26] border border-[#E4E4E9] dark:border-[#2C2F3C] px-2 py-1 text-xs font-mono"
+                              className="w-28 rounded-lg bg-surface-2 dark:bg-surface-2 border border-line dark:border-line px-2 py-1 text-xs font-mono"
                             />
                           </div>
                         ) : (
                           <div className="text-xs">
                             <div>{dsp.vehicleNumber}</div>
-                            <div className="font-mono text-[11px] text-[#8A8A96]">{dsp.biltyNumber}</div>
+                            <div className="font-mono text-[11px] text-fg-4">{dsp.biltyNumber}</div>
                           </div>
                         )}
                       </td>
@@ -226,7 +226,7 @@ export function SalesView() {
                           </button>
                         )}
                         {dsp.status === 'delivered' && (
-                          <span className="text-xs text-[#8A8A96]">Completed</span>
+                          <span className="text-xs text-fg-4">Completed</span>
                         )}
                       </td>
                     </tr>

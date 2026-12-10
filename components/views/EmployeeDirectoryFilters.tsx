@@ -1,6 +1,6 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { Search } from '@/components/ui/icons';
 import { inputClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { EMPLOYEE_DEPARTMENTS } from '@/lib/employee-records';

@@ -11,7 +11,7 @@ import {
   ArrowLeft,
   Layers,
   Plus,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { inventoryValue } from '@/lib/inventory-cost';
 import { useErp } from '@/lib/erp-store';
 import {
@@ -109,12 +109,12 @@ export function CatalogView() {
             </button>
             <div>
               <div className="flex items-center gap-2.5">
-                <h1 className="text-[20px] font-semibold text-[#111114] dark:text-white">
+                <h1 className="text-[20px] font-semibold text-fg dark:text-white">
                   {activeItem.name}
                 </h1>
                 <StatusLabel status={activeItem.status} />
               </div>
-              <div className="text-xs text-[#71717A] mt-0.5 flex items-center gap-2 font-mono">
+              <div className="text-xs text-fg-3 mt-0.5 flex items-center gap-2 font-mono">
                 <span>{activeItem.sku}</span>
                 <span>·</span>
                 <span className="font-sans">{ITEM_KINDS[itemKind(activeItem)].label}</span>
@@ -167,36 +167,36 @@ export function CatalogView() {
         {detailTab === 'overview' && (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Card className="p-4">
-              <div className="text-xs text-[#71717A]">On-Hand Quantity</div>
-              <div className="text-xl font-mono font-semibold mt-1 tabular-nums text-[#111114] dark:text-white">
+              <div className="text-xs text-fg-3">On-Hand Quantity</div>
+              <div className="text-xl font-semibold mt-1 tabular-nums text-fg dark:text-white">
                 {formatQty(activeItem.onHand, activeItem.baseUnit)}
               </div>
-              <div className="text-[11px] text-[#8A8A96] mt-1">
+              <div className="text-[11px] text-fg-4 mt-1">
                 Reorder Level: {formatQty(activeItem.reorderLevel, activeItem.baseUnit)}
               </div>
             </Card>
             <Card className="p-4">
-              <div className="text-xs text-[#71717A]">Weighted Average Cost</div>
-              <div className="text-xl font-mono font-semibold mt-1 tabular-nums text-[#111114] dark:text-white">
+              <div className="text-xs text-fg-3">Weighted Average Cost</div>
+              <div className="text-xl font-semibold mt-1 tabular-nums text-fg dark:text-white">
                 {perms.canViewUnitCosts ? formatPKR(activeItem.weightedAvgCost) : 'Restricted'}
               </div>
-              <div className="text-[11px] text-[#8A8A96] mt-1">Per {activeItem.baseUnit}</div>
+              <div className="text-[11px] text-fg-4 mt-1">Per {activeItem.baseUnit}</div>
             </Card>
             <Card className="p-4">
-              <div className="text-xs text-[#71717A]">Current Valuation</div>
-              <div className="text-xl font-mono font-semibold mt-1 tabular-nums text-[var(--accent-ink)]">
+              <div className="text-xs text-fg-3">Current Valuation</div>
+              <div className="text-xl font-semibold mt-1 tabular-nums text-[var(--accent-ink)]">
                 {perms.canViewUnitCosts
                   ? formatPKR(inventoryValue(activeItem))
                   : 'Restricted'}
               </div>
-              <div className="text-xs text-[#8A8A96] mt-1">Based on stock movements</div>
+              <div className="text-xs text-fg-4 mt-1">Based on stock movements</div>
             </Card>
             <Card className="p-4">
-              <div className="text-xs text-[#71717A]">Manufacturing Role</div>
-              <div className="text-sm font-semibold mt-1.5 text-[#111114] dark:text-white">
+              <div className="text-xs text-fg-3">Manufacturing Role</div>
+              <div className="text-sm font-semibold mt-1.5 text-fg dark:text-white">
                 {ITEM_KINDS[itemKind(activeItem)].label}
               </div>
-              <div className="text-[11px] text-[#8A8A96] mt-1">
+              <div className="text-[11px] text-fg-4 mt-1">
                 {activeItem.specNote ?? 'Standard GMS catalog item'}
               </div>
             </Card>
@@ -215,7 +215,7 @@ export function CatalogView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                     <tr>
                       <th className="py-2.5 px-5 font-medium">Date</th>
                       <th className="py-2.5 px-4 font-medium">Source Doc</th>
@@ -225,11 +225,11 @@ export function CatalogView() {
                       <th className="py-2.5 px-5 font-medium">Notes</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+                  <tbody className="divide-y divide-line dark:divide-line">
                     {itemMovements.map((mv) => (
                       <tr key={mv.id}>
-                        <td className="py-3 px-5 font-mono text-xs text-[#71717A]">{mv.date}</td>
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#111114] dark:text-white">
+                        <td className="py-3 px-5 font-mono text-xs text-fg-3">{mv.date}</td>
+                        <td className="py-3 px-4 font-mono text-xs font-semibold text-fg dark:text-white">
                           {mv.sourceRef}
                         </td>
                         <td className="py-3 px-4 text-xs font-medium">
@@ -243,13 +243,13 @@ export function CatalogView() {
                             {mv.direction === 'in' ? '+ Stock In' : '− Stock Out'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold whitespace-nowrap">
+                        <td className="py-3 px-4 text-right tabular-nums text-xs font-semibold whitespace-nowrap">
                           {formatQty(mv.quantity, mv.unit)}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs whitespace-nowrap">
+                        <td className="py-3 px-4 text-right tabular-nums text-xs whitespace-nowrap">
                           {perms.canViewUnitCosts ? formatPKR(mv.unitCost) : '—'}
                         </td>
-                        <td className="py-3 px-5 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                        <td className="py-3 px-5 text-xs text-fg-2 dark:text-fg-3">
                           {mv.notes}
                         </td>
                       </tr>
@@ -273,7 +273,7 @@ export function CatalogView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                     <tr>
                       <th className="py-2.5 px-5 font-medium">Recipe code</th>
                       <th className="py-2.5 px-4 font-medium">Parent Product</th>
@@ -282,7 +282,7 @@ export function CatalogView() {
                       <th className="py-2.5 px-5 font-medium">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+                  <tbody className="divide-y divide-line dark:divide-line">
                     {whereUsedBoms.map((bom) => {
                       const parent = itemsById[bom.parentItemId];
                       const line = bom.lines.find((l) => l.componentItemId === activeItem.id);
@@ -291,13 +291,13 @@ export function CatalogView() {
                           <td className="py-3 px-5 font-mono text-xs font-semibold">
                             {bom.code} ({bom.revision})
                           </td>
-                          <td className="py-3 px-4 font-medium text-[#111114] dark:text-white">
+                          <td className="py-3 px-4 font-medium text-fg dark:text-white">
                             {parent?.name}
                           </td>
-                          <td className="py-3 px-4 text-xs text-[#71717A]">
+                          <td className="py-3 px-4 text-xs text-fg-3">
                             {bom.level === 1 ? 'Level 1 · Winding' : 'Level 2 · Assembly'}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
+                          <td className="py-3 px-4 text-right tabular-nums text-xs">
                             {line?.qtyPerParent} {line?.unit}
                           </td>
                           <td className="py-3 px-5">
@@ -374,7 +374,7 @@ export function CatalogView() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">SKU</th>
                   <th className="py-3 px-4 font-medium">Item Name &amp; Role</th>
@@ -388,15 +388,15 @@ export function CatalogView() {
                   <th className="py-3 px-5 font-medium text-right">Inspect</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {filteredItems.map((item) => {
                   const isLow = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
                   return (
                     <tr
                       key={item.id}
-                      className="hover:bg-[#FAFAFC] dark:hover:bg-[#181A22] transition-colors"
+                      className="hover:bg-surface-2 dark:hover:bg-surface transition-colors"
                     >
-                      <td className="py-3 px-5 font-mono text-xs font-semibold text-[#111114] dark:text-white whitespace-nowrap">
+                      <td className="py-3 px-5 font-mono text-xs font-semibold text-fg dark:text-white whitespace-nowrap">
                         {item.sku}
                       </td>
                       <td className="py-3 px-4">
@@ -406,24 +406,24 @@ export function CatalogView() {
                             setDetailTab('overview');
                             navigate('catalog', 'items', { selectedId: item.id });
                           }}
-                          className="text-left font-medium text-[#111114] dark:text-white hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
+                          className="text-left font-medium text-fg dark:text-white hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
                         >
                           {item.name}
                         </button>
-                        <div className="text-[11px] text-[#8A8A96]">{ITEM_KINDS[itemKind(item)].label}</div>
+                        <div className="text-[11px] text-fg-4">{ITEM_KINDS[itemKind(item)].label}</div>
                       </td>
-                      <td className="py-3 px-4 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                      <td className="py-3 px-4 text-xs text-fg-2 dark:text-fg-3">
                         {item.category}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                      <td className="py-3 px-3 font-mono text-xs text-fg-2 dark:text-fg-3">
                         {item.baseUnit}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
+                      <td className="py-3 px-4 text-right tabular-nums text-xs">
                         <span
                           className={
                             isLow
                               ? 'font-semibold text-[var(--erp-danger)]'
-                              : 'text-[#111114] dark:text-white font-semibold'
+                              : 'text-fg dark:text-white font-semibold'
                           }
                         >
                           {formatQty(item.onHand)}
@@ -431,7 +431,7 @@ export function CatalogView() {
                         {isLow && <div className="text-xs text-[var(--erp-danger)]">Reorder at {item.reorderLevel}</div>}
                       </td>
                       {perms.canViewUnitCosts && (
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#111114] dark:text-white">
+                        <td className="py-3 px-4 text-right tabular-nums text-xs text-fg dark:text-white">
                           {formatPKR(item.weightedAvgCost)}
                         </td>
                       )}

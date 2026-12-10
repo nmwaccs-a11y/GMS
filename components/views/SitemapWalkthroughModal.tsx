@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, CheckCircle2, Circle, Compass } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Circle, Compass } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION } from '@/components/shell/nav-config';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
@@ -118,19 +118,19 @@ export function SitemapWalkthroughModals() {
             return (
               <div
                 key={s.key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EBEBF0] bg-[#FAFAFC] p-3.5 dark:border-[#252734] dark:bg-[#191B23]"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 p-3.5 dark:border-line dark:bg-surface"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   {done ? (
                     <CheckCircle2 className="w-5 h-5 text-[var(--erp-success)] shrink-0 mt-0.5" />
                   ) : (
-                    <Circle className="w-5 h-5 text-[#9CA3AF] shrink-0 mt-0.5" />
+                    <Circle className="w-5 h-5 text-fg-4 shrink-0 mt-0.5" />
                   )}
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#111114] dark:text-white">
+                    <div className="text-sm font-semibold text-fg dark:text-white">
                       {s.step}. {s.title}
                     </div>
-                    <div className="mt-0.5 text-sm text-[#52525B] dark:text-[#A1A1AA]">
+                    <div className="mt-0.5 text-sm text-fg-2 dark:text-fg-3">
                       {s.detail}
                     </div>
                   </div>
@@ -166,7 +166,7 @@ export function SitemapWalkthroughModals() {
             return (
               <div
                 key={group.id}
-                className="rounded-xl border border-[#EBEBF0] dark:border-[#262833] p-3.5 bg-[#FAFAFC] dark:bg-[#181A22] flex flex-col"
+                className="rounded-xl border border-line dark:border-line p-3.5 bg-surface-2 dark:bg-surface flex flex-col"
               >
                 <button
                   type="button"
@@ -174,7 +174,7 @@ export function SitemapWalkthroughModals() {
                     setSitemapOpen(false);
                     navigate(group.id, group.defaultSubpage);
                   }}
-                  className="flex items-center gap-2 text-left font-semibold text-sm text-[#111114] dark:text-white hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
+                  className="flex items-center gap-2 text-left font-semibold text-sm text-fg dark:text-white hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
                 >
                   <Icon className="w-4 h-4 shrink-0 text-[var(--accent-ink)]" />
                   <span>
@@ -190,7 +190,7 @@ export function SitemapWalkthroughModals() {
                           setSitemapOpen(false);
                           navigate(group.id, child.id);
                         }}
-                        className="flex w-full cursor-pointer items-center justify-between gap-1 rounded py-1.5 text-left text-sm text-[#52525B] hover:text-[#111114] dark:text-[#A1A1AA] dark:hover:text-white"
+                        className="flex w-full cursor-pointer items-center justify-between gap-1 rounded py-1.5 text-left text-sm text-fg-2 hover:text-fg dark:text-fg-3 dark:hover:text-white"
                       >
                         <span>{child.label}</span>
                         <ArrowRight className="w-3 h-3 opacity-50 shrink-0" />
@@ -201,7 +201,7 @@ export function SitemapWalkthroughModals() {
             );
           })}
         </div>
-        <div className="mt-5 flex justify-end border-t border-[#EBEBF0] pt-4 dark:border-[#242630]">
+        <div className="mt-5 flex justify-end border-t border-line pt-4 dark:border-line">
           <button
             type="button"
             onClick={() => {

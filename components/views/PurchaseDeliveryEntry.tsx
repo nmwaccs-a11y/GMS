@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from '@/components/ui/icons';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { isPurchasable, itemKind, quantityStep, validQuantity } from '@/lib/item-master';

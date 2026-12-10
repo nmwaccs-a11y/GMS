@@ -8,7 +8,7 @@ GMS operators need to find a record quickly, understand whether it needs attenti
 | --- | --- | --- |
 | Apple | Motion communicates status, feedback, and where an action came from. Keep it optional where it is decorative. | The selected sidebar indicator moves between sections, the search overlay opens from its input, and KPI values enter briefly. [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/motion) |
 | Notion | Linked databases let teams organize several focused views of the same underlying records. | Prioritize the exception queue and next actions. Give stock and production shortcuts direct links into their operational views. [Notion linked databases](https://www.notion.com/help/guides/using-linked-databases) |
-| MUJI | Simplify forms and surfaces so their function is immediately apparent. | Warm backgrounds, quiet borders, limited decoration, and semantic accents. [MUJI design philosophy](https://www.muji.com/sg/about) |
+| MUJI | Simplify forms and surfaces so their function is immediately apparent. | Neutral grounds, quiet hairline borders, limited decoration, and semantic accents. [MUJI design philosophy](https://www.muji.com/sg/about) |
 | Linear | Clarify hierarchy, align visual details, and preserve fast keyboard navigation in a dense work tool. | A compact sidebar with named workflow groups, visible selection, and a global search shortcut. [Linear's UI redesign](https://linear.app/now/how-we-redesigned-the-linear-ui) |
 | Pentagram | Use type hierarchy and composition to distinguish editorial context from supporting detail. | A prominent workspace title, sentence-case labels, and aligned figures with clear units. [Pentagram portfolio](https://www.pentagram.com/) |
 | Stripe | Lead with a clear proposition and action. Use the product illustration to explain the workflow. | The welcome page pairs a direct headline and workspace link with a factory-to-finance workflow diagram. [Stripe homepage](https://stripe.com/) |
@@ -34,21 +34,32 @@ These are design decisions for GMS. The reference review used public documentati
 
 ## Visual system
 
-| Role | Design token or rule |
-| --- | --- |
-| Workspace | Warm neutral surface `#f8f7f3` |
-| Sidebar | Oat surface `#f1efe8` with a visible boundary |
-| Action and selection | Pine accent `#24594f` on light surfaces |
-| Status | Semantic text and icons using the existing success, warning, and danger tokens |
-| Dark theme | Equivalent semantic roles on neutral dark surfaces |
-| Type | Use the app's IBM Plex Sans for interface labels and JetBrains Mono where identifiers benefit from a monospace face. Use tabular figures for comparable totals. |
-| Layout | Keep regular gaps between sibling elements, larger gaps between sections, and enough space around high-frequency actions. Reflow KPI cards as the viewport narrows. |
+Direction: the category standard executed precisely, with Linear as the craft bar (chosen December 2026). Restrained neutrals, one iris accent, hairline borders, and dense but readable type. The app should feel like a calm, fast tool, not a themed dashboard.
 
-Use existing CSS custom properties in the application. Avoid placing raw hex colors in individual views. For new UI, check text contrast and visible focus in both themes. Aim for 44 CSS pixel touch targets on top-level controls and follow WCAG's minimum target-size requirements and exceptions for compact controls. [WCAG 2.2 target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+| Role | Token (CSS variable / Tailwind colour) | Light | Dark |
+| --- | --- | --- | --- |
+| Window chrome and sidebar | `--erp-workspace`, `--erp-navigation` / `bg-canvas`, `bg-chrome` | `#f4f4f6` | `#0b0b0e` |
+| Workspace panel, cards | `--erp-surface` / `bg-surface` | `#ffffff` | `#131317` |
+| Subtle fill, table heading | `--surface-2` / `bg-surface-2` | `#fafafb` | `#17171c` |
+| Hover and track fill | `--surface-3` / `bg-surface-3` | `#f1f1f4` | `#1f1f26` |
+| Hairline / strong border | `--erp-card-border`, `--line-strong` / `border-line`, `border-line-strong` | `#e7e7eb`, `#d9d9df` | `#25252d`, `#34343d` |
+| Text: primary to faint | `--fg`, `--fg-2`, `--fg-3`, `--fg-4` / `text-fg` … `text-fg-4` | `#1b1b21` … `#73737f` | `#ededf1` … `#8a8a96` |
+| Accent (primary action, selection, focus) | `--accent-fill`, `--accent-ink`, `--accent-soft` / `bg-accent`, `text-accent-ink`, `bg-accent-soft` | `#5b5bd6`, `#4343b5`, `#eeeefd` | `#5b5bd6`, `#b4b4ff`, `#1f1f3d` |
+| Status | `success`, `warning`, `danger` (+ `-soft`) | `#18794e`, `#9a4f00`, `#c62a32` | `#4cc38a`, `#f0a830`, `#ff6b72` |
+| Inverse (tooltips, toasts) | `--inverse` / `bg-inverse` | `#1b1b21` | `#2c2c35` |
+
+- **Never write raw hex in views.** Use the Tailwind colour tokens above; they follow the theme, so a `dark:` colour override is rarely needed.
+- **Type:** Inter Variable (self-hosted, `app/fonts/inter-latin-wght.woff2`) for all UI, 13px for controls and table cells, 22px semibold page titles, tabular figures for every comparable number. JetBrains Mono only for identifiers (SKUs, batch, voucher and journal numbers), never for amounts.
+- **Layout:** the sidebar sits on the window chrome; the workspace is one raised, rounded panel (`--panel-shadow`) with a sticky, translucent 48px header carrying breadcrumbs, search (⌘K), alerts and the role switcher. Group related figures in one divided strip rather than separate floating cards. Section panels use a 13px semibold title row above a hairline.
+- **Controls:** buttons are 36px (`h-9`) with 8px radius; the primary button is the iris fill with an inner highlight; secondary is a hairline surface button. Tabs are a segmented control with a sliding surface indicator. Status is a soft tinted badge with an icon and a word, never colour alone.
+- **Icons:** Phosphor, imported only through `components/ui/icons.tsx`. Concept icons render duotone; small utility glyphs (check, close, carets, arrows, plus) render bold. Inactive navigation icons use the regular weight and become duotone in the accent when selected.
+- **Browser surfaces:** themed selection, caret, focus ring (accent, 2px, offset), field focus ring (3px accent tint), thin neutral scrollbars.
+
+Check text contrast and visible focus in both themes for new UI. Aim for generous targets on top-level controls and follow WCAG's minimum target-size requirements for compact ones. [WCAG 2.2 target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 
 ## Motion and feedback
 
-The [GMS ERP design skill](.agents/skills/gms-erp-design/SKILL.md) defines when to use all 18 principles. Keep normal feedback immediate, with short press or fade effects around 100–160 ms and entry effects around 180–240 ms. Treat those as application budgets. The dashboard reveals exact formatted values and keeps all links usable during entry. The lazy workspace skeleton preserves page structure while a view loads.
+The [GMS ERP design skill](.agents/skills/gms-erp-design/SKILL.md) defines when to use all 18 principles. Keep normal feedback immediate, with short press or fade effects around 100–160 ms and entry effects around 180–280 ms on a strong ease-out (`--ease-out-quint`, `cubic-bezier(0.23, 1, 0.32, 1)`). Presses scale to 0.97; selection indicators (sidebar, tabs) slide on a spring; pages enter with a 4px rise and a short blur; dialogs, popovers and toasts scale in from their origin. Treat those as application budgets. The dashboard reveals exact formatted values and keeps all links usable during entry. The lazy workspace skeleton preserves page structure while a view loads.
 
 Disclose progress only when the application has meaningful work to report. Research on operational transparency used waiting experiences in consumer services. The application here is to show real stages during longer ERP jobs and return results as soon as they are ready. [Buell and Norton, The Labor Illusion](https://doi.org/10.1287/mnsc.1110.1376)
 

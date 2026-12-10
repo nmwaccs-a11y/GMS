@@ -1,6 +1,6 @@
 'use client';
 
-import { Pencil } from 'lucide-react';
+import { Pencil } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { IconAction } from '@/components/ui/IconAction';
 import { purchaseReceiptLinePermissions, type ReceiptLineChange } from '@/lib/entry-edits';

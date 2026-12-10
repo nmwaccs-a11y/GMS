@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus } from '@/components/ui/icons';
 import { Card, EmptyState, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';

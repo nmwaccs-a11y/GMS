@@ -3,7 +3,7 @@
 import { EditRegisterButton } from './EditRegisterButton';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } from '@/components/ui/icons';
 import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown, fieldControlClass } from '@/components/ui/SearchableDropdown';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
@@ -15,7 +15,7 @@ import { purchaseMoney } from '@/lib/print-purchase';
 import { cn } from '@/lib/utils';
 import { ProcurementDate } from './ProcurementControls';
 
-const muted = 'text-sm text-[#62626B] dark:text-[#A1A1AA]';
+const muted = 'text-sm text-fg-3 dark:text-fg-3';
 const increase = 'text-[var(--erp-success)]';
 const decrease = 'text-[var(--erp-danger)]';
 const historyPageSize = 8;
@@ -122,7 +122,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                   <input type="radio" name="direction" value={value} checked={direction === value} onChange={() => { setDirection(value); setPostAsOpening(false); }} className="mt-0.5 shrink-0 accent-[var(--accent-ink)]" />
                   <span className="min-w-0">
                     <span className={cn('flex items-center gap-1 font-semibold', tone)}><Icon className="size-4 shrink-0" aria-hidden="true" />{label}</span>
-                    <span className="mt-0.5 block text-xs text-[#62626B] dark:text-[#A1A1AA]">{hint}</span>
+                    <span className="mt-0.5 block text-xs text-fg-3 dark:text-fg-3">{hint}</span>
                   </span>
                 </label>
               ))}
@@ -172,7 +172,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
           </div>
           {history.length > 0 && <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-[#71717A]" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
               <input type="search" aria-label="Search adjustments" placeholder="Search item, reference, or reason"
                 value={search} onChange={event => { setSearch(event.target.value); setVisibleCount(historyPageSize); }} className={cn(fieldControlClass, 'pl-9')} />
             </div>
@@ -194,7 +194,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                   <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-[var(--erp-workspace)] sm:px-5 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0">
                       <span className="block wrap-break-word text-sm font-semibold">{adjustedItem?.name ?? move.itemId}</span>
-                      <span className="mt-1 flex flex-wrap gap-x-2 text-xs text-[#62626B] dark:text-[#A1A1AA]">
+                      <span className="mt-1 flex flex-wrap gap-x-2 text-xs text-fg-3 dark:text-fg-3">
                         <span className="font-medium">{move.sourceRef}</span>
                         {adjustedItem && <span>{adjustedItem.sku}</span>}
                         <time dateTime={move.date}>{dateFormat.format(new Date(move.date))}</time>
@@ -207,9 +207,9 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                           <span className="sr-only">{added ? 'Increase' : 'Reduction'} </span>
                           {added ? '+' : '−'}{formatQty(move.quantity, move.unit)}
                         </span>
-                        {canViewCost && <span className="mt-1 block text-[#62626B] dark:text-[#A1A1AA]">{purchaseMoney(move.totalValue)}</span>}
+                        {canViewCost && <span className="mt-1 block text-fg-3 dark:text-fg-3">{purchaseMoney(move.totalValue)}</span>}
                       </span>
-                      <ChevronDown className="size-4 shrink-0 text-[#71717A] group-open:rotate-180" aria-hidden="true" />
+                      <ChevronDown className="size-4 shrink-0 text-fg-3 group-open:rotate-180" aria-hidden="true" />
                     </span>
                   </summary>
                   <dl className="grid gap-2 px-4 pb-4 text-sm sm:px-5">

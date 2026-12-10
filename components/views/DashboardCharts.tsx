@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { Card, secondaryBtnClass } from '@/components/ui/Primitives';
 import { formatPKR, formatQty } from '@/lib/erp-engine';
 import type { ActivityDay, activityMonths } from '@/lib/dashboard-data';
@@ -47,12 +47,12 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
   ];
 
   return <section aria-label={sales ? 'Sales overview' : 'Production overview'}
-    className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-[#EBEBF0] bg-[#F7F7F8] p-4 dark:border-[#262833] dark:bg-[#191A21]">
+    className="flex min-w-0 flex-col justify-between gap-4 rounded-lg border border-line bg-surface-2 p-4">
     <div>
       <h3 className="text-sm font-semibold">{sales ? 'Sales overview' : 'Production overview'}</h3>
-      <p className="mt-2 text-xs text-[#62626B] dark:text-[#A1A1AA]">{sales ? 'Net sales' : 'Accepted output'}</p>
+      <p className="mt-2 text-xs text-fg-3 dark:text-fg-3">{sales ? 'Net sales' : 'Accepted output'}</p>
       <p className="mt-1 break-words text-xl font-semibold tabular-nums">{sales ? formatPKR(total, true) : formatQty(total, 'units')}</p>
-      {change !== undefined && <p className="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-[#62626B] dark:text-[#A1A1AA]">
+      {change !== undefined && <p className="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-fg-3 dark:text-fg-3">
         <span className={cn('inline-flex items-center gap-0.5 font-semibold tabular-nums',
           change > 0 && 'text-[var(--erp-success)]', change < 0 && 'text-[var(--erp-danger)]')}>
           {change > 0 ? <ArrowUpRight className="size-3" aria-hidden="true" /> : change < 0 ? <ArrowDownRight className="size-3" aria-hidden="true" /> : null}
@@ -62,9 +62,9 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
       </p>}
     </div>
     <figure aria-label={sales ? 'Weekly net sales' : 'Weekly accepted output'}>
-      <figcaption className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-xs text-[#62626B] dark:text-[#A1A1AA]">
+      <figcaption className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-xs text-fg-3 dark:text-fg-3">
         <span>Weekly totals</span>
-        <span className="font-semibold tabular-nums text-[#222226] dark:text-[#E4E4E7]">
+        <span className="font-semibold tabular-nums text-fg-2">
           {selectedWeek && weekAmount(selectedWeek.value)}
         </span>
       </figcaption>
@@ -89,12 +89,12 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
           </button>;
         })}
       </div>
-      <p className="mt-2 text-xs text-[#62626B] dark:text-[#A1A1AA]">Week starting on</p>
+      <p className="mt-2 text-xs text-fg-3 dark:text-fg-3">Week starting on</p>
     </figure>
-    <dl className="space-y-2 border-t border-[#E4E4E8] pt-3 text-xs dark:border-[#2B2D36]">
+    <dl className="space-y-2 border-t border-line pt-3 text-xs dark:border-line">
       {metrics.map(({ label, value }) => (
         <div key={label} className="flex justify-between gap-2">
-          <dt className="text-[#62626B] dark:text-[#A1A1AA]">{label}</dt>
+          <dt className="text-fg-3 dark:text-fg-3">{label}</dt>
           <dd className="text-right font-semibold tabular-nums">{value}</dd>
         </div>
       ))}
@@ -163,18 +163,18 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
     <Card className="min-w-0 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">Daily activity</h2>
-          <p className="text-sm text-[#62626B] dark:text-[#A1A1AA]">Darker cells show more activity. Select a day for details.</p>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Daily activity</h2>
+          <p className="mt-0.5 text-[13px] text-fg-3">Darker cells show more activity. Select a day for details.</p>
         </div>
         {canSeeSales && (
-          <div role="group" aria-label="Activity shown" className="flex gap-1 rounded-lg border border-[#EBEBF0] bg-[#F7F7F9] p-1 dark:border-[#262833] dark:bg-[#1C1D24]">
+          <div role="group" aria-label="Activity shown" className="flex gap-0.5 rounded-lg bg-surface-3 p-0.5">
             {(['sales', 'production'] as const).map((option) => (
               <button key={option} type="button" aria-pressed={metric === option} onClick={() => {
                 setSelectedMetric(option);
                 setPreview(null);
-              }} className={cn('rounded-md px-2.5 py-1 text-sm font-medium', metric === option
-                ? 'bg-[#111114] text-white dark:bg-[#E4E4E7] dark:text-[#111114]'
-                : 'text-[#52525B] hover:text-[#111114] dark:text-[#A1A1AA] dark:hover:text-white')}>
+              }} className={cn('h-7 rounded-md px-2.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150', metric === option
+                ? 'bg-surface text-fg shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]'
+                : 'text-fg-3 hover:text-fg')}>
                 {option === 'sales' ? 'Sales' : 'Production'}
               </button>
             ))}
@@ -193,7 +193,7 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
             <h3 className="mb-1.5 text-sm font-medium">{month.name}</h3>
             <div className={cn('grid grid-cols-7 gap-1 text-center', shownMonths.length === 1 && 'gap-1.5')}>
               {weekdays.map((weekday) => <span key={weekday} aria-hidden="true"
-                className={cn('pb-1 text-[11px] font-semibold text-[#52525B] dark:text-[#D4D4D8]', shownMonths.length === 1 && 'text-xs')}>{weekday}</span>)}
+                className={cn('pb-1 text-[11px] font-semibold text-fg-2 dark:text-fg-2', shownMonths.length === 1 && 'text-xs')}>{weekday}</span>)}
               {Array.from({ length: month.offset }, (_, index) => <span key={'empty-' + index} aria-hidden="true" />)}
               {month.days.map((day, index) => (
                 <button
@@ -232,21 +232,21 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
       </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EBEBF0] pt-3 dark:border-[#262833]">
-        <span className="inline-flex items-center gap-1.5 text-xs text-[#62626B] dark:text-[#A1A1AA]" aria-label="Activity scale from none to high">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 dark:border-line">
+        <span className="inline-flex items-center gap-1.5 text-xs text-fg-3 dark:text-fg-3" aria-label="Activity scale from none to high">
           Less {[0, 1, 2, 3, 4].map(level => <span key={level} data-level={level} aria-hidden="true" className={cn(styles.legendDot, 'size-2.5 rounded-xs')} />)} More
         </span>
         {metric === 'sales' ? (
-          <button type="button" onClick={onOpenSales} className="inline-flex items-center gap-1 rounded text-sm font-medium text-[var(--accent-ink)] hover:underline">
-            View invoices <ArrowRight className="size-4" aria-hidden="true" />
+          <button type="button" onClick={onOpenSales} className="inline-flex items-center gap-1 rounded text-[13px] font-medium text-accent-ink hover:underline">
+            View invoices <ArrowRight className="size-3.5" aria-hidden="true" />
           </button>
-        ) : <span className="text-xs text-[#62626B] dark:text-[#A1A1AA]">Accepted motors and fans</span>}
+        ) : <span className="text-xs text-fg-3 dark:text-fg-3">Accepted motors and fans</span>}
       </div>
       {pageCount > 1 && <div className="mt-3 flex items-center justify-between gap-2">
         <button type="button" aria-label="Previous months" className={secondaryBtnClass} disabled={pageIndex === 0} onClick={() => movePage(-1)}>
           <ChevronLeft className="size-4" aria-hidden="true" />
         </button>
-        <span role="status" className="text-center text-xs text-[#62626B] dark:text-[#A1A1AA]">
+        <span role="status" className="text-center text-xs text-fg-3 dark:text-fg-3">
           Months {pageIndex * 3 + 1}–{pageIndex * 3 + shownMonths.length} of {months.length}
         </span>
         <button type="button" aria-label="Next months" className={secondaryBtnClass} disabled={pageIndex + 1 === pageCount} onClick={() => movePage(1)}>
@@ -255,11 +255,11 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
       </div>}
 
       {preview && (
-        <div key={preview.day.date} role="tooltip" id={tooltipId} className={cn(styles.activityTooltip, 'pointer-events-none fixed z-[60] rounded-lg border border-[#D4D4D8] bg-[#111114] px-3 py-2 text-xs text-white shadow-lg dark:border-[#3F3F46]', preview.above && '-translate-y-full')}
+        <div key={preview.day.date} role="tooltip" id={tooltipId} className={cn(styles.activityTooltip, 'pointer-events-none fixed z-[60] rounded-lg border border-line-strong bg-inverse px-3 py-2 text-xs text-white shadow-lg dark:border-line-strong', preview.above && '-translate-y-full')}
           style={{ left: preview.left, top: preview.top, width: preview.width }}>
           <div className="font-semibold">{preview.day.label}</div>
           {canSeeSales && <div className="mt-1 tabular-nums">{formatPKR(preview.day.sales)} net sales · {preview.day.invoices} {preview.day.invoices === 1 ? 'invoice' : 'invoices'}</div>}
-          <div className="mt-0.5 tabular-nums text-[#D4D4D8]">{formatQty(preview.day.motors)} motors · {formatQty(preview.day.fans)} finished fans</div>
+          <div className="mt-0.5 tabular-nums text-fg-2">{formatQty(preview.day.motors)} motors · {formatQty(preview.day.fans)} finished fans</div>
         </div>
       )}
     </Card>
@@ -280,11 +280,11 @@ export function ProductionChart({ production, onOpen }: { production: Production
   return (
     <Card className="flex min-w-0 flex-col p-4 sm:p-5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
-        <h2 className="text-lg font-semibold">Production output</h2>
-        <button type="button" onClick={onOpen} className="inline-flex items-center gap-1 self-start rounded py-0.5 text-sm font-medium text-[var(--accent-ink)]">
-          View batches <ArrowRight className="size-4" aria-hidden="true" />
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Production output</h2>
+        <button type="button" onClick={onOpen} className="inline-flex items-center gap-1 self-start rounded py-0.5 text-[13px] font-medium text-accent-ink hover:underline">
+          View batches <ArrowRight className="size-3.5" aria-hidden="true" />
         </button>
-        <p className="col-span-2 text-sm text-[#62626B] dark:text-[#A1A1AA]">Accepted and rejected units from posted batches</p>
+        <p className="col-span-2 mt-0.5 text-[13px] text-fg-3">Accepted and rejected units from posted batches</p>
       </div>
 
       {hasOutput ? (
@@ -329,17 +329,17 @@ export function ProductionChart({ production, onOpen }: { production: Production
                       </span>}
                     </span>
                     <span className="block text-sm font-semibold">{label}</span>
-                    <span className="mt-0.5 block text-xs text-[#62626B] dark:text-[#A1A1AA]">{formatQty(total)} units processed</span>
+                    <span className="mt-0.5 block text-xs text-fg-3 dark:text-fg-3">{formatQty(total)} units processed</span>
                     <span className="mt-2 flex flex-wrap justify-center gap-x-2.5 gap-y-1 text-xs font-medium tabular-nums">
                       <span className={styles.productionAcceptedText}>{formatQty(accepted)} accepted</span>
-                      <span className={rejected ? 'text-[var(--erp-danger)]' : 'text-[#62626B] dark:text-[#A1A1AA]'}>{formatQty(rejected)} rejected</span>
+                      <span className={rejected ? 'text-[var(--erp-danger)]' : 'text-fg-3 dark:text-fg-3'}>{formatQty(rejected)} rejected</span>
                     </span>
                   </button>
                 </li>
               );
             })}
           </ul>
-          <figcaption className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-[#EBEBF0] pt-3 text-xs text-[#62626B] dark:border-[#2B2D36] dark:text-[#A1A1AA]">
+          <figcaption className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-fg-3 dark:border-line dark:text-fg-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-flex gap-0.5" aria-hidden="true">
                 {production.map(({ stage }) => (
@@ -351,7 +351,7 @@ export function ProductionChart({ production, onOpen }: { production: Production
           </figcaption>
         </figure>
       ) : (
-        <p className="mt-4 rounded-xl bg-[#F7F7F9] p-4 text-sm text-[#62626B] dark:bg-[#1C1D24] dark:text-[#A1A1AA]">No posted production batches in this period.</p>
+        <p className="mt-4 rounded-xl bg-surface-2 p-4 text-sm text-fg-3 dark:bg-surface-2 dark:text-fg-3">No posted production batches in this period.</p>
       )}
     </Card>
   );

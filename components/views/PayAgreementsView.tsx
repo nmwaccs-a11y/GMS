@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { Banknote, CalendarClock, Pencil } from 'lucide-react';
+import { Banknote, CalendarClock, Pencil } from '@/components/ui/icons';
 import { Card, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -89,7 +89,7 @@ function PayAgreementDialog({ employee, onClose }: { employee: Employee; onClose
   return <PayrollConfigDialog formId={id} title="Edit pay agreement" subtitle={employee.name + ' · ' + employee.department}
     saveLabel="Save pay agreement" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Agreement preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-[#17181d]">
+      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
         <p className="text-xs text-[var(--erp-chart-caption)]">Base rate</p>
         <p className="mt-1 break-words text-2xl font-semibold tabular-nums">{validRate ? formatPayRate(proposedRate) : '—'}</p>
         <p className="text-sm text-[var(--erp-chart-caption)]">{earningBasis[method]}</p>

@@ -3,7 +3,7 @@
 import { EditRegisterButton } from './EditRegisterButton';
 
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeftRight, Calculator, Layers3, Recycle, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Calculator, Layers3, Recycle, SlidersHorizontal } from '@/components/ui/icons';
 import { adjustedMovementCost } from '@/lib/cost-adjustments';
 import { costTotal, inventoryValue } from '@/lib/inventory-cost';
 import { ReversePostingButton } from './ReversePostingButton';
@@ -40,7 +40,7 @@ const sourceLabels: Record<MovementSource, string> = {
 const partySources: ReadonlySet<MovementSource> = new Set(['goods_receipt', 'purchase_return', 'sales_invoice', 'sales_return']);
 const movementOptions = [{ value: 'all', label: 'All movement types' }, { value: 'party', label: 'Supplier and customer movements' },
   ...Object.entries(sourceLabels).map(([value, label]) => ({ value, label }))];
-const muted = 'text-sm text-[#62626B] dark:text-[#A1A1AA]';
+const muted = 'text-sm text-fg-3 dark:text-fg-3';
 
 const isLow = (item: CatalogItem) => item.reorderLevel > 0 && availableStock(item) <= item.reorderLevel;
 const stockLocation = (item: CatalogItem) => item.profile?.location ?? ITEM_KINDS[itemKind(item)].location;
@@ -54,13 +54,13 @@ function InventoryTable({ columns, rows, empty, footer }: {
   if (!rows.length) return <EmptyState title={empty} description="Try clearing the search or changing the filter." />;
   return <div className="overflow-x-auto">
     <table className="w-full text-left tabular-nums">
-      <thead className="border-b border-[#EBEBF0] bg-[#FAFAFC] text-[#62626B] dark:border-[#242630] dark:bg-[#181A22] dark:text-[#A1A1AA]">
+      <thead className="border-b border-line bg-surface-2 text-fg-3 dark:border-line dark:bg-surface dark:text-fg-3">
         <tr>{columns.map(column => <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{column}</th>)}</tr>
       </thead>
-      <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+      <tbody className="divide-y divide-line dark:divide-line">
         {rows.map(row => <tr key={row.id}>{row.cells.map((cell, i) => <td key={columns[i]} className="px-4 py-3">{cell}</td>)}</tr>)}
       </tbody>
-      {footer && <tfoot className="border-t border-[#EBEBF0] bg-[#FAFAFC] dark:border-[#242630] dark:bg-[#181A22]">
+      {footer && <tfoot className="border-t border-line bg-surface-2 dark:border-line dark:bg-surface">
         <tr><td colSpan={columns.length} className="px-4 py-3 text-right">{footer}</td></tr>
       </tfoot>}
     </table>
@@ -161,14 +161,14 @@ export function InventoryView() {
         <button type="button" onClick={action} className="flex h-full w-full flex-col items-start rounded-2xl p-3 text-left sm:p-4">
           <span className="flex items-center gap-2 text-sm font-medium"><Icon className={cn('size-4 shrink-0', critical && 'text-[var(--erp-danger)]')} aria-hidden="true" />{label}</span>
           <strong className={cn('mt-2 text-xl tabular-nums', critical && 'text-[var(--erp-danger)]')}>{value}</strong>
-          <span className="mt-1 text-xs text-[#62626B] dark:text-[#A1A1AA]">{detail}</span>
+          <span className="mt-1 text-xs text-fg-3 dark:text-fg-3">{detail}</span>
         </button>
       </Card>)}
     </section>
     <Card className="flex flex-wrap items-baseline gap-x-5 gap-y-2 px-4 py-3 text-sm">
       <strong>This month</strong>
-      <span className={muted}>Copper materials received <strong className="text-[#111114] dark:text-white">{formatQty(copperReceived, 'kg')}</strong></span>
-      <span className={muted}>Recoverable scrap issued <strong className="text-[#111114] dark:text-white">{formatQty(scrapIssued, 'kg')}</strong></span>
+      <span className={muted}>Copper materials received <strong className="text-fg dark:text-white">{formatQty(copperReceived, 'kg')}</strong></span>
+      <span className={muted}>Recoverable scrap issued <strong className="text-fg dark:text-white">{formatQty(scrapIssued, 'kg')}</strong></span>
     </Card>
     <RegisterToolbar label="Inventory filters">
       <PageTabs label="Inventory views" tabs={stockTabs.filter(entry => entry.id !== 'valuation' || canViewCost)} active={tab} onChange={id => {
@@ -179,7 +179,7 @@ export function InventoryView() {
       <RegisterSearch label="Search inventory" placeholder="Search inventory" value={search} onChange={setSearch} />
     </RegisterToolbar>
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EBEBF0] p-4 dark:border-[#242630]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 dark:border-line">
         <div>
           <h2 className="text-base font-semibold">{lowOnly ? 'Low stock' : activeOnly ? 'Active items' : section.label}</h2>
           <p className={muted}>{lowOnly ? 'Items at or below their reorder level.' : activeOnly ? 'Items marked active in the catalog.' : section.description}</p>
@@ -207,7 +207,7 @@ export function InventoryView() {
           const recipe = recipes.get(move.bomId ?? batch?.bomId ?? '');
           return { id: move.id, cells: [
             <span key="date" className="whitespace-nowrap">{move.date}</span>,
-            <div key="item"><span className="font-medium">{item?.name ?? move.itemId}</span><div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{item?.sku}</div></div>,
+            <div key="item"><span className="font-medium">{item?.name ?? move.itemId}</span><div className="text-xs text-fg-3 dark:text-fg-3">{item?.sku}</div></div>,
             sourceLabels[move.sourceType],
             purchaseLink ? <button key="ref" type="button" className="whitespace-nowrap underline underline-offset-4" onClick={() =>
               navigate('purchasing', move.sourceType === 'goods_receipt' ? 'goods_receipts' : 'debit_notes', { selectedId: move.sourceRef })}>{move.sourceRef}</button>
@@ -240,7 +240,7 @@ export function InventoryView() {
           empty="No matching inventory items" rows={stock.map(item => ({ id: item.id, cells: [
             <strong key="code" className="whitespace-nowrap">{item.sku}</strong>,
             <div key="item"><button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => navigate('catalog', 'items', { selectedId: item.id })}>{item.name}</button>
-              <div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{ITEM_KINDS[itemKind(item)].label} · {item.profile?.specs.model || item.specNote || item.category}</div></div>,
+              <div className="text-xs text-fg-3 dark:text-fg-3">{ITEM_KINDS[itemKind(item)].label} · {item.profile?.specs.model || item.specNote || item.category}</div></div>,
             stockLocation(item),
             <span key="on-hand" className={cn((isLow(item) || (item.status === 'active' && item.onHand <= 0)) && 'font-semibold text-[var(--erp-danger)]')}>{formatQty(item.onHand)}</span>,
             formatQty(availableStock(item)),

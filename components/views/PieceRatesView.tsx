@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { Banknote, Layers3, Pencil, Plus } from 'lucide-react';
+import { Banknote, Layers3, Pencil, Plus } from '@/components/ui/icons';
 import { Card, PageHeader, StatusLabel, inputClass, primaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -93,7 +93,7 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
     subtitle={rule ? rule.operation + ' · ' + rule.modelName : 'Set a model’s pay rate per accepted unit.'}
     saveLabel="Save piece rate" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Rate preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-[#17181d]">
+      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
         <p className="text-xs text-[var(--erp-chart-caption)]">Pay per accepted unit</p>
         <p className="mt-1 break-words text-2xl font-semibold tabular-nums">{validRate ? formatPayRate(proposedRate) : '—'}</p>
         {comparisonRate && <p className="mt-1 text-xs text-[var(--erp-chart-caption)]">

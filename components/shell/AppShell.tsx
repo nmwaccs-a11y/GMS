@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
@@ -17,8 +17,9 @@ const ROLE_META: Record<UserRole, { name: string; title: string; initials: strin
   dispatch_clerk: { name: 'Waqas Safdar', title: 'Dispatch & Store', initials: 'WS' },
 };
 
-const iconButtonClass = 'relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[#F4F4F6] text-[#52525B] hover:bg-[#EAEAEF] dark:bg-[#171820] dark:text-[#D4D4DC] dark:hover:bg-[#222430]';
-const panelClass = 'rounded-2xl border border-[#EBEBF0] bg-white shadow-lg dark:border-[#262833] dark:bg-[#14151A]';
+const iconButtonClass = 'relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-fg-3 transition-[background-color,color,scale] duration-150 hover:bg-surface-3 hover:text-fg active:scale-95 aria-expanded:bg-surface-3 aria-expanded:text-fg';
+const panelClass = 'rounded-xl border border-line bg-surface shadow-(--overlay-shadow)';
+const navRowClass = 'relative isolate flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-[13px] transition-colors duration-150';
 
 const searchScopes = { all: 'All', pages: 'Pages', items: 'Items', batches: 'Batches', customers: 'Customers' } as const;
 const sectionHeadings: Partial<Record<NavSectionId, string>> = { catalog: 'Factory', sales: 'Business', settings: 'Administration' };
@@ -147,55 +148,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }] : []),
   ];
 
+  const currentPage = currentGroup?.children.find(child => child.id === route.subpage);
+
   return (
-    <div className="min-h-dvh md:flex" onKeyDown={(event) => {
+    <div className="min-h-dvh bg-chrome md:flex" onKeyDown={(event) => {
       if (event.key === 'Escape') {
         if (mobileMenu) closeNavigation();
         setPanel(null);
         setSearchFocused(false);
       }
     }}>
-      <a href="#workspace" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3 focus:text-[#111114]">
+      <a href="#workspace" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3 focus:text-fg">
         Skip to page content
       </a>
       {mobileMenu && (
-        <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={closeNavigation} />
+        <button type="button" aria-label="Close menu" className="erp-fade fixed inset-0 z-40 bg-black/25 md:hidden" onClick={closeNavigation} />
       )}
       <aside
         id="factory-menu"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 h-dvh w-64 shrink-0 flex-col border-r border-[var(--erp-card-border)] bg-[var(--erp-navigation)] md:sticky md:top-0 md:z-30 md:flex',
-          mobileMenu ? 'flex' : 'hidden',
-          collapsed && 'md:w-[76px]'
+          'fixed inset-y-0 left-0 z-50 h-dvh w-60 shrink-0 flex-col bg-chrome md:sticky md:top-0 md:z-30 md:flex',
+          mobileMenu ? 'flex border-r border-line shadow-(--overlay-shadow)' : 'hidden',
+          collapsed && 'md:w-[60px]'
         )}
       >
-        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
-          <div className="mb-4 flex items-center gap-2 rounded-xl px-1.5 py-2">
-            <button type="button" onClick={() => openPage('dashboard', 'overview')} aria-label="GMS Fans dashboard" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-fill)] text-white">
-                <Fan className="size-5" aria-hidden="true" />
-              </span>
-              <span className={cn('min-w-0', collapsed && 'md:hidden')}>
-                <span className="block text-sm font-semibold">GMS Fans</span>
-                <span className="block text-xs text-[#52525B] dark:text-[#A1A1AA]">Factory workspace</span>
-              </span>
+        <div className="flex h-12 shrink-0 items-center gap-1 px-3">
+          <button type="button" onClick={() => openPage('dashboard', 'overview')} aria-label="GMS Fans dashboard" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-surface-3">
+            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/18%),0_1px_2px_rgb(0_0_0/20%)]">
+              <Fan className="size-4" weight="fill" aria-hidden="true" />
+            </span>
+            <span className={cn('min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em]', collapsed && 'md:hidden')}>GMS Fans</span>
+          </button>
+          <button type="button" onClick={closeNavigation} aria-label="Close navigation" className={cn(iconButtonClass, 'md:hidden')}>
+            <X className="size-4" aria-hidden="true" />
+          </button>
+          {!collapsed && (
+            <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={cn(iconButtonClass, 'hidden md:grid')}>
+              <PanelLeftClose className="size-4" aria-hidden="true" />
             </button>
-            <button type="button" onClick={closeNavigation} aria-label="Close navigation" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-[#F4F4F6] dark:hover:bg-[#232531] md:hidden">
-              <X className="size-4" aria-hidden="true" />
-            </button>
-            {!collapsed && (
-              <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" className="hidden size-7 shrink-0 place-items-center rounded-lg hover:bg-[#F4F4F6] dark:hover:bg-[#232531] md:grid">
-                <PanelLeftClose className="size-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+          )}
+        </div>
+
+        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3">
           {collapsed && (
-            <button type="button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" className="mb-3 hidden w-full place-items-center rounded-lg p-2 hover:bg-white dark:hover:bg-[#1D1F28] md:grid">
+            <button type="button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar" className={cn(iconButtonClass, 'mb-2 hidden w-full md:grid')}>
               <PanelLeftOpen className="size-4" aria-hidden="true" />
             </button>
           )}
 
-          <nav aria-label="Primary navigation" className="space-y-1"><LayoutGroup id="factory-sidebar">
+          <nav aria-label="Primary navigation" className="space-y-px"><LayoutGroup id="factory-sidebar">
             {navigation.map((group) => {
               const Icon = group.icon;
               const active = route.section === group.id;
@@ -203,7 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               const expanded = expandable && active && collapsedGroup !== group.id;
               return (
                 <div key={group.id}>
-                  {sectionHeadings[group.id] && <p className={cn('mb-1 mt-5 px-2.5 text-[11px] font-semibold tracking-wide text-[var(--erp-chart-caption)]', collapsed && 'md:sr-only')}>
+                  {sectionHeadings[group.id] && <p className={cn('mb-1 mt-5 px-2 text-[11px] font-medium text-fg-4', collapsed && 'md:sr-only')}>
                     {sectionHeadings[group.id]}
                   </p>}
                   <button
@@ -226,26 +227,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         openPage(group.id, group.defaultSubpage);
                       }
                     }}
-                    className={cn('relative isolate flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-[background-color,color,box-shadow]',
-                      active ? 'font-semibold text-[var(--accent-ink)]' : 'font-medium text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#111114] hover:shadow-(--erp-card-shadow) dark:text-[#A1A1AA] dark:hover:bg-[#1C1E28] dark:hover:text-white',
-                      collapsed && 'md:justify-center')}
+                    className={cn(navRowClass, 'group/nav',
+                      active ? 'font-medium text-fg' : 'text-fg-2 hover:bg-surface-3 hover:text-fg',
+                      collapsed && 'md:justify-center md:px-0')}
                   >
-                    {active && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-xl bg-[var(--accent-soft)]" aria-hidden="true" />
-                      : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 440, damping: 42 }}
-                        className="absolute inset-0 -z-10 rounded-xl bg-[var(--accent-soft)]" aria-hidden="true" />)}
-                    <Icon className="size-[17px] shrink-0" aria-hidden="true" />
-                    <span className={cn('min-w-0 flex-1', collapsed && 'md:hidden')}>{group.label}</span>
-                    {expandable && <ChevronDown className={cn('size-4 shrink-0 transition-transform', expanded && 'rotate-180', collapsed && 'md:hidden')} aria-hidden="true" />}
+                    {active && !expanded && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
+                      : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }}
+                        className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />)}
+                    <Icon className={cn('size-[18px] shrink-0 transition-colors', active ? 'text-accent' : 'text-fg-3 group-hover/nav:text-fg-2')} weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
+                    <span className={cn('min-w-0 flex-1 truncate', collapsed && 'md:hidden')}>{group.label}</span>
+                    {expandable && <ChevronDown className={cn('size-3 shrink-0 text-fg-4 transition-transform duration-200 ease-(--ease-out-quint)', !expanded && '-rotate-90', collapsed && 'md:hidden')} aria-hidden="true" />}
                   </button>
                   {expandable && (
-                    <div id={`menu-${group.id}`} hidden={!expanded} className={cn('ml-4 mt-1 space-y-0.5 border-l border-[#DEDEDE] pl-2 dark:border-[#262834]', collapsed && 'md:hidden')}>
+                    <div id={`menu-${group.id}`} hidden={!expanded} className={cn('relative ml-[17px] mt-px space-y-px pb-1 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line-strong', collapsed && 'md:hidden')}>
                       {group.children.map((child) => {
                         const selected = active && route.subpage === child.id;
                         return (
                           <button key={child.id} type="button" aria-current={selected ? 'page' : undefined} onClick={() => openPage(group.id, child.id)}
-                            className={cn('w-full cursor-pointer rounded-lg px-2.5 py-2 text-left text-sm leading-snug transition-colors',
-                              selected ? 'bg-[#E4E4E4] font-semibold text-[var(--accent-ink)] dark:bg-[var(--accent-soft)]' : 'text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#111114] dark:text-[#A1A1AA] dark:hover:bg-[#1C1E28] dark:hover:text-white')}>
-                            {child.label}
+                            className={cn(navRowClass, 'h-7 px-2',
+                              selected ? 'font-medium text-fg' : 'text-fg-3 hover:bg-surface-3 hover:text-fg')}>
+                            {selected && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
+                              : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }}
+                                className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />)}
+                            {selected && <span className="absolute -left-3 top-1/2 h-3.5 w-px -translate-y-1/2 bg-accent" aria-hidden="true" />}
+                            <span className="truncate">{child.label}</span>
                           </button>
                         );
                       })}
@@ -257,7 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </LayoutGroup></nav>
         </div>
 
-        <div className="space-y-0.5 border-t border-[#DEDEDE] p-3 dark:border-[#20222C]">
+        <div className="space-y-px px-3 pb-3 pt-2">
           {[
             { label: 'Getting started', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
             { label: 'Find a page', icon: Map, action: () => setSitemapOpen(true) },
@@ -266,26 +271,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button key={label} type="button" title={collapsed ? label : undefined} aria-label={label} onClick={() => {
               setMobileMenu(false);
               action();
-            }} className={cn('flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-[#52525B] transition-colors hover:bg-[#FAFAFA] hover:text-[#111114] dark:text-[#A1A1AA] dark:hover:bg-[#1C1E28] dark:hover:text-white', collapsed && 'md:justify-center')}>
-              <Icon className="size-4 shrink-0" aria-hidden="true" /><span className={cn(collapsed && 'md:hidden')}>{label}</span>
+            }} className={cn(navRowClass, 'text-fg-3 hover:bg-surface-3 hover:text-fg', collapsed && 'md:justify-center md:px-0')}>
+              <Icon className="size-4 shrink-0" weight="regular" aria-hidden="true" /><span className={cn('truncate', collapsed && 'md:hidden')}>{label}</span>
             </button>
           ))}
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-[#EBEBF0] bg-white px-3 dark:border-[#20222C] dark:bg-[#0D0E12] sm:gap-3 sm:px-6">
+      <div className="min-w-0 flex-1 md:py-2 md:pr-2">
+        <div className="min-h-dvh bg-surface md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur-md backdrop-saturate-150 md:rounded-t-xl sm:px-5">
           <button type="button" ref={menuTrigger} aria-label="Open navigation" aria-expanded={mobileMenu} aria-controls="factory-menu" onClick={() => setMobileMenu(true)} className={cn(iconButtonClass, 'md:hidden')}>
-            <Menu className="size-5" aria-hidden="true" />
+            <Menu className="size-4" aria-hidden="true" />
           </button>
-          <span className="mr-auto hidden truncate text-sm font-medium text-[#52525B] dark:text-[#A1A1AA] lg:block">{currentGroup?.children.find(child => child.id === route.subpage)?.label ?? currentGroup?.label}</span>
-          <div className="relative min-w-0 flex-1 lg:max-w-xs" onFocus={() => setSearchFocused(true)} onBlur={(event) => {
+          <nav aria-label="Breadcrumb" className="mr-auto hidden min-w-0 items-center gap-1.5 text-[13px] lg:flex">
+            {currentGroup && currentGroup.id !== 'dashboard' ? <>
+              <button type="button" onClick={() => openPage(currentGroup.id, currentGroup.defaultSubpage)} className="truncate rounded-md px-1 text-fg-3 transition-colors hover:text-fg">{currentGroup.label}</button>
+              <ChevronDown className="size-3 -rotate-90 text-fg-4" aria-hidden="true" />
+              <span className="truncate px-1 font-medium text-fg" aria-current="page">{currentPage?.label ?? currentGroup.label}</span>
+            </> : <span className="px-1 font-medium text-fg" aria-current="page">Dashboard</span>}
+          </nav>
+          <div className="relative min-w-0 flex-1 lg:max-w-72" onFocus={() => setSearchFocused(true)} onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocused(false);
           }}>
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-[#62626B]" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-fg-3" aria-hidden="true" />
             <input ref={searchInput} type="search" role="combobox" aria-autocomplete="list" aria-expanded={searchFocused}
               aria-controls={searchFocused ? 'workspace-search-results' : undefined} aria-activedescendant={searchFocused && searchResults[activeSearchIndex] ? 'workspace-result-' + activeSearchIndex : undefined}
-              aria-label="Search items, batches, customers, or pages" placeholder="Search workspace" value={searchQuery}
+              aria-label="Search items, batches, customers, or pages" placeholder="Search or jump to…" value={searchQuery}
               onChange={(event) => { setSearchQuery(event.target.value); setActiveSearchIndex(0); setSearchFocused(true); }}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -298,14 +310,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }
                 if (event.key === 'Enter' && searchFocused && searchResults[activeSearchIndex]) selectSearch(searchResults[activeSearchIndex]);
               }}
-              className="h-11 w-full rounded-full border border-[var(--erp-card-border)] bg-[var(--erp-workspace)] pl-9 pr-10 text-sm placeholder:text-[var(--erp-chart-caption)]" />
-            {!searchQuery && <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 text-xs text-[var(--erp-chart-caption)] sm:block" aria-hidden="true">⌘/Ctrl K</kbd>}
+              className="h-8 w-full rounded-lg border border-line bg-surface-2 pl-8 pr-14 text-[13px] shadow-none placeholder:text-fg-4" />
+            {!searchQuery && <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border border-line bg-surface px-1.5 py-px font-sans text-[11px] font-medium text-fg-3 sm:inline-flex" aria-hidden="true">⌘K</kbd>}
             {searchFocused && (
-              <div className={cn(panelClass, 'erp-search-popover absolute inset-x-0 top-full mt-2 max-h-[60dvh] overflow-auto p-2 sm:right-0 sm:left-auto sm:min-w-96')}>
-                <div aria-label="Search filters" className="mb-1 flex flex-wrap gap-1 border-b border-[var(--erp-card-border)] pb-2">
+              <div className={cn(panelClass, 'erp-search-popover absolute inset-x-0 top-full mt-1.5 max-h-[60dvh] overflow-auto p-1.5 sm:right-0 sm:left-auto sm:min-w-[26rem]')}>
+                <div aria-label="Search filters" className="mb-1 flex flex-wrap gap-1 border-b border-line px-0.5 pb-1.5">
                   {Object.entries(searchScopes).map(([scope, label]) => <button key={scope} type="button"
                     aria-pressed={scope === searchScope} onClick={() => { setSearchScope(scope as keyof typeof searchScopes); setActiveSearchIndex(0); searchInput.current?.focus(); }}
-                    className={cn('min-h-9 rounded-full px-2.5 text-xs font-medium', scope === searchScope ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'hover:bg-[var(--erp-workspace)]')}>
+                    className={cn('h-7 rounded-md px-2 text-xs font-medium transition-colors', scope === searchScope ? 'bg-accent-soft text-accent-ink' : 'text-fg-3 hover:bg-surface-3 hover:text-fg')}>
                     {label}
                   </button>)}
                 </div>
@@ -313,32 +325,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {searchResults.map((result, index) => (
                     <button id={'workspace-result-' + index} role="option" aria-selected={index === activeSearchIndex} tabIndex={-1} key={result.key}
                       type="button" onPointerMove={() => setActiveSearchIndex(index)} onClick={() => selectSearch(result)}
-                      className={cn('block min-h-11 w-full rounded-lg p-2 text-left', index === activeSearchIndex && 'bg-[var(--accent-soft)]')}>
-                      <span className="block text-sm font-medium">{result.label}</span>
-                      <span className="block text-xs text-[var(--erp-chart-caption)]">{result.detail}</span>
+                      className={cn('flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left', index === activeSearchIndex && 'bg-surface-3')}>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-medium">{result.label}</span>
+                        <span className="block truncate text-xs text-fg-3">{result.detail}</span>
+                      </span>
+                      {index === activeSearchIndex && <span className="shrink-0 text-[11px] text-fg-4" aria-hidden="true">↵</span>}
                     </button>
                   ))}
                 </div>
-                <p role="status" className="px-2 py-1 text-xs text-[var(--erp-chart-caption)]">
+                <p role="status" className="px-2.5 py-1.5 text-xs text-fg-3">
                   {searchQuery.trim() ? searchResults.length ? `${searchResults.length} shown · ↑ ↓ to browse · Enter to open` : 'No matches. Try another term or filter.' : 'Search by page, SKU, item name, batch, or customer.'}
                 </p>
               </div>
-            )}          </div>
+            )}
+          </div>
 
           <div className="relative">
             <button type="button" aria-label={`Factory alerts (${alerts.length})`} aria-expanded={panel === 'alerts'} className={iconButtonClass} onClick={() => setPanel(panel === 'alerts' ? null : 'alerts')}>
-              <Bell className="size-4" aria-hidden="true" />
-              {alerts.length > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-[#111114] text-[10px] text-white dark:bg-[var(--accent-fill)]">{alerts.length}</span>}
+              <Bell className="size-[18px]" aria-hidden="true" />
+              {alerts.length > 0 && <span aria-hidden="true" className="absolute right-1 top-1 size-2 rounded-full bg-danger ring-2 ring-surface" />}
             </button>
             {panel === 'alerts' && (
-              <div className={cn(panelClass, 'fixed inset-x-3 top-[4.25rem] p-3 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72')}>
-                <h2 className="px-2 pb-1 text-sm font-semibold">Factory alerts</h2>
+              <div className={cn(panelClass, 'erp-search-popover fixed inset-x-3 top-14 p-1.5 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1.5 sm:w-80')} style={{ transformOrigin: 'top right' }}>
+                <h2 className="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[13px] font-semibold">Factory alerts <span className="text-xs font-normal tabular-nums text-fg-3">{alerts.length}</span></h2>
                 {alerts.length ? alerts.map((alert) => (
-                  <button key={alert.label} type="button" onClick={alert.action} className="block w-full rounded-lg p-2 text-left hover:bg-[#F7F7F9] dark:hover:bg-[#1D1F28]">
-                    <span className="block text-sm font-medium">{alert.label}</span>
-                    <span className="block text-xs text-[#52525B] dark:text-[#A1A1AA]">{alert.detail}</span>
+                  <button key={alert.label} type="button" onClick={alert.action} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-surface-3">
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-medium">{alert.label}</span>
+                      <span className="block text-xs text-fg-3">{alert.detail}</span>
+                    </span>
+                    <ChevronDown className="size-3 shrink-0 -rotate-90 text-fg-4" aria-hidden="true" />
                   </button>
-                )) : <p className="px-2 py-1 text-sm text-[#52525B] dark:text-[#A1A1AA]">Nothing needs your attention.</p>}
+                )) : <p className="px-2.5 py-2 text-[13px] text-fg-3">Nothing needs your attention.</p>}
               </div>
             )}
           </div>
@@ -346,29 +365,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SearchableDropdown aria-label="Switch demo role" placeholder="Choose a demo role" value={role}
               onChange={value => setRole(value as UserRole)}
               options={Object.entries(ROLE_META).map(([value, user]) => ({ value, label: user.title, detail: user.name }))}
-              triggerClassName="h-10 rounded-xl border-transparent px-1 py-0 hover:bg-[#F4F4F6] dark:border-transparent dark:hover:bg-[#171820] sm:px-2 [&>svg]:hidden sm:[&>svg]:block"
+              triggerClassName="h-8 rounded-lg border-transparent bg-transparent px-1 py-0 shadow-none hover:bg-surface-3 dark:border-transparent sm:px-1.5 [&>svg]:hidden sm:[&>svg]:block"
               triggerContent={<div className="flex items-center gap-2">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#111114] text-xs font-semibold text-white dark:bg-[var(--accent-fill)]">{currentUser.initials}</span>
-                <span className="hidden whitespace-nowrap text-sm font-medium xl:block">{currentUser.name}</span>
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#7b7bea] to-accent text-[10px] font-semibold text-white">{currentUser.initials}</span>
+                <span className="hidden whitespace-nowrap text-[13px] font-medium xl:block">{currentUser.name}</span>
               </div>} />
           </div>
         </header>
 
-        <main ref={workspace} id="workspace" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1440px] p-4 outline-none sm:p-6">
-          {children}
+        <main ref={workspace} id="workspace" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1360px] px-4 py-6 outline-none sm:px-8 sm:py-8">
+          <div key={route.section} className="erp-page-enter">{children}</div>
         </main>
+        </div>
       </div>
 
       {toast && (
-        <div role={toast.tone === 'warning' ? 'alert' : 'status'} className="fixed inset-x-4 bottom-4 z-50 flex items-start gap-3 rounded-2xl bg-[#111114] p-4 text-white shadow-lg dark:bg-white dark:text-[#111114] sm:left-auto sm:max-w-sm">
-          {toast.tone === 'warning' ? <AlertCircle className="size-4 shrink-0 text-amber-400 dark:text-amber-700" aria-hidden="true" />
-            : toast.tone === 'info' ? <Info className="size-4 shrink-0" aria-hidden="true" />
-              : <CheckCircle2 className="size-4 shrink-0 text-green-400 dark:text-green-700" aria-hidden="true" />}
+        <div key={toast.id} role={toast.tone === 'warning' ? 'alert' : 'status'} className="erp-toast fixed inset-x-4 bottom-4 z-50 flex items-start gap-3 rounded-xl bg-inverse p-3.5 pr-3 text-white shadow-(--overlay-shadow) sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm">
+          {toast.tone === 'warning' ? <AlertCircle className="mt-px size-[18px] shrink-0 text-[#f5b84a]" aria-hidden="true" />
+            : toast.tone === 'info' ? <Info className="mt-px size-[18px] shrink-0 text-[#b4b4ff]" aria-hidden="true" />
+              : <CheckCircle2 className="mt-px size-[18px] shrink-0 text-[#5fd39a]" aria-hidden="true" />}
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold">{toast.title}</div>
-            {toast.detail && <div className="mt-1 text-sm opacity-85">{toast.detail}</div>}
+            <div className="text-[13px] font-semibold">{toast.title}</div>
+            {toast.detail && <div className="mt-0.5 text-[13px] text-white/70">{toast.detail}</div>}
           </div>
-          <button type="button" onClick={dismissToast} aria-label="Dismiss message" className="shrink-0 rounded p-0.5"><X className="size-4" aria-hidden="true" /></button>
+          <button type="button" onClick={dismissToast} aria-label="Dismiss message" className="grid size-6 shrink-0 place-items-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white"><X className="size-3.5" aria-hidden="true" /></button>
         </div>
       )}
     </div>

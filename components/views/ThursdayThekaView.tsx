@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { Banknote, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Pencil, RotateCcw } from 'lucide-react';
+import { Banknote, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Pencil, RotateCcw } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';

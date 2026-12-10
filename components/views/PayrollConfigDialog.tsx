@@ -1,7 +1,7 @@
 'use client';
 
 import type { FormEventHandler, ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '@/components/ui/icons';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 
 export function PayrollConfigDialog({ formId, title, subtitle, saveLabel, error, onClose, onSubmit, children, preview }: {
@@ -29,7 +29,7 @@ export function PayrollConfigDialog({ formId, title, subtitle, saveLabel, error,
 }
 
 export function PayrollFormSection({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
-  return <section className="min-w-0 rounded-xl border border-[var(--erp-card-border)] bg-white dark:bg-[#17181d]">
+  return <section className="min-w-0 rounded-xl border border-[var(--erp-card-border)] bg-white dark:bg-surface">
     <h3 className="flex items-center gap-2 rounded-t-xl border-b border-[var(--erp-card-border)] bg-[var(--field-surface-muted)] px-4 py-3 text-sm font-semibold">
       <Icon className="size-4 shrink-0 text-[var(--erp-chart-caption)]" aria-hidden="true" />{title}
     </h3>

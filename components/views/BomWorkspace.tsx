@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Copy, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Copy, Layers, Pencil, Plus, Trash2 } from '@/components/ui/icons';
 import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';

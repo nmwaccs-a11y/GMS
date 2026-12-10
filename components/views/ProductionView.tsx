@@ -14,7 +14,7 @@ import {
   Pencil,
   Plus,
   Trash2,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { batchLaborCost } from '@/lib/cost-adjustments';
 import { ProductionRateAdjustment, ReverseProductionButton } from './ProductionRateAdjustment';
 import { useErp } from '@/lib/erp-store';
@@ -147,7 +147,7 @@ function StockShortage({ itemName, required, onHand, unit }: {
     </span>
     {tooltip && createPortal(
       <div id={id} role="tooltip"
-        className={cn('pointer-events-none fixed z-[60] rounded-lg bg-[#111114] px-3 py-2 text-left text-xs leading-relaxed text-white shadow-lg', tooltip.above && '-translate-y-full')}
+        className={cn('pointer-events-none fixed z-[60] rounded-lg bg-inverse px-3 py-2 text-left text-xs leading-relaxed text-white shadow-lg', tooltip.above && '-translate-y-full')}
         style={{ left: tooltip.left, top: tooltip.top, width: tooltip.width }}>
         <p className="font-semibold">Insufficient stock</p>
         <p>{itemName}</p>
@@ -393,22 +393,22 @@ function ProductionRegister() {
         />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 tabular-nums">
           <Card className="p-4">
-            <div className="text-xs text-[#71717A]">Planned Copper Issued</div>
-            <div className="text-xl font-mono font-semibold mt-1">{formatQty(totalPlannedCu, 'kg')}</div>
+            <div className="text-xs text-fg-3">Planned Copper Issued</div>
+            <div className="text-xl font-semibold mt-1 tabular-nums">{formatQty(totalPlannedCu, 'kg')}</div>
           </Card>
           <Card className="p-4">
-            <div className="text-xs text-[#71717A]">Actual Copper Used</div>
-            <div className="text-xl font-mono font-semibold mt-1">{formatQty(totalActualCu, 'kg')}</div>
+            <div className="text-xs text-fg-3">Actual Copper Used</div>
+            <div className="text-xl font-semibold mt-1 tabular-nums">{formatQty(totalActualCu, 'kg')}</div>
           </Card>
           <Card className="p-4">
-            <div className="text-xs text-[#71717A]">Copper Weight Variance</div>
-            <div className="text-xl font-mono font-semibold mt-1 text-[#B45309]">
+            <div className="text-xs text-fg-3">Copper Weight Variance</div>
+            <div className="text-xl font-semibold mt-1 text-warning tabular-nums">
               +{Math.round((totalActualCu - totalPlannedCu) * 100) / 100} kg
             </div>
           </Card>
           <Card className="p-4">
-            <div className="text-xs text-[#71717A]">Posted copper scrap</div>
-            <div className="text-xl font-mono font-semibold mt-1 text-[var(--erp-success)]">
+            <div className="text-xs text-fg-3">Posted copper scrap</div>
+            <div className="text-xl font-semibold mt-1 text-[var(--erp-success)] tabular-nums">
               {formatQty(totalScrapCu, 'kg')}
             </div>
           </Card>
@@ -417,7 +417,7 @@ function ProductionRegister() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Batch</th>
                   <th className="py-3 px-4 font-medium">Stage &amp; Crew</th>
@@ -429,18 +429,18 @@ function ProductionRegister() {
                   <th className="py-3 px-5 text-right font-medium">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {data.productionRuns.map((run) => (
                   <tr key={run.id}>
                     <td className="py-3 px-5 font-mono text-xs font-semibold">{run.batchNumber}</td>
                     <td className="py-3 px-4 text-xs">
-                      <span className="font-medium text-[#111114] dark:text-white">{run.crewName}</span>
-                      <span className="text-[#8A8A96]"> · {run.stage}</span>
+                      <span className="font-medium text-fg dark:text-white">{run.crewName}</span>
+                      <span className="text-fg-4"> · {run.stage}</span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[var(--erp-success)]">
+                    <td className="py-3 px-4 text-right tabular-nums text-xs text-[var(--erp-success)]">
                       {run.goodQty}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[var(--erp-danger)]">
+                    <td className="py-3 px-4 text-right tabular-nums text-xs text-[var(--erp-danger)]">
                       {run.rejectQty}
                     </td>
                     <td className="py-3 px-4 text-xs">
@@ -449,7 +449,7 @@ function ProductionRegister() {
                       </div>)}
                       {!batchScrapLines(run, data.items).length && '—'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
+                    <td className="py-3 px-4 text-right tabular-nums text-xs">
                       {formatPKR(run.scrapCredit)}
                     </td>
                     <td className="py-3 px-5">
@@ -554,7 +554,7 @@ function ProductionRegister() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Batch #</th>
                   <th className="py-3 px-4 font-medium">{stage ? 'Output' : 'Stage & Output'}</th>
@@ -566,37 +566,37 @@ function ProductionRegister() {
                   <th className="py-3 px-5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {filteredRuns.map((run) => {
                   const out = itemsById[run.outputItemId];
                   return (
                     <tr key={run.id}>
                       <td className="py-3 px-5">
-                        <div className="whitespace-nowrap font-mono text-xs font-semibold text-[#111114] dark:text-white">
+                        <div className="whitespace-nowrap font-mono text-xs font-semibold text-fg dark:text-white">
                           {run.batchNumber}
                         </div>
-                        <div className="text-[11px] text-[#8A8A96]">{run.date}</div>
+                        <div className="text-[11px] text-fg-4">{run.date}</div>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-medium text-[#111114] dark:text-white text-xs">
+                        <div className="font-medium text-fg dark:text-white text-xs">
                           {out?.name ?? run.outputItemId}
                         </div>
-                        {!stage && <div className="text-[11px] text-[#8A8A96]">
+                        {!stage && <div className="text-[11px] text-fg-4">
                           {run.stage === 'winding' ? 'Motor winding' : 'Fan assembly'}
                         </div>}
                       </td>
-                      <td className="py-3 px-4 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                      <td className="py-3 px-4 text-xs text-fg-2 dark:text-fg-3">
                         {run.crewName}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-xs">
+                      <td className="py-3 px-3 text-right tabular-nums text-xs">
                         <span className="font-semibold text-[var(--erp-success)]">{run.goodQty}</span>
-                        <span className="text-[#8A8A96]"> / </span>
+                        <span className="text-fg-4"> / </span>
                         <span className="text-[var(--erp-danger)]">{run.rejectQty}</span>
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
+                      <td className="py-3 px-4 text-right tabular-nums text-xs">
                         {perms.canViewPayrollTotals ? formatPKR(batchLaborCost(data, run).total) : 'Restricted'}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold">
+                      <td className="py-3 px-4 text-right tabular-nums text-xs font-semibold">
                         {perms.canViewUnitCosts ? formatPKR(run.unitOutputCost) : '—'}
                       </td>
                       <td className="py-3 px-4">

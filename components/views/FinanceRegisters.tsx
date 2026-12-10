@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { ArrowDownLeft, ArrowUpRight, FolderPlus, Pencil, Plus, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, FolderPlus, Pencil, Plus, Wallet } from '@/components/ui/icons';
 import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';

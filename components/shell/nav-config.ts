@@ -8,7 +8,7 @@ import {
   BarChart3,
   Settings,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import type { NavSectionId, SubPageId } from '@/lib/erp-types';
 
 export interface NavChildItem {

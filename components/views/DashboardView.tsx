@@ -2,8 +2,9 @@
 
 import { DashboardDatePicker } from './DashboardDatePicker';
 
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from 'lucide-react';
-import { Card, secondaryBtnClass } from '@/components/ui/Primitives';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
+import { secondaryBtnClass } from '@/components/ui/Primitives';
+import { cn } from '@/lib/utils';
 import { ActivityHeatmap, ProductionChart } from '@/components/views/DashboardCharts';
 import { activityMonths, dashboardRangeLabel, previousDashboardRange, recordsInRange } from '@/lib/dashboard-data';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
@@ -30,9 +31,9 @@ type Metric = {
 };
 
 const indicatorColors: Record<Indicator['tone'], string> = {
-  neutral: 'bg-[#F4F4F5] text-[#52525B] dark:bg-[#27272A] dark:text-[#D4D4D8]',
-  positive: 'bg-[var(--erp-success-soft)] text-[var(--erp-success)]',
-  negative: 'bg-[var(--erp-danger-soft)] text-[var(--erp-danger)]',
+  neutral: 'bg-surface-3 text-fg-2',
+  positive: 'bg-success-soft text-success',
+  negative: 'bg-danger-soft text-danger',
 };
 
 function percentage(value: number) {
@@ -187,90 +188,115 @@ export function DashboardView() {
     URL.revokeObjectURL(url);
   }
 
+  const quickTasks = [
+    { label: 'Receive materials', detail: 'Goods receipt against a PO', icon: Truck, action: () => navigate('purchasing', 'goods_receipts') },
+    { label: 'Record motor winding', detail: 'New winding batch', icon: Factory, action: () => navigate('production', 'motor_winding') },
+    { label: 'Record fan assembly', detail: 'New assembly batch', icon: Fan, action: () => navigate('production', 'fan_assembly') },
+    { label: 'Open item catalog', detail: 'SKUs, recipes and stock settings', icon: Package, action: () => navigate('catalog', 'items') },
+    { label: 'Try the sample workflow', detail: 'Guided tour, purchase to P&L', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
+  ];
+
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--erp-card-border)] pb-5">
-        <h1 className="text-3xl font-semibold leading-none tracking-[-0.045em] sm:text-[2.8rem]">Factory overview</h1>
+    <div className="space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em]">Factory overview</h1>
+          <p className="mt-1 text-[13px] text-fg-3">Posted records for {periodLabel}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <DashboardDatePicker range={range} onChange={setDashboardRange} />
           {permissions.canViewAccountsCogs && <button type="button" className={secondaryBtnClass} onClick={exportSummary}>
-            <Download className="size-4" aria-hidden="true" /> Export summary
+            <Download aria-hidden="true" /> Export
           </button>}
         </div>
       </header>
 
-      <div className={permissions.canViewAccountsCogs ? 'grid gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4' : 'grid max-w-2xl gap-3 min-[420px]:grid-cols-2'}>
+      <section aria-label="Key figures" className={cn('grid overflow-hidden rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)',
+        permissions.canViewAccountsCogs ? 'sm:grid-cols-2 xl:grid-cols-4' : 'max-w-2xl sm:grid-cols-2')}>
         {metrics.map((metric, index) => (
-          <Card key={metric.label} interactive>
-            <button type="button" onClick={metric.action} style={{ animationDelay: (index * 30) + "ms" }} className="group erp-metric flex min-h-36 w-full flex-col rounded-2xl p-4 text-left sm:p-5">
-              <span className="flex w-full items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                  <metric.icon className="size-4 shrink-0 text-[#52525B] dark:text-[#A1A1AA]" aria-hidden="true" />
-                  <span>{metric.label}</span>
-                </span>
-                <ArrowRight className="hidden size-3.5 shrink-0 text-[#62626B] group-hover:text-[var(--accent-ink)] dark:text-[#A1A1AA] sm:block" aria-hidden="true" />
+          <button key={metric.label} type="button" onClick={metric.action} style={{ ['--stagger' as string]: index }}
+            className={cn('group erp-metric relative flex min-h-[9.5rem] flex-col p-5 text-left transition-colors hover:bg-surface-2',
+              index > 0 && 'border-t border-line sm:border-t-0',
+              index % 2 === 1 && 'sm:border-l',
+              index > 1 && 'sm:border-t xl:border-t-0',
+              index > 0 && 'xl:border-l')}>
+            <span className="flex w-full items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-fg-2">
+                <metric.icon className="size-4 shrink-0 text-fg-3" aria-hidden="true" />
+                <span className="truncate">{metric.label}</span>
               </span>
-              <span className="mt-1 text-xs leading-snug text-[#62626B] dark:text-[#A1A1AA]">{metric.description}</span>
-              <span className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="overflow-hidden text-[1.7rem] font-semibold leading-tight tracking-[-0.04em] tabular-nums sm:text-[2rem]">
-                  <span className="erp-value-roll block" key={metric.value}>{metric.value}</span>
+              <ArrowRight className="size-3.5 shrink-0 -translate-x-1 text-fg-4 opacity-0 transition-[opacity,translate,color] duration-200 ease-(--ease-out-quint) group-hover:translate-x-0 group-hover:text-accent-ink group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
+            </span>
+            <span className="mt-4 overflow-hidden text-[28px] font-semibold leading-8 tracking-[-0.03em] tabular-nums">
+              <span className="erp-value-roll" key={metric.value}>{metric.value}</span>
+            </span>
+            <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-3">
+              {metric.indicator && (
+                <span className={`inline-flex h-5 items-center gap-1 rounded-md px-1.5 font-medium tabular-nums ${indicatorColors[metric.indicator.tone]}`}>
+                  {metric.indicator.icon && <metric.indicator.icon className="size-3 shrink-0" aria-hidden="true" />}
+                  {metric.indicator.label}
                 </span>
-                {metric.indicator && (
-                  <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${indicatorColors[metric.indicator.tone]}`}>
-                    {metric.indicator.icon && <metric.indicator.icon className="size-3 shrink-0" aria-hidden="true" />}
-                    {metric.indicator.label}
-                  </span>
-                )}
-              </span>
-              <span className="mt-2 text-sm text-[#62626B] dark:text-[#A1A1AA]">{metric.note}</span>
-            </button>
-          </Card>
+              )}
+              <span className="tabular-nums">{metric.note}</span>
+            </span>
+            <span className="sr-only">{metric.description}</span>
+          </button>
         ))}
-      </div>
+      </section>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card className="erp-attention p-4 sm:p-5">
-          <h2 className="text-lg font-semibold">Needs attention</h2>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="attention-title" className="rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+            <h2 id="attention-title" className="text-[13px] font-semibold">Needs attention</h2>
+            <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
+              attention.length ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success')}>{attention.length}</span>
+          </div>
           {attention.length ? (
-            <ul className="mt-2 divide-y divide-[var(--erp-card-border)]">
+            <ul className="p-1.5">
               {attention.map(({ label, detail, icon: Icon, action, critical }) => (
                 <li key={label} className="min-w-0">
-                  <button type="button" onClick={action} className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-[#F7F7F9] dark:hover:bg-[#1C1D24]">
-                    <Icon className={`size-5 shrink-0 ${critical ? 'text-[var(--erp-danger)]' : 'text-[var(--accent-ink)]'}`} aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold">{label}</span>
-                      <span className="block text-sm text-[#62626B] dark:text-[#A1A1AA]">{detail}</span>
+                  <button type="button" onClick={action} className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2">
+                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', critical ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent-ink')}>
+                      <Icon className="size-[18px]" aria-hidden="true" />
                     </span>
-                    <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium">{label}</span>
+                      <span className="block truncate text-[13px] text-fg-3 tabular-nums">{detail}</span>
+                    </span>
+                    <ArrowRight className="size-3.5 shrink-0 text-fg-4 transition-[translate,color] duration-200 ease-(--ease-out-quint) group-hover:translate-x-0.5 group-hover:text-fg-2" aria-hidden="true" />
                   </button>
                 </li>
               ))}
             </ul>
-          ) : <p className="mt-2 text-sm text-[#62626B] dark:text-[#A1A1AA]">Nothing needs your attention.</p>}
-        </Card>
+          ) : <div className="flex items-center gap-3 px-5 py-6 text-[13px] text-fg-3">
+            <span className="grid size-8 place-items-center rounded-lg bg-success-soft text-success"><Check className="size-4" aria-hidden="true" /></span>
+            Nothing needs your attention. Everything posted is in order.
+          </div>}
+        </section>
 
-        <section aria-labelledby="quick-tasks" className="rounded-2xl border border-[var(--erp-card-border)] bg-[var(--erp-navigation)] p-4 sm:p-5">
-          <h2 id="quick-tasks" className="mb-3 text-lg font-semibold">Quick tasks</h2>
-          <div className="flex flex-wrap gap-2 [&>button]:min-h-11">
-            <button type="button" className={secondaryBtnClass} onClick={() => navigate('catalog', 'items')}>
-              <Package className="size-4" aria-hidden="true" /> Open item catalog
-            </button>
-            <button type="button" className={secondaryBtnClass} onClick={() => navigate('purchasing', 'goods_receipts')}>
-              <Truck className="size-4" aria-hidden="true" /> Receive materials
-            </button>
-            <button type="button" className={secondaryBtnClass} onClick={() => navigate('production', 'motor_winding')}>
-              <Factory className="size-4" aria-hidden="true" /> Record motor winding
-            </button>
-            <button type="button" className={secondaryBtnClass} onClick={() => navigate('production', 'fan_assembly')}>
-              <Fan className="size-4" aria-hidden="true" /> Record fan assembly
-            </button>
-            <button type="button" className={secondaryBtnClass} onClick={() => setWalkthroughOpen(true)}>
-              <CircleHelp className="size-4" aria-hidden="true" /> Try the sample workflow
-            </button>
+        <section aria-labelledby="quick-tasks" className="rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)">
+          <div className="border-b border-line px-5 py-3.5">
+            <h2 id="quick-tasks" className="text-[13px] font-semibold">Quick tasks</h2>
           </div>
+          <ul className="p-1.5">
+            {quickTasks.map(({ label, detail, icon: Icon, action }) => (
+              <li key={label}>
+                <button type="button" onClick={action} className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-fg-2 transition-colors group-hover:border-line-strong group-hover:bg-surface group-hover:text-accent-ink">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium">{label}</span>
+                    <span className="block truncate text-xs text-fg-3">{detail}</span>
+                  </span>
+                  <ArrowRight className="size-3.5 shrink-0 text-fg-4 opacity-0 transition-[opacity,translate] duration-200 ease-(--ease-out-quint) group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <ActivityHeatmap rangeKey={rangeKey} months={activityMonths(data, postedRuns, range, permissions.canViewAccountsCogs)}
           canSeeSales={permissions.canViewAccountsCogs} previous={{ sales: priorPnl.netSales, production: priorOutput }} onOpenSales={salesAction} />
         <ProductionChart key={`production-${rangeKey}`} production={production} onOpen={productionAction} />

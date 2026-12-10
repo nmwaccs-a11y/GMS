@@ -6,7 +6,7 @@ import { EditRegisterButton } from './EditRegisterButton';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronRight, Lock } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Lock } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { financialAccountType, journalProfit, postedProfitAndLoss, stockReconciliation } from '@/lib/posted-reports';
 import { agedBalances, partyActivity, partyReconciliation, partyStatement } from '@/lib/party-ledger';
@@ -78,25 +78,25 @@ export function FinanceView() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
           <Card className="p-4">
-            <div className="text-xs text-[#71717A]">Thursday Theka Payable (Open Liability)</div>
-            <div className="text-xl font-mono font-semibold text-[#B45309] mt-1">
+            <div className="text-xs text-fg-3">Thursday Theka Payable (Open Liability)</div>
+            <div className="text-xl font-semibold text-warning mt-1 tabular-nums">
               {perms.canViewPayrollTotals ? formatPKR(unpaidTheka) : 'Restricted'}
             </div>
-            <div className="text-[11px] text-[#8A8A96] mt-0.5">Account 2110 · Pending Cash/Bank Payout</div>
+            <div className="text-[11px] text-fg-4 mt-0.5">Account 2110 · Pending Cash/Bank Payout</div>
           </Card>
           <Card className="p-4">
-            <div className="text-xs text-[#71717A]">Thursday Theka Payouts Recorded</div>
-            <div className="text-xl font-mono font-semibold text-[var(--erp-success)] mt-1">
+            <div className="text-xs text-fg-3">Thursday Theka Payouts Recorded</div>
+            <div className="text-xl font-semibold text-[var(--erp-success)] mt-1 tabular-nums">
               {perms.canViewPayrollTotals ? formatPKR(paidTheka) : 'Restricted'}
             </div>
-            <div className="text-[11px] text-[#8A8A96] mt-0.5">{unreconciledCount ? unreconciledCount + ' awaiting reconciliation' : 'All recorded payouts reconciled'}</div>
+            <div className="text-[11px] text-fg-4 mt-0.5">{unreconciledCount ? unreconciledCount + ' awaiting reconciliation' : 'All recorded payouts reconciled'}</div>
           </Card>
           <Card className="p-4">
-            <div className="text-xs text-[#71717A]">Total Payment Vouchers</div>
-            <div className="text-xl font-mono font-semibold text-[#111114] dark:text-white mt-1">
+            <div className="text-xs text-fg-3">Total Payment Vouchers</div>
+            <div className="text-xl font-semibold text-fg dark:text-white mt-1 tabular-nums">
               {data.payments.length}
             </div>
-            <div className="text-[11px] text-[#8A8A96] mt-0.5">Suppliers + Thursday Theka crews</div>
+            <div className="text-[11px] text-fg-4 mt-0.5">Suppliers + Thursday Theka crews</div>
           </Card>
         </div>
 
@@ -105,7 +105,7 @@ export function FinanceView() {
           <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit payment voucher" choices={data.payments.map(payment => ({ collection: 'payments', id: payment.id, label: payment.voucherNo, detail: payment.payeeName + " · " + payment.linkedRef }))} />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px] tabular-nums">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Voucher #</th>
                   <th className="py-3 px-4 font-medium">Payee</th>
@@ -115,18 +115,18 @@ export function FinanceView() {
                   <th className="py-3 px-5 font-medium text-right">Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {data.payments.map((pv) => (
                   <tr key={pv.id}>
                     <td className="py-3 px-5">
                       <div className="font-mono text-xs font-semibold">{pv.voucherNo}</div>
-                      <div className="text-[11px] text-[#8A8A96]">{pv.date}</div>
+                      <div className="text-[11px] text-fg-4">{pv.date}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-medium text-[#111114] dark:text-white text-xs">
+                      <div className="font-medium text-fg dark:text-white text-xs">
                         {pv.payeeName}
                       </div>
-                      <div className="text-[11px] text-[#8A8A96]">
+                      <div className="text-[11px] text-fg-4">
                         {pv.payeeType === 'thursday_theka' ? 'Thursday Theka Payroll' : 'Supplier AP'}
                       </div>
                     </td>
@@ -136,7 +136,7 @@ export function FinanceView() {
                       <StatusLabel status="matched" label={pv.reversal ? pv.reversal.number : pv.reconciled ? 'Reconciled' : 'Pending'} />
                       {pv.payeeType === 'supplier' && !pv.reconciled && !pv.reversal && <ReversePostingButton kind="supplier_payment" reference={pv.voucherNo} />}
                     </td>
-                    <td className="py-3 px-5 text-right font-mono text-xs font-semibold whitespace-nowrap">
+                    <td className="py-3 px-5 text-right text-xs font-semibold whitespace-nowrap tabular-nums">
                       {pv.payeeType === 'thursday_theka' && !perms.canViewPayrollTotals
                         ? 'Restricted'
                         : formatPKR(pv.amount)}
@@ -164,29 +164,29 @@ export function FinanceView() {
         <div className="space-y-3">
           {data.journalEntries.map((je) => (
             <Card key={je.id} className="overflow-hidden">
-              <div className="px-5 py-3 bg-[#FAFAFC] dark:bg-[#181A22] border-b border-[#EBEBF0] dark:border-[#242630] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="px-5 py-3 bg-surface-2 dark:bg-surface border-b border-line dark:border-line flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <span className="font-mono font-semibold text-[#111114] dark:text-white">
+                  <span className="font-mono font-semibold text-fg dark:text-white">
                     {je.entryNo}
                   </span>
                   <span className="font-mono text-[var(--accent-ink)]">{je.sourceRef}</span>
-                  <span className="text-[#52525B] dark:text-[#A1A1AA]">{je.description}</span>
+                  <span className="text-fg-2 dark:text-fg-3">{je.description}</span>
                 </div>
-                <span className="font-mono text-[#8A8A96]">{je.date}</span>
+                <span className="font-mono text-fg-4">{je.date}</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs tabular-nums">
-                  <tbody className="divide-y divide-[#F4F4F8] dark:divide-[#20222C]">
+                  <tbody className="divide-y divide-[#F4F4F8] dark:divide-line">
                     {je.lines.map((l, idx) => (
                       <tr key={idx}>
-                        <td className="py-2 px-5 font-mono text-[#8A8A96] w-24">{l.accountCode}</td>
-                        <td className="py-2 px-3 font-medium text-[#111114] dark:text-white">
+                        <td className="py-2 px-5 font-mono text-fg-4 w-24">{l.accountCode}</td>
+                        <td className="py-2 px-3 font-medium text-fg dark:text-white">
                           {l.accountName}
                         </td>
-                        <td className="py-2 px-4 text-right font-mono w-36 whitespace-nowrap">
+                        <td className="py-2 px-4 text-right w-36 whitespace-nowrap tabular-nums">
                           {l.debit > 0 ? formatPKR(l.debit) : '—'}
                         </td>
-                        <td className="py-2 px-5 text-right font-mono w-36 text-[#52525B] dark:text-[#A1A1AA] whitespace-nowrap">
+                        <td className="py-2 px-5 text-right w-36 text-fg-2 dark:text-fg-3 whitespace-nowrap tabular-nums">
                           {l.credit > 0 ? formatPKR(l.credit) : '—'}
                         </td>
                       </tr>
@@ -250,19 +250,19 @@ export function FinanceView() {
             return (
               <Card key={b.id} className="p-5">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-[#111114] dark:text-white">{b.label}</div>
-                  <span className="font-mono text-xs text-[var(--accent-ink)] font-semibold">{pct}%</span>
+                  <div className="text-xs font-semibold text-fg dark:text-white">{b.label}</div>
+                  <span className="text-xs font-semibold tabular-nums text-accent-ink">{pct}%</span>
                 </div>
-                <div className="text-2xl font-mono font-semibold text-[#111114] dark:text-white mt-2">
+                <div className="text-2xl font-semibold text-fg dark:text-white mt-2 tabular-nums">
                   {formatPKR(sum)}
                 </div>
-                <div className="mt-3 space-y-1.5 border-t border-[#F0F0F4] dark:border-[#222531] pt-3 text-xs">
+                <div className="mt-3 space-y-1.5 border-t border-line dark:border-line pt-3 text-xs">
                   {list.map((it) => (
                     <div key={it.id} className="flex justify-between">
-                      <span className="text-[#52525B] dark:text-[#A1A1AA] truncate pr-3">
+                      <span className="text-fg-2 dark:text-fg-3 truncate pr-3">
                         {it.sku} · {formatQty(reconciliation.rows.get(it.id)?.quantity ?? 0, it.baseUnit)}
                       </span>
-                      <span className="font-mono font-medium">
+                      <span className="font-medium tabular-nums">
                         {formatPKR(value(it.id))}
                       </span>
                     </div>
@@ -315,12 +315,12 @@ export function FinanceView() {
 
         {/* Per-Invoice COGS Table */}
         <Card className="overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#EBEBF0] dark:border-[#242630]">
+          <div className="px-5 py-4 border-b border-line dark:border-line">
             <h2 className="text-sm font-semibold">Posted sales and cost entries</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px] tabular-nums">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Posting reference</th>
                   <th className="py-3 px-4 font-medium text-right">Net Sales</th>
@@ -329,7 +329,7 @@ export function FinanceView() {
                   <th className="py-3 px-5 font-medium text-right">Margin %</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {recordsInPeriod(data.journalEntries, period).flatMap(entry => {
                   const amounts = journalProfit(entry, accountTypes);
                   const net = amounts.sales / 100;
@@ -426,7 +426,7 @@ export function FinanceView() {
       <Card className="p-10 text-center space-y-2">
         <Lock className="w-6 h-6 mx-auto text-[var(--accent-ink)]" />
         <h2 className="text-base font-semibold">Financial Statements Restricted</h2>
-        <p className="text-xs text-[#71717A] max-w-md mx-auto">
+        <p className="text-xs text-fg-3 max-w-md mx-auto">
           Profit &amp; Loss and gross margin visibility require Owner / Admin or Accounts Officer permissions. Switch role from the profile menu in the top bar.
         </p>
       </Card>
@@ -511,14 +511,14 @@ export function FinanceView() {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <Card className={cn('overflow-hidden', drillCategory ? 'xl:col-span-8' : 'xl:col-span-12')}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBEBF0] px-4 py-4 dark:border-[#242630] sm:px-5">
-            <h2 className="text-[15px] font-semibold text-[#111114] dark:text-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-4 dark:border-line sm:px-5">
+            <h2 className="text-[15px] font-semibold text-fg dark:text-white">
               Profit breakdown (PKR)
             </h2>
-            <span className="text-xs text-[#8A8A96]">Select a line with an arrow to see related entries.</span>
+            <span className="text-xs text-fg-4">Select a line with an arrow to see related entries.</span>
           </div>
 
-          <div className="divide-y divide-[#F0F0F4] dark:divide-[#20222C] tabular-nums">
+          <div className="divide-y divide-line dark:divide-line tabular-nums">
             {pnlRows.map((row) => {
               const clickable = Boolean(row.drill);
               const isSelected = row.id === drillRowId;
@@ -536,9 +536,9 @@ export function FinanceView() {
                   }}
                   className={cn(
                     'w-full text-left px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 transition-colors',
-                    clickable ? 'cursor-pointer hover:bg-[#FAFAFC] dark:hover:bg-[#181A22]' : 'cursor-default',
-                    row.type === 'highlight' && 'bg-[#FAFAFC] dark:bg-[#181A22]',
-                    row.type === 'total' && 'bg-[var(--accent-fill)] text-white',
+                    clickable ? 'cursor-pointer hover:bg-surface-2 dark:hover:bg-surface' : 'cursor-default',
+                    row.type === 'highlight' && 'bg-surface-2 dark:bg-surface',
+                    row.type === 'total' && 'border-t border-line bg-accent-soft text-fg [&_.erp-pnl-amount]:text-accent-ink',
                     isSelected && 'bg-[var(--accent-soft)]'
                   )}
                 >
@@ -548,14 +548,14 @@ export function FinanceView() {
                         (isSelected ? (
                           <ChevronDown className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                         ) : (
-                          <ChevronRight className="w-3.5 h-3.5 text-[#8A8A96]" />
+                          <ChevronRight className="w-3.5 h-3.5 text-fg-4" />
                         ))}
                       <span>{row.label}</span>
                     </div>
                     <div
                       className={cn(
                         'text-[11px] mt-0.5',
-                        row.type === 'total' ? 'opacity-75' : 'text-[#8A8A96]'
+                        'text-fg-3'
                       )}
                     >
                       {row.note}
@@ -563,7 +563,7 @@ export function FinanceView() {
                   </div>
                   <div
                     className={cn(
-                      'font-mono text-sm font-semibold whitespace-nowrap',
+                      'erp-pnl-amount text-sm font-semibold tabular-nums whitespace-nowrap',
                       row.type === 'highlight' && 'text-[var(--erp-success)]',
                     )}
                   >
@@ -577,7 +577,7 @@ export function FinanceView() {
 
         {/* Right: Drill-down Posted GL Entries */}
         {drillCategory && <Card className="xl:col-span-4 p-5 space-y-3">
-          <h2 className="text-[15px] font-semibold text-[#111114] dark:text-white">
+          <h2 className="text-[15px] font-semibold text-fg dark:text-white">
             Related accounting entries
           </h2>
             <div className="space-y-2.5">
@@ -589,18 +589,18 @@ export function FinanceView() {
               {drilledJournals.map((je) => (
                 <div
                   key={je.id}
-                  className="p-3 rounded-xl border border-[#EBEBF0] dark:border-[#262833] bg-[#FAFAFC] dark:bg-[#181A22] text-xs space-y-1.5"
+                  className="p-3 rounded-xl border border-line dark:border-line bg-surface-2 dark:bg-surface text-xs space-y-1.5"
                 >
                   <div className="flex justify-between font-mono font-semibold">
                     <span>{je.entryNo}</span>
                     <span className="text-[var(--accent-ink)]">{je.sourceRef}</span>
                   </div>
-                  <div className="text-[#52525B] dark:text-[#A1A1AA]">{je.description}</div>
-                  <div className="pt-1 border-t border-[#E8E8EE] dark:border-[#262833] space-y-0.5 tabular-nums">
+                  <div className="text-fg-2 dark:text-fg-3">{je.description}</div>
+                  <div className="pt-1 border-t border-line dark:border-line space-y-0.5 tabular-nums">
                     {je.lines.map((l, idx) => (
                       <div key={idx} className="flex justify-between items-center gap-2 text-[11px]">
-                        <span className="truncate text-[#71717A]">{l.accountName}</span>
-                        <span className="font-mono whitespace-nowrap shrink-0">
+                        <span className="truncate text-fg-3">{l.accountName}</span>
+                        <span className="whitespace-nowrap shrink-0 tabular-nums">
                           {l.debit > 0 ? `Debit ${formatPKR(l.debit)}` : `Credit ${formatPKR(l.credit)}`}
                         </span>
                       </div>

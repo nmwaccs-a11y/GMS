@@ -1,11 +1,11 @@
 'use client';
 
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Search } from '@/components/ui/icons';
 import { inputClass } from './Primitives';
 import { cn } from '@/lib/utils';
 
-export const fieldControlClass = cn(inputClass, 'field-control min-h-10 rounded-lg');
+export const fieldControlClass = cn(inputClass, 'field-control min-h-9 rounded-lg');
 
 type Option = { value: string; label: string; detail?: string; selectedLabel?: string };
 
@@ -121,13 +121,13 @@ export function SearchableDropdown({
             openPicker();
           }
         }}>
-        {triggerContent ?? <span className={selected ? 'truncate' : 'truncate text-[#71717A] dark:text-[#A1A1AA]'}>{selected?.selectedLabel ?? selected?.label ?? placeholder}</span>}
-        <ChevronDown aria-hidden="true" className={open ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0 text-[#71717A] dark:text-[#A1A1AA]'} />
+        {triggerContent ?? <span className={selected ? 'truncate' : 'truncate text-fg-3 dark:text-fg-3'}>{selected?.selectedLabel ?? selected?.label ?? placeholder}</span>}
+        <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-fg-3 transition-transform duration-200 ease-(--ease-out-quint)', open && 'rotate-180')} />
       </button>
       {open && (
-        <div ref={popup} popover="manual" className="absolute inset-x-0 top-full z-20 mt-1 min-w-0 overflow-y-auto rounded-lg border border-[#E4E4E9] bg-white p-1.5 text-[#111114] shadow-lg dark:border-[#2C2F3C] dark:bg-[#1A1C23] dark:text-white">
+        <div ref={popup} popover="manual" className="erp-search-popover absolute inset-x-0 top-full z-20 mt-1 min-w-0 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-fg shadow-(--overlay-shadow)">
           <div className="relative">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-4 -translate-y-1/2 text-[#71717A]" />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-4 -translate-y-1/2 text-fg-3" />
             <input ref={search} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
               aria-activedescendant={matches.length ? listId + '-' + active : undefined}
               placeholder={searchPlaceholder} className={fieldControlClass + ' pl-8'} value={query}
@@ -137,16 +137,16 @@ export function SearchableDropdown({
             {matches.map((option, index) => (
               <div key={option.value} id={listId + '-' + index} role="option" aria-selected={option.value === value}
                 onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => select(option)}
-                className={'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] ' + (active === index ? 'bg-[var(--accent-soft)]' : '')}>
+                className={'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] ' + (active === index ? 'bg-surface-3' : '')}>
                 <span className="min-w-0">
                   <span className="block leading-snug">{option.label}</span>
-                  {option.detail && <span className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{option.detail}</span>}
+                  {option.detail && <span className="text-xs text-fg-3 dark:text-fg-3">{option.detail}</span>}
                 </span>
-                {option.value === value && <Check aria-hidden="true" className="size-4 shrink-0" />}
+                {option.value === value && <Check aria-hidden="true" className="size-3.5 shrink-0 text-accent" />}
               </div>
             ))}
           </div>
-          {!matches.length && <p role="status" className="px-2.5 py-2 text-xs text-[#62626B] dark:text-[#A1A1AA]">{emptyMessage}</p>}
+          {!matches.length && <p role="status" className="px-2.5 py-2 text-xs text-fg-3 dark:text-fg-3">{emptyMessage}</p>}
         </div>
       )}
     </div>

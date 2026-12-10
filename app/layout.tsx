@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 
-const ibmPlexSans = localFont({
-  src: './fonts/ibm-plex-sans-latin.woff2',
-  weight: '400 700',
-  variable: '--font-plex',
+const inter = localFont({
+  src: './fonts/inter-latin-wght.woff2',
+  weight: '100 900',
+  variable: '--font-inter',
   display: 'swap',
 });
 
@@ -39,11 +39,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${ibmPlexSans.variable} ${jetBrainsMono.variable}`}
+      className={`${inter.variable} ${jetBrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body
-        className="bg-[var(--erp-workspace)] font-sans antialiased text-[#111114] dark:text-[#F4F4F6] selection:bg-[var(--accent-soft)] selection:text-[#111114] dark:selection:text-white"
+        className="bg-canvas font-sans text-[14px] text-fg antialiased"
         suppressHydrationWarning
       >
         {children}

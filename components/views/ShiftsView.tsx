@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { ArrowRight, CalendarClock, Clock3, Pencil, Plus, Users } from 'lucide-react';
+import { ArrowRight, CalendarClock, Clock3, Pencil, Plus, Users } from '@/components/ui/icons';
 import { Card, PageHeader, inputClass, primaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
@@ -78,7 +78,7 @@ function ShiftDialog({ shift, onClose }: { shift?: WorkShift; onClose: () => voi
     subtitle={shift ? shift.name : 'Set the scheduled hours employees can be assigned.'}
     saveLabel="Save shift" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Schedule preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-[#17181d]">
+      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
         <p className="break-words text-base font-semibold">{name.trim() || 'New shift'}</p>
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <div><p className="text-xs text-[var(--erp-chart-caption)]">Starts</p>

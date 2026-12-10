@@ -1,7 +1,7 @@
 'use client';
 
 import { type InputHTMLAttributes } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays } from '@/components/ui/icons';
 import { fieldControlClass as procurementInputClass } from '@/components/ui/SearchableDropdown';
 import { primaryBtnClass } from '@/components/ui/Primitives';
 
@@ -24,7 +24,7 @@ export function ProcurementDate({ type = 'date', ...props }: Omit<InputHTMLAttri
   return (
     <div className="relative">
       <input {...props} type={type} className={procurementInputClass + ' pr-9 dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0'} />
-      <CalendarDays aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#71717A] dark:text-[#A1A1AA]" />
+      <CalendarDays aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-fg-3 dark:text-fg-3" />
     </div>
   );
 }

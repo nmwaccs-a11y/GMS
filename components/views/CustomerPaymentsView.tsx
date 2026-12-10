@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Banknote, FileText, Pencil, Plus, Receipt, Users } from 'lucide-react';
+import { Banknote, FileText, Pencil, Plus, Receipt, Users } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -17,13 +17,13 @@ import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
 
 const manualInvoiceOption = '__manual_invoice__';
 const paymentOptions: CustomerReceipt['method'][] = ['Bank Transfer', 'Cheque', 'Cash'];
-const muted = 'text-xs text-[#62626B] dark:text-[#A1A1AA]';
+const muted = 'text-xs text-fg-3 dark:text-fg-3';
 
 const paymentDateFormat = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeZone: 'UTC' });
 
 function PaymentSummaryRow({ label, children }: { label: string; children: ReactNode }) {
   return <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-baseline gap-3">
-    <dt className="text-[#62626B] dark:text-[#A1A1AA]">{label}</dt>
+    <dt className="text-fg-3 dark:text-fg-3">{label}</dt>
     <dd className="wrap-break-word text-right font-medium tabular-nums">{children}</dd>
   </div>;
 }
@@ -167,7 +167,7 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
       <section aria-labelledby={id + '-summary-heading'} className={documentEntryLayout.review}>
         <h3 id={id + '-summary-heading'} className={documentEntryLayout.heading}>Payment summary</h3>
         {invoice && customer ? <>
-          <div className="flex items-start gap-3 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-[#14151A]">
+          <div className="flex items-start gap-3 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-surface">
             <FileText className="mt-0.5 size-4 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
             <div className="min-w-0">
               <p className="font-semibold">{invoice.invoiceNumber}</p>
@@ -182,7 +182,7 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
             {returnCredits !== 0 && <PaymentSummaryRow label="Return credits">{formatPKR(returnCredits)}</PaymentSummaryRow>}
             <PaymentSummaryRow label={(currentBalance ?? 0) < 0 ? 'Current customer credit' : 'Current balance due'}>{formatPKR(Math.abs(currentBalance ?? 0))}</PaymentSummaryRow>
           </dl>
-        </> : manualInvoice && customer ? <div className="space-y-2 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-[#14151A]">
+        </> : manualInvoice && customer ? <div className="space-y-2 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-surface">
           <p className="font-semibold">{olderInvoice.trim() || 'Older invoice reference'}</p>
           <p className={muted}>{customer.name} · Manual invoice reference</p>
           <p className={muted}>The payment will be applied to the customer’s account. The original invoice is outside the ERP.</p>
@@ -192,7 +192,7 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
             </PaymentSummaryRow>
           </dl>
         </div> : <div className="grid min-h-32 flex-1 place-content-center gap-2 rounded-lg border border-dashed border-[var(--erp-card-border)] p-4 text-center">
-          <FileText className="mx-auto size-5 text-[#71717A]" aria-hidden="true" />
+          <FileText className="mx-auto size-5 text-fg-3" aria-hidden="true" />
           <p className="font-medium">{edit ? invoiceNumber : 'Select an invoice'}</p>
           <p className={muted}>{edit ? 'The original invoice details are unavailable.' : 'The invoice balance and payment breakdown will appear here.'}</p>
         </div>}
@@ -238,7 +238,7 @@ export function CustomerPaymentsView() {
       <h2 className="border-b border-[var(--erp-card-border)] px-4 py-3 text-base font-semibold">Payments received</h2>
       {payments.length ? <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px]">
-          <thead className="border-b border-[var(--erp-card-border)] bg-[#FAFAFC] text-[#62626B] dark:bg-[#181A22] dark:text-[#A1A1AA]">
+          <thead className="border-b border-[var(--erp-card-border)] bg-surface-2 text-fg-3 dark:bg-surface dark:text-fg-3">
             <tr>{['Receipt', 'Date', 'Customer', 'Invoice', 'Method', 'Reference', 'Amount', 'Actions'].map(label =>
               <th key={label} scope="col" className={'whitespace-nowrap px-4 py-3 font-medium' + (label === 'Amount' ? ' text-right' : '')}>{label}</th>)}</tr>
           </thead>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2, Lock, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Lock, RotateCcw } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import type { UserRole } from '@/lib/erp-types';
@@ -81,7 +81,7 @@ export function SettingsView() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#FAFAFC] dark:bg-[#181A22] text-[11.5px] text-[#71717A] border-b border-[#EBEBF0] dark:border-[#242630]">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Role</th>
                   <th className="py-3 px-4 font-medium">Thursday Payroll Totals</th>
@@ -91,14 +91,14 @@ export function SettingsView() {
                   <th className="py-3 px-5 font-medium text-right">Preview As</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+              <tbody className="divide-y divide-line dark:divide-line">
                 {roles.map((r) => (
                   <tr key={r.id}>
-                    <td className="py-3 px-5 font-semibold text-[#111114] dark:text-white">{r.name}</td>
+                    <td className="py-3 px-5 font-semibold text-fg dark:text-white">{r.name}</td>
                     <td className="py-3 px-4 text-xs">{r.payrollTotals}</td>
                     <td className="py-3 px-4 text-xs">
                       {r.wagesBank === 'Masked' ? (
-                        <span className="inline-flex items-center gap-1 text-[#71717A]">
+                        <span className="inline-flex items-center gap-1 text-fg-3">
                           <Lock className="w-3 h-3" /> Masked
                         </span>
                       ) : (
@@ -160,12 +160,12 @@ export function SettingsView() {
           title="Approval rules"
           subtitle="See who must approve production batches and Thursday payroll."
         />
-        <Card className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+        <Card className="divide-y divide-line dark:divide-line">
           {rules.map((r) => (
             <div key={r.workflow} className="p-5 flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-[#111114] dark:text-white">{r.workflow}</div>
-                <div className="text-xs text-[#71717A] mt-0.5">{r.gate}</div>
+                <div className="text-sm font-semibold text-fg dark:text-white">{r.workflow}</div>
+                <div className="text-xs text-fg-3 mt-0.5">{r.gate}</div>
               </div>
               <StatusLabel status={r.state} label="Enforced" />
             </div>
@@ -216,7 +216,7 @@ export function SettingsView() {
 
       <Card className="p-6 max-w-2xl space-y-4">
         <div>
-          <label htmlFor="fs-name" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
+          <label htmlFor="fs-name" className="block text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">
             Factory Legal Name
           </label>
           <input
@@ -231,7 +231,7 @@ export function SettingsView() {
           />
         </div>
         <div>
-          <label htmlFor="fs-addr" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
+          <label htmlFor="fs-addr" className="block text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">
             Plant Address
           </label>
           <input
@@ -247,19 +247,19 @@ export function SettingsView() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div>
-            <div className="text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">Base Currency</div>
-            <div className="px-3 py-2 rounded-xl bg-[#F4F4F6] dark:bg-[#1D1F28] font-mono text-xs font-semibold">
+            <div className="text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">Base Currency</div>
+            <div className="px-3 py-2 rounded-xl bg-surface-3 dark:bg-surface-2 font-mono text-xs font-semibold">
               PKR (Pakistani Rupee)
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">Default Theka Cycle</div>
-            <div className="px-3 py-2 rounded-xl bg-[#F4F4F6] dark:bg-[#1D1F28] text-xs font-semibold">
+            <div className="text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">Default Theka Cycle</div>
+            <div className="px-3 py-2 rounded-xl bg-surface-3 dark:bg-surface-2 text-xs font-semibold">
               Thu – Wed (Pay Thu)
             </div>
           </div>
           <div>
-            <label htmlFor="fs-tol" className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] mb-1">
+            <label htmlFor="fs-tol" className="block text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">
               Copper Tolerance (%)
             </label>
             <input

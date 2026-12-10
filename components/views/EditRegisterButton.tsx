@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Pencil } from 'lucide-react';
+import { ChevronRight, Pencil } from '@/components/ui/icons';
 import { useId, useState, type FormEvent } from 'react';
 import { Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -23,7 +23,7 @@ type CustomChoice = { id: string; label: string; detail?: string; onSelect: () =
 
 export type EditChoice = RecordChoice | CustomChoice;
 
-const editButtonClass = 'inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-[#DADAE0] bg-white px-3 py-1.5 text-sm font-medium text-[#242428] transition-colors hover:border-[#B7B7C0] hover:bg-[#F2F2F4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-focus)] dark:border-[#414149] dark:bg-[#1A1C23] dark:text-[#F4F4F6] dark:hover:border-[#62626B] dark:hover:bg-[#282A32]';
+const editButtonClass = 'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13px] font-medium text-fg shadow-[0_1px_2px_rgb(20_20_30/5%)] transition-[background-color,border-color,scale] duration-150 hover:border-line-strong hover:bg-surface-2 active:scale-[0.97] [&_svg]:size-3.5 [&_svg]:text-fg-3';
 
 export function EditRegisterButton({ label, choices, className }: { label: string; choices: EditChoice[]; className?: string }) {
   const { role } = useErp();
@@ -59,12 +59,12 @@ export function EditRegisterButton({ label, choices, className }: { label: strin
               className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--erp-workspace)] focus-visible:bg-[var(--erp-workspace)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-focus)]">
               <span className="min-w-0">
                 <span className="block font-medium">{choice.label}</span>
-                {choice.detail && <span className="block text-xs text-[#62626B] dark:text-[#A1A1AA]">{choice.detail}</span>}
+                {choice.detail && <span className="block text-xs text-fg-3 dark:text-fg-3">{choice.detail}</span>}
               </span>
-              <ChevronRight className="size-4 shrink-0 text-[#71717A]" aria-hidden="true" />
+              <ChevronRight className="size-4 shrink-0 text-fg-3" aria-hidden="true" />
             </button>
           </li>)}
-        </ul> : <p role="status" className="text-sm text-[#62626B] dark:text-[#A1A1AA]">No matching entries.</p>}
+        </ul> : <p role="status" className="text-sm text-fg-3 dark:text-fg-3">No matching entries.</p>}
       </div>
     </Modal>}
     {record && <EditRecordDialog key={record.id} collection={record.collection} recordId={record.id} reference={record.label} onClose={() => setRecord(null)} />}
@@ -106,7 +106,7 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
     </div>
   }>
     <form id={formId} className="space-y-3" onSubmit={save}>
-      {editor.limitation && <p className="text-sm text-[#62626B] dark:text-[#A1A1AA]">{editor.limitation}</p>}
+      {editor.limitation && <p className="text-sm text-fg-3 dark:text-fg-3">{editor.limitation}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {editor.fields.map(field => {
           const id = formId + '-' + field.key;
@@ -129,7 +129,7 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
         <ol className="mt-2 space-y-2">
           {history.map(entry => <li key={entry.id} className="border-t border-[var(--erp-card-border)] pt-2">
             <p>{entry.reason}</p>
-            <time className="text-xs text-[#62626B] dark:text-[#A1A1AA]" dateTime={entry.at}>{new Date(entry.at).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}</time>
+            <time className="text-xs text-fg-3 dark:text-fg-3" dateTime={entry.at}>{new Date(entry.at).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}</time>
             <ul>{Object.keys(entry.after).filter(key => entry.before[key] !== entry.after[key]).map(key => <li key={key}>
               {labels.get(key) ?? auditLabels[key] ?? key}{' · '}{optionLabels[String(entry.before[key])] ?? (String(entry.before[key]) || '—')}{' → '}{optionLabels[String(entry.after[key])] ?? (String(entry.after[key]) || '—')}
             </li>)}</ul>

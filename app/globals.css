@@ -4,73 +4,139 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-plex), "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--erp-workspace);
+  --color-chrome: var(--erp-navigation);
+  --color-surface: var(--erp-surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--erp-card-border);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-fg-4: var(--fg-4);
+  --color-inverse: var(--inverse);
+  --color-accent: var(--accent-fill);
+  --color-accent-hover: var(--erp-action-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--erp-success);
+  --color-success-soft: var(--erp-success-soft);
+  --color-danger: var(--erp-danger);
+  --color-danger-soft: var(--erp-danger-soft);
+  --color-warning: var(--erp-warning);
+  --color-warning-soft: var(--erp-warning-soft);
+
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-quart: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @theme {
-  --radius-xl: 0.625rem;
+  --radius-md: 0.4375rem;
+  --radius-lg: 0.5625rem;
+  --radius-xl: 0.6875rem;
   --radius-2xl: 0.875rem;
 }
 
+/*
+ * GMS tokens. Restrained neutral system with one iris accent.
+ * Old --erp-* names are kept so every existing var() reference follows the new palette.
+ */
 :root {
-  --accent-ink: #184e45;
-  --accent-focus: #28695c;
-  --accent-soft: #e2eee8;
-  --accent-fill: #24594f;
-  --erp-chart-caption: #62626b;
-  --erp-success: #007547;
-  --erp-success-soft: #e4f8ec;
-  --erp-danger: #bd143e;
-  --erp-danger-soft: #ffe8ee;
-  --scrollbar-thumb: #858590;
-  --erp-workspace: #f8f7f3;
-  --erp-navigation: #f1efe8;
-  --erp-card-border: #e3e2d9;
-  --erp-surface: #fff;
-  --erp-register-heading: #f1efe8;
-  --erp-register-hover: #f8f7f3;
-  --erp-action-hover: #184e45;
-  --erp-card-border-hover: #d8d8d8;
-  --erp-card-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 3px 8px rgb(0 0 0 / 3%);
-  --erp-card-shadow-hover: 0 2px 4px rgb(0 0 0 / 5%), 0 5px 12px rgb(0 0 0 / 5%);
-  --field-surface: #fcfcfd;
-  --field-surface-focus: #fff;
-  --field-surface-muted: #f9f9fb;
-  --field-border: #d2d2da;
-  --field-border-hover: #9c9ca7;
-  --field-placeholder: #62626b;
-  --field-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  color-scheme: light;
+  --fg: #1b1b21;
+  --fg-2: #3d3d46;
+  --fg-3: #5f5f6b;
+  --fg-4: #73737f;
+  --inverse: #1b1b21;
+  --surface-2: #fafafb;
+  --surface-3: #f1f1f4;
+  --line-strong: #d9d9df;
+
+  --accent-ink: #4343b5;
+  --accent-focus: #6767e6;
+  --accent-soft: #eeeefd;
+  --accent-fill: #5b5bd6;
+  --erp-action-hover: #4e4ec6;
+
+  --erp-chart-caption: #5f5f6b;
+  --erp-success: #18794e;
+  --erp-success-soft: #e7f6ee;
+  --erp-danger: #c62a32;
+  --erp-danger-soft: #fdeded;
+  --erp-warning: #9a4f00;
+  --erp-warning-soft: #fff3df;
+  --scrollbar-thumb: #c4c4cc;
+
+  --erp-workspace: #f4f4f6;
+  --erp-navigation: #f4f4f6;
+  --erp-card-border: #e7e7eb;
+  --erp-surface: #ffffff;
+  --erp-register-heading: #fafafb;
+  --erp-register-hover: #f7f7fa;
+  --erp-card-border-hover: #d9d9df;
+  --erp-card-shadow: 0 1px 2px rgb(20 20 30 / 4%);
+  --erp-card-shadow-hover: 0 1px 2px rgb(20 20 30 / 4%), 0 4px 12px -2px rgb(20 20 30 / 7%);
+  --panel-shadow: 0 0 0 1px rgb(20 20 30 / 5%), 0 1px 3px rgb(20 20 30 / 5%), 0 8px 24px -12px rgb(20 20 30 / 8%);
+  --overlay-shadow: 0 0 0 1px rgb(20 20 30 / 6%), 0 4px 8px -2px rgb(20 20 30 / 6%), 0 16px 40px -8px rgb(20 20 30 / 16%);
+
+  --field-surface: #ffffff;
+  --field-surface-focus: #ffffff;
+  --field-surface-muted: #f7f7f9;
+  --field-border: #dcdce2;
+  --field-border-hover: #babac4;
+  --field-placeholder: #73737f;
+  --field-shadow: 0 1px 1px rgb(20 20 30 / 3%);
 }
 
 .dark {
-  --accent-ink: #a8ddcc;
-  --accent-focus: #87c8b3;
-  --accent-soft: #203b34;
-  --accent-fill: #286051;
-  --erp-chart-caption: #a1a1aa;
-  --erp-success: #58e4a4;
-  --erp-success-soft: #14372b;
-  --erp-danger: #ff7b98;
-  --erp-danger-soft: #461c2b;
-  --scrollbar-thumb: #787885;
-  --erp-workspace: #0d0e12;
-  --erp-navigation: #151918;
-  --erp-card-border: #242630;
-  --erp-surface: #15171b;
-  --erp-register-heading: #202623;
-  --erp-register-hover: #1b2220;
-  --erp-action-hover: #347361;
-  --erp-card-border-hover: #42444d;
-  --erp-card-shadow: 0 1px 2px rgb(0 0 0 / 22%);
-  --erp-card-shadow-hover: 0 2px 8px rgb(0 0 0 / 28%);
-  --field-surface: #2b2d37;
-  --field-surface-focus: #2f313c;
-  --field-surface-muted: #242630;
-  --field-border: #525664;
-  --field-border-hover: #777b8a;
-  --field-placeholder: #a8a8b3;
-  --field-shadow: 0 1px 2px rgb(0 0 0 / 28%);
+  color-scheme: dark;
+  --fg: #ededf1;
+  --fg-2: #c9c9d1;
+  --fg-3: #9e9eaa;
+  --fg-4: #8a8a96;
+  --inverse: #2c2c35;
+  --surface-2: #17171c;
+  --surface-3: #1f1f26;
+  --line-strong: #34343d;
+
+  --accent-ink: #b4b4ff;
+  --accent-focus: #8d8dff;
+  --accent-soft: #1f1f3d;
+  --accent-fill: #5b5bd6;
+  --erp-action-hover: #6c6ce6;
+
+  --erp-chart-caption: #9e9eaa;
+  --erp-success: #4cc38a;
+  --erp-success-soft: #11291e;
+  --erp-danger: #ff6b72;
+  --erp-danger-soft: #3a1419;
+  --erp-warning: #f0a830;
+  --erp-warning-soft: #2e2209;
+  --scrollbar-thumb: #3d3d47;
+
+  --erp-workspace: #0b0b0e;
+  --erp-navigation: #0b0b0e;
+  --erp-card-border: #25252d;
+  --erp-surface: #131317;
+  --erp-register-heading: #16161b;
+  --erp-register-hover: #1a1a20;
+  --erp-card-border-hover: #34343d;
+  --erp-card-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  --erp-card-shadow-hover: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 16px -4px rgb(0 0 0 / 45%);
+  --panel-shadow: 0 0 0 1px rgb(255 255 255 / 5%), 0 1px 3px rgb(0 0 0 / 40%);
+  --overlay-shadow: 0 0 0 1px rgb(255 255 255 / 7%), 0 16px 40px -8px rgb(0 0 0 / 60%);
+
+  --field-surface: #17171c;
+  --field-surface-focus: #1a1a20;
+  --field-surface-muted: #141419;
+  --field-border: #31313a;
+  --field-border-hover: #4a4a55;
+  --field-placeholder: #8a8a96;
+  --field-shadow: none;
 }
 
 :root {
@@ -135,31 +201,55 @@
   display: none;
 }
 
+/* Motion. Strong ease-out, 120–240ms, transitions where interruption matters. */
 .erp-metric {
-  animation: erp-reveal 220ms ease-out both;
-  transition: scale 120ms ease-out;
+  animation: erp-rise 260ms var(--ease-out-quint) both;
+  animation-delay: calc(var(--stagger, 0) * 40ms);
+  transition: border-color 160ms ease, box-shadow 200ms var(--ease-out-quint), translate 200ms var(--ease-out-quint);
 }
-.erp-metric:active { scale: .992; }
-.erp-value-roll { animation: erp-roll 220ms cubic-bezier(.2,.75,.25,1) both; }
-.erp-search-popover { animation: erp-reveal 150ms ease-out both; transform-origin: top right; }
-.erp-attention { border-top: 3px solid var(--accent-fill); }
-.erp-skeleton { background: var(--erp-card-border); }
-.erp-page-placeholder { animation: erp-reveal 160ms 100ms ease-out both; }
-
-@keyframes erp-reveal {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+@media (hover: hover) and (pointer: fine) {
+  .erp-metric:hover { translate: 0 -1px; }
 }
+.erp-metric:active { translate: 0 0; scale: .99; transition-duration: 80ms; }
+.erp-value-roll { display: inline-block; animation: erp-roll 420ms var(--ease-out-quint) both; animation-delay: calc(var(--stagger, 0) * 40ms + 60ms); }
+.erp-search-popover { animation: erp-pop 180ms var(--ease-out-quint) both; transform-origin: top center; }
+.erp-attention { border-top-width: 1px; }
+.erp-skeleton {
+  background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 45%, var(--surface-3) 90%) 0 0 / 220% 100%;
+  animation: erp-shimmer 1.4s linear infinite;
+}
+.erp-page-placeholder { animation: erp-fade 200ms 120ms ease-out both; }
+.erp-fade { animation: erp-fade 200ms ease-out both; }
+.erp-page-enter { animation: erp-page-in 280ms var(--ease-out-quint) both; }
+.erp-toast { animation: erp-toast-in 320ms var(--ease-out-quint) both; }
 
+@keyframes erp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes erp-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes erp-page-in {
+  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
 @keyframes erp-roll {
-  from { opacity: .45; transform: translateY(65%); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(40%); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
 }
+@keyframes erp-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes erp-toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes erp-shimmer { to { background-position: -220% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .erp-metric, .erp-value-roll, .erp-search-popover, .erp-page-placeholder { animation: none; }
+  .erp-metric, .erp-value-roll, .erp-search-popover, .erp-page-placeholder, .erp-page-enter, .erp-toast, .erp-skeleton { animation: none; }
   .erp-metric { transition: none; }
-  .erp-metric:active { scale: 1; }
+  .erp-metric:hover, .erp-metric:active { translate: none; scale: 1; }
 }
 
 @supports not (scrollbar-gutter: stable) {
@@ -191,8 +281,21 @@
 @layer base {
   html,
   body {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "cv01", "cv11", "ss03";
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
   }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent-fill) 22%, transparent);
+    color: inherit;
+  }
+
+  :where(input, textarea) { caret-color: var(--accent-fill); }
+
+  :where(a) { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+  h1, h2, h3 { text-wrap: balance; }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
@@ -202,25 +305,33 @@
 :where(button, a, input, select, textarea, [role="region"][tabindex="0"]):focus-visible {
   outline: 2px solid var(--accent-focus);
   outline-offset: 2px;
+  border-radius: inherit;
 }
 
 :where([role="region"][tabindex="0"]):focus-visible {
   outline-offset: -2px;
 }
 
-.procurement-dialog::backdrop {
-  background: rgb(12 12 15 / 43%);
-  backdrop-filter: blur(3px);
+.erp-entry-dialog::backdrop {
+  background: rgb(10 10 14 / 32%);
 }
+.dark .erp-entry-dialog::backdrop { background: rgb(0 0 0 / 55%); }
 
 :where(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"]), textarea, select, .field-control) {
   background-color: var(--field-surface);
   border-color: var(--field-border);
   box-shadow: var(--field-shadow);
 
+  transition: border-color 140ms ease, box-shadow 160ms ease, background-color 140ms ease;
+
+  &:hover:not(:disabled, [readonly], :focus) {
+    border-color: var(--field-border-hover);
+  }
+
   &:is(:focus, [aria-expanded="true"]) {
     background-color: var(--field-surface-focus);
     border-color: var(--accent-focus);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-focus) 18%, transparent);
     outline: 2px solid transparent;
     outline-offset: 0;
   }
@@ -259,7 +370,7 @@
 }
 
 :where(dialog) label {
-  color: var(--accent-ink);
+  color: var(--fg-2);
   font-weight: 500;
   line-height: 1.35;
 }
@@ -281,7 +392,14 @@
 
 #workspace thead, .erp-entry-dialog thead {
   background: var(--erp-register-heading);
-  color: var(--erp-chart-caption);
+  color: var(--fg-3);
+}
+
+#workspace thead th, .erp-entry-dialog thead th {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border-bottom: 1px solid var(--erp-card-border);
 }
 
 #workspace tbody tr, .erp-entry-dialog tbody tr {
@@ -293,23 +411,32 @@
 }
 
 @media (hover: hover) {
+  #workspace tbody tr, .erp-entry-dialog tbody tr {
+    transition: background-color 120ms ease;
+  }
   #workspace tbody tr:hover, .erp-entry-dialog tbody tr:hover {
     background-color: var(--erp-register-hover);
   }
 }
 
 .erp-entry-dialog[open] {
-  animation: erp-dialog-appear 140ms ease-out;
+  animation: erp-dialog-appear 240ms var(--ease-out-quint);
+  box-shadow: var(--overlay-shadow);
 }
+.erp-entry-dialog[open]::backdrop { animation: erp-fade 200ms ease-out; }
 
 @keyframes erp-dialog-appear {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: none; }
 }
 
-:where(main, dialog) :is(td, th) {
-  font-size: 0.875rem;
+:where(main, dialog) td {
+  font-size: 0.8125rem;
 }
+
+/* Lightweight scrollbar on WebKit too */
+:root::-webkit-scrollbar { width: 10px; height: 10px; }
+:root::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; border: 3px solid var(--erp-workspace); }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -320,4 +447,12 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Registers: figures never wrap; identifiers set quietly in mono. */
+#workspace td.text-right, .erp-entry-dialog td.text-right { white-space: nowrap; }
+:is(#workspace, .erp-entry-dialog) td :is(.font-mono), :is(#workspace, .erp-entry-dialog) td.font-mono {
+  font-weight: 500;
+  font-size: 0.75rem;
+  letter-spacing: -0.01em;
 }

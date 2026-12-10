@@ -20,9 +20,9 @@ export function OrderCard({ reference, party, status, dates, lines, progress, to
     </div>
     <div>
       <p className="text-sm font-medium">{party}</p>
-      <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-[#62626B] dark:text-[#A1A1AA]">{dates}</p>
+      <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-fg-3 dark:text-fg-3">{dates}</p>
     </div>
-    <ul className="space-y-1 border-y border-[#EBEBF0] py-2 text-sm dark:border-[#262833]">
+    <ul className="space-y-1 border-y border-line py-2 text-sm dark:border-line">
       {lines.map(line => <li key={line.id} className="flex justify-between gap-3">
         <span className="min-w-0 wrap-break-word">{line.name}</span>
         <span className="shrink-0 tabular-nums">{line.quantity}</span>
@@ -33,10 +33,10 @@ export function OrderCard({ reference, party, status, dates, lines, progress, to
         <span>{progress.label}</span><strong className="tabular-nums">{progress.percent}%</strong>
       </div>
       <progress aria-label={progress.accessibleLabel} value={progress.value} max={progress.max}
-        className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-[#EBEBF0] dark:bg-[#272935] [&::-webkit-progress-bar]:bg-[#EBEBF0] [&::-webkit-progress-value]:bg-green-700 [&::-moz-progress-bar]:bg-green-700 dark:[&::-webkit-progress-bar]:bg-[#272935] dark:[&::-webkit-progress-value]:bg-green-500 dark:[&::-moz-progress-bar]:bg-green-500" />
-      <p className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{progress.detail}</p>
+        className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-3 dark:bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-green-700 [&::-moz-progress-bar]:bg-green-700 dark:[&::-webkit-progress-bar]:bg-surface-3 dark:[&::-webkit-progress-value]:bg-green-500 dark:[&::-moz-progress-bar]:bg-green-500" />
+      <p className="text-xs text-fg-3 dark:text-fg-3">{progress.detail}</p>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EBEBF0] pt-3 dark:border-[#262833]">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 dark:border-line">
       <strong className="text-sm tabular-nums">{total}</strong>
       <div className="flex flex-wrap gap-1.5">{actions}</div>
     </div>

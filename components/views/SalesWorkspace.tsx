@@ -3,7 +3,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { IconAction } from '@/components/ui/IconAction';
-import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Trash2, Truck } from 'lucide-react';
+import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Trash2, Truck } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { OrderCard, orderGridClass } from '@/components/ui/OrderCard';
 import { ProcurementDate } from './ProcurementControls';
@@ -48,10 +48,10 @@ function SalesTable({ headers, rows, empty }: { headers: string[]; rows: TableRo
   return <Card className="overflow-hidden">
       {rows.length ? <div className="overflow-x-auto">
         <table className="w-full text-left tabular-nums">
-          <thead className="border-b border-[#EBEBF0] bg-[#FAFAFC] text-[#62626B] dark:border-[#242630] dark:bg-[#181A22] dark:text-[#A1A1AA]">
+          <thead className="border-b border-line bg-surface-2 text-fg-3 dark:border-line dark:bg-surface dark:text-fg-3">
             <tr>{headers.map(header => <th key={header} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{header}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+          <tbody className="divide-y divide-line dark:divide-line">
             {rows.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={headers[index]} className="px-4 py-3 align-middle">{cell}</td>)}</tr>)}
           </tbody>
         </table>
@@ -94,7 +94,7 @@ export function SalesWorkspace() {
   if (tab === 'sales_orders') {
     const matching = orders.filter(({ order, lines }) => matches(order.number, customer(order.dealerId), order.date, order.deliveryDate, ...lines.map(line => items.get(line.itemId)?.name)));
     content = <section className="space-y-3">
-      <h2 className="text-base font-semibold">Customer orders <span className="ml-1 text-sm font-normal text-[#62626B] dark:text-[#A1A1AA]">({matching.length})</span></h2>
+      <h2 className="text-base font-semibold">Customer orders <span className="ml-1 text-sm font-normal text-fg-3 dark:text-fg-3">({matching.length})</span></h2>
       {matching.length ? <div className={orderGridClass}>
       {matching.map(({ order, lines, quantity, invoiced }) => {
         const remaining = quantity - invoiced;
@@ -122,7 +122,7 @@ export function SalesWorkspace() {
     });
     content = <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Invoice register <span className="ml-1 text-sm font-normal text-[#62626B] dark:text-[#A1A1AA]">({matchingInvoices.length})</span></h2>
+        <h2 className="text-base font-semibold">Invoice register <span className="ml-1 text-sm font-normal text-fg-3 dark:text-fg-3">({matchingInvoices.length})</span></h2>
         <div className="flex flex-wrap gap-2" aria-label="Invoice status filter">
           {[['all', 'All invoices'], ['draft', 'Drafts'], ['posted', 'Posted']].map(([value, label]) => <button key={value} type="button" aria-pressed={invoiceFilter === value}
             className={invoiceFilter === value ? primaryBtnClass : secondaryBtnClass} onClick={() => setInvoiceFilter(value)}>{label}</button>)}
@@ -134,7 +134,7 @@ export function SalesWorkspace() {
         const due = invoiceBalance(data, invoice);
         const canReturn = dispatchDate(data, invoice) && invoice.lines.some((line, index) => items.get(line.itemId)?.role === 'finished_good' && returnAmounts(data, invoice, index, 0).remaining > 0);
         return { id: invoice.id, cells: [
-          <div key="ref"><strong>{invoice.invoiceNumber}</strong><div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{invoice.date}</div></div>,
+          <div key="ref"><strong>{invoice.invoiceNumber}</strong><div className="text-xs text-fg-3 dark:text-fg-3">{invoice.date}</div></div>,
           customer(invoice.dealerId), invoiceOrderReferences(data, invoice).join(', ') || 'Direct invoice', <div key="total">{money(invoice.totalAmount)}{data.salesPriceNotes?.filter(note => note.invoiceId === invoice.id).map(note =>
             <div key={note.id} className="text-xs">{note.number} · {money(note.amount)} · {note.reason}</div>)}</div>,
           ...(canViewCost ? [invoice.status === 'draft' ? '—' : money(invoice.totalCogs)] : []),
@@ -175,7 +175,7 @@ export function SalesWorkspace() {
         const reasons = rows.map(row => row.entry.reason).join(' · ');
         if (!matches(entry.number, references, dealer, models, reasons, entry.date)) return [];
         return [{ id: entry.number, cells: [
-          <div key="ref"><strong>{entry.number}</strong><div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{entry.date}</div></div>,
+          <div key="ref"><strong>{entry.number}</strong><div className="text-xs text-fg-3 dark:text-fg-3">{entry.date}</div></div>,
           references, dealer, models, formatQty(rows.reduce((sum, row) => sum + row.entry.quantity, 0)),
           money(rows.reduce((sum, row) => sum + row.entry.credit, 0)), reasons,
           <div key="actions" className="flex items-center gap-0.5">
@@ -194,7 +194,7 @@ export function SalesWorkspace() {
       <Card className="space-y-4 p-4">
         <div>
           <h2 className="font-semibold">Finished fans sent to customers</h2>
-          <p className="text-sm text-[#62626B] dark:text-[#A1A1AA]">Dispatches and returns are counted on the dates they happened.</p>
+          <p className="text-sm text-fg-3 dark:text-fg-3">Dispatches and returns are counted on the dates they happened.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={secondaryBtnClass} onClick={() => setRange({ from: monthStart, to: today })}>This month</button>
@@ -208,11 +208,11 @@ export function SalesWorkspace() {
           <label className="space-y-1"><span>From</span><ProcurementDate value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} /></label>
           <label className="space-y-1"><span>To</span><ProcurementDate value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} /></label>
         </div>
-        {validDates ? <dl className="grid grid-cols-2 gap-3 border-t border-[#EBEBF0] pt-3 text-sm sm:grid-cols-4 dark:border-[#262833]">
+        {validDates ? <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4 dark:border-line">
           {[
             ['Customers served', history.filter(entry => entry.sent > 0).length], ['Fans dispatched', history.reduce((sum, entry) => sum + entry.sent, 0)],
             ['Net fans returned', history.reduce((sum, entry) => sum + entry.returned, 0)], ['Net fans sent', net],
-          ].map(([label, value]) => <div key={label}><dt className="text-[#62626B] dark:text-[#A1A1AA]">{label}</dt><dd className="text-lg font-semibold tabular-nums">{formatQty(Number(value))}</dd></div>)}
+          ].map(([label, value]) => <div key={label}><dt className="text-fg-3 dark:text-fg-3">{label}</dt><dd className="text-lg font-semibold tabular-nums">{formatQty(Number(value))}</dd></div>)}
         </dl> :
           <p role="alert" className="text-sm text-[var(--erp-danger)]">Choose a start date on or before the end date.</p>}
       </Card>
@@ -252,7 +252,7 @@ export function SalesWorkspace() {
         }} className="flex h-full w-full flex-col items-start rounded-2xl p-3 text-left sm:p-4">
           <span className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4 shrink-0" aria-hidden="true" />{label}</span>
           <strong className="mt-2 text-xl tabular-nums">{value}</strong>
-          <span className="mt-1 text-xs text-[#62626B] dark:text-[#A1A1AA]">{note}</span>
+          <span className="mt-1 text-xs text-fg-3 dark:text-fg-3">{note}</span>
         </button>
       </Card>)}
     </section>

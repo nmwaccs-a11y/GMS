@@ -5,7 +5,7 @@ import { AddPartyButton } from './AddPartyButton';
 import { EditRegisterButton, type EditChoice } from './EditRegisterButton';
 
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { CalendarDays, ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Truck } from 'lucide-react';
+import { CalendarDays, ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Truck } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { ProcurementForm, type PurchaseFormState } from '@/components/views/ProcurementForm';
 import { PurchaseDeliveryEntry } from '@/components/views/PurchaseDeliveryEntry';
@@ -42,10 +42,10 @@ function PurchaseTable({ headers, rows, empty, editLabel }: {
       <Card className="overflow-hidden">
         {rows.length ? <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-[#EBEBF0] bg-[#FAFAFC] text-[#62626B] dark:border-[#242630] dark:bg-[#181A22] dark:text-[#A1A1AA]">
+            <thead className="border-b border-line bg-surface-2 text-fg-3 dark:border-line dark:bg-surface dark:text-fg-3">
               <tr>{headers.map(header => <th key={header} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{header}</th>)}</tr>
             </thead>
-            <tbody className="divide-y divide-[#F0F0F4] dark:divide-[#20222C]">
+            <tbody className="divide-y divide-line dark:divide-line">
               {rows.map(row => <tr key={row.id}>
                 {row.cells.map((cell, index) => <td key={headers[index]} className="px-4 py-3 align-middle">{cell}</td>)}
               </tr>)}
@@ -109,7 +109,7 @@ export function PurchasingView() {
         <button type="button" onClick={action} className="flex h-full w-full flex-col items-start rounded-2xl p-3 text-left sm:p-4">
           <span className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4 shrink-0" aria-hidden="true" />{label}</span>
           <strong className="mt-2 text-xl tabular-nums">{value}</strong>
-          <span className="mt-1 text-xs text-[#62626B] dark:text-[#A1A1AA]">{note}</span>
+          <span className="mt-1 text-xs text-fg-3 dark:text-fg-3">{note}</span>
         </button>
       </Card>)}
     </section>;
@@ -206,7 +206,7 @@ export function PurchasingView() {
           const item = items.get(receipt.itemId);
           return { id: receipt.id, cells: [
             <div key="ref"><strong>{receipt.grnNumber}</strong><div className="text-xs">{receipt.poNumber}</div></div>,
-            <div key="material">{suppliers.get(receipt.supplierId)}<div className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{item?.name}</div></div>,
+            <div key="material">{suppliers.get(receipt.supplierId)}<div className="text-xs text-fg-3 dark:text-fg-3">{item?.name}</div></div>,
             receipt.date, formatQty(receipt.receivedQty, item?.baseUnit), money(receiptAmount(receipt)),
             invoice ? <button key="invoice" type="button" className="font-medium underline underline-offset-4" onClick={() => { setSearchState({ page: 'purchase_invoices', value: invoice.invoiceNumber }); link('purchase_invoices'); }}>{invoice.invoiceNumber}</button>
               : <StatusLabel key="pending" status={needsInvoice(receipt) ? 'pending' : 'received'} label={receipt.reversedDate ? 'Reversed' : needsInvoice(receipt) ? 'Awaiting invoice' : 'No balance to invoice'} />,
@@ -277,7 +277,7 @@ export function PurchasingView() {
             if (value === 'custom') { setDateError(''); setDateDialog(true); }
             else setDateFilter(value as DateFilter);
           }} />
-        {dateFilter !== 'all' && <span className="text-sm text-[#62626B] dark:text-[#A1A1AA]">{from} to {to}</span>}
+        {dateFilter !== 'all' && <span className="text-sm text-fg-3 dark:text-fg-3">{from} to {to}</span>}
       </div>
       <p className="text-sm">{history.length} {history.length === 1 ? 'delivery' : 'deliveries'} · <strong>{money(history.reduce((sum, receipt) => sum + receiptAmount(receipt), 0))}</strong> received value</p>
       <PurchaseTable headers={['Date', 'Supplier', 'Material', 'Receipt', 'Purchase order', 'Quantity', 'Received value']} empty="No materials received in this date range"

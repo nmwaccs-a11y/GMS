@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { Banknote, Landmark, UserRound } from 'lucide-react';
+import { Banknote, Landmark, UserRound } from '@/components/ui/icons';
 import { Card, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { EARNING_LABELS, EMPLOYEE_DEPARTMENTS, SCHEDULE_LABELS } from '@/lib/employee-records';

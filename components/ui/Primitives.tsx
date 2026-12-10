@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { X, AlertCircle, CheckCircle2, Clock, RotateCcw, FileText, Maximize2, Minimize2, Search } from 'lucide-react';
+import { X, AlertCircle, CheckCircle2, Clock, RotateCcw, FileText, Maximize2, Minimize2, Search } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 
 export function Card({
   children,
@@ -16,8 +17,8 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-[var(--erp-card-border)] bg-[var(--erp-surface)] shadow-(--erp-card-shadow)',
-        interactive && 'transition-[border-color,box-shadow] hover:border-[var(--erp-card-border-hover)] hover:shadow-(--erp-card-shadow-hover)',
+        'rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)',
+        interactive && 'transition-[border-color,box-shadow,translate] duration-200 ease-(--ease-out-quint) hover:border-line-strong hover:shadow-(--erp-card-shadow-hover)',
         className
       )}
     >
@@ -49,8 +50,8 @@ export function StatusLabel({
     )
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[var(--erp-success)]">
-        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span className={cn(badgeClass, 'bg-success-soft text-success')}>
+        <CheckCircle2 className="size-3.5 shrink-0" weight="fill" aria-hidden="true" />
         <span>{display}</span>
       </span>
     );
@@ -62,8 +63,8 @@ export function StatusLabel({
     )
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B45309] dark:text-[#FBBF24] whitespace-nowrap">
-        <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span className={cn(badgeClass, 'bg-warning-soft text-warning')}>
+        <Clock className="size-3.5 shrink-0" weight="fill" aria-hidden="true" />
         <span>{display}</span>
       </span>
     );
@@ -71,11 +72,11 @@ export function StatusLabel({
 
   if (['reversed', 'rejected', 'missing_rate', 'unpaid', 'overdue', 'inactive', 'low_stock', 'out_of_stock'].includes(normalized)) {
     return (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[var(--erp-danger)]">
+      <span className={cn(badgeClass, 'bg-danger-soft text-danger')}>
         {normalized === 'reversed' ? (
-          <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
         ) : (
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <AlertCircle className="size-3.5 shrink-0" weight="fill" aria-hidden="true" />
         )}
         <span>{display}</span>
       </span>
@@ -83,12 +84,14 @@ export function StatusLabel({
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] whitespace-nowrap">
-      <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+    <span className={cn(badgeClass, 'bg-surface-3 text-fg-2')}>
+      <FileText className="size-3.5 shrink-0" aria-hidden="true" />
       <span>{display}</span>
     </span>
   );
 }
+
+const badgeClass = 'inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-md pl-1.5 pr-2 text-xs font-medium';
 
 export function PageHeader({
   title,
@@ -100,13 +103,13 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="mb-5 flex flex-col gap-4 border-b border-[var(--erp-card-border)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+    <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
-        <h1 className="text-balance text-3xl font-semibold leading-tight tracking-[-0.045em] sm:text-4xl">
+        <h1 className="text-balance text-[22px] font-semibold leading-7 tracking-[-0.02em] text-fg">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--erp-chart-caption)]">
+          <p className="mt-1 max-w-2xl text-[13px] leading-5 text-fg-3">
             {subtitle}
           </p>
         )}
@@ -127,9 +130,9 @@ export function RegisterSearch({ label, placeholder, value, onChange }: {
   label: string; placeholder: string; value: string; onChange: (value: string) => void;
 }) {
   return <div className="relative w-full min-w-0 sm:w-72">
-    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--erp-chart-caption)]" aria-hidden="true" />
+    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-3" aria-hidden="true" />
     <input type="search" aria-label={label} placeholder={placeholder} value={value}
-      onChange={event => onChange(event.target.value)} className={cn(inputClass, 'h-11 pl-9')} />
+      onChange={event => onChange(event.target.value)} className={cn(inputClass, 'h-8 min-h-8 pl-8')} />
   </div>;
 }
 
@@ -137,8 +140,8 @@ export function EntrySection({ title, children, className }: {
   title: string; children: React.ReactNode; className?: string;
 }) {
   const headingId = React.useId();
-  return <section aria-labelledby={headingId} className={cn('space-y-3 rounded-xl border border-[var(--erp-card-border)] bg-[var(--erp-surface)] p-4', className)}>
-    <h3 id={headingId} className="text-sm font-semibold">{title}</h3>
+  return <section aria-labelledby={headingId} className={cn('space-y-3 rounded-xl border border-line bg-surface p-4', className)}>
+    <h3 id={headingId} className="text-[13px] font-semibold text-fg">{title}</h3>
     {children}
   </section>;
 }
@@ -155,6 +158,8 @@ export function PageTabs({
   label?: string;
 }) {
   const hasActive = tabs.some(tab => tab.id === active);
+  const reduceMotion = useReducedMotion();
+  const groupId = React.useId();
   return (
     <div
       role="tablist"
@@ -174,8 +179,9 @@ export function PageTabs({
         event.preventDefault();
         options[next]?.focus();
       }}
-      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-[var(--erp-card-border)] bg-[var(--erp-navigation)] p-1"
+      className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-surface-3 p-0.5"
     >
+      <LayoutGroup id={groupId}>
       {tabs.map((tab) => {
         const isActive = tab.id === active;
         return (
@@ -187,21 +193,24 @@ export function PageTabs({
             tabIndex={isActive || (!hasActive && tab === tabs[0]) ? 0 : -1}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'min-h-9 rounded-lg px-3 text-left text-[13px] font-medium transition-colors duration-150',
-              isActive
-                ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]'
-                : 'text-[var(--erp-chart-caption)] hover:bg-[var(--erp-surface)]'
+              'relative isolate h-7 rounded-md px-2.5 text-left text-[13px] font-medium transition-colors duration-150',
+              isActive ? 'text-fg' : 'text-fg-3 hover:text-fg'
             )}
           >
+            {isActive && (reduceMotion
+              ? <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]" />
+              : <motion.span layoutId="page-tab" aria-hidden="true" transition={{ type: 'spring', stiffness: 560, damping: 42, mass: 0.7 }}
+                className="absolute inset-0 -z-10 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]" />)}
             {tab.label}
             {typeof tab.count === 'number' && (
-              <span className="ml-1.5 text-[11px] font-mono tabular-nums text-[var(--erp-chart-caption)]">
+              <span className={cn('ml-1.5 text-xs tabular-nums', isActive ? 'text-fg-3' : 'text-fg-4')}>
                 {tab.count}
               </span>
             )}
           </button>
         );
       })}
+      </LayoutGroup>
     </div>
   );
 }
@@ -218,12 +227,12 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-6">
-      <div className="w-11 h-11 rounded-xl bg-[#F4F4F6] dark:bg-[#1F212B] flex items-center justify-center text-[#71717A] mb-3">
-        <FileText className="w-5 h-5" />
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      <div className="mb-4 grid size-10 place-items-center rounded-xl border border-line bg-surface-2 text-fg-3 shadow-(--erp-card-shadow)">
+        <FileText className="size-5" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-semibold text-[#111114] dark:text-white">{title}</h3>
-      <p className="text-xs text-[#71717A] dark:text-[#9898A6] max-w-sm mt-1">{description}</p>
+      <h3 className="text-[13px] font-semibold text-fg">{title}</h3>
+      <p className="mt-1 max-w-sm text-[13px] leading-5 text-fg-3">{description}</p>
       {actionLabel && onAction && (
         <button
           type="button"
@@ -295,7 +304,7 @@ export function Modal({
         onClose();
       }}
       className={cn(
-        'erp-entry-dialog m-auto w-[calc(100%_-_1rem)] max-h-[calc(100dvh_-_1rem)] overflow-clip rounded-2xl border border-[var(--erp-card-border)] bg-[var(--erp-surface)] text-[#111114] shadow-xl backdrop:bg-black/40 dark:text-white sm:w-[calc(100%_-_2rem)] sm:max-h-[calc(100dvh_-_2rem)]',
+        'erp-entry-dialog m-auto w-[calc(100%_-_1rem)] max-h-[calc(100dvh_-_1rem)] overflow-clip rounded-2xl border border-line bg-surface text-fg sm:w-[calc(100%_-_2rem)] sm:max-h-[calc(100dvh_-_2rem)]',
         maxWidth,
         compact && 'procurement-dialog rounded-xl',
         splitBody && 'erp-split-dialog',
@@ -303,12 +312,12 @@ export function Modal({
       )}
     >
       <div className={cn('erp-dialog-frame flex max-h-[calc(100dvh_-_1rem)] flex-col sm:max-h-[calc(100dvh_-_2rem)]', expanded && 'h-full max-h-full sm:max-h-full')}>
-        <div className={cn('flex shrink-0 items-start justify-between gap-4 border-b border-[var(--erp-card-border)] bg-[var(--erp-navigation)] px-4 py-4 sm:px-6', compact && 'py-3',
+        <div className={cn('flex shrink-0 items-start justify-between gap-4 border-b border-line px-4 py-3.5 sm:px-5', compact && 'py-3',
           headerActions && 'grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex')}>
           <div>
-            <h2 className="text-lg font-semibold leading-tight tracking-tight">{title}</h2>
+            <h2 className="text-[15px] font-semibold leading-6 tracking-[-0.01em]">{title}</h2>
             {subtitle && (
-              <p className="mt-1 text-sm text-[#52525B] dark:text-[#A1A1AA]">{subtitle}</p>
+              <p className="mt-0.5 text-[13px] leading-5 text-fg-3">{subtitle}</p>
             )}
           </div>
           {headerActions && <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -318,21 +327,21 @@ export function Modal({
             {expandable && <button type="button" onClick={() => setExpanded(value => !value)}
               aria-label={expanded ? 'Restore dialog size' : 'Maximize dialog'}
               title={expanded ? 'Restore dialog size' : 'Maximize dialog'}
-              className="flex size-8 items-center justify-center rounded-lg text-[#71717A] transition-colors hover:bg-[#F4F4F6] hover:text-[#111114] dark:hover:bg-[#1F212B] dark:hover:text-white">
+              className="flex size-7 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
               {expanded ? <Minimize2 className="size-4" aria-hidden="true" /> : <Maximize2 className="size-4" aria-hidden="true" />}
             </button>}
             <button
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#71717A] hover:text-[#111114] dark:hover:text-white hover:bg-[#F4F4F6] dark:hover:bg-[#1F212B] transition-colors cursor-pointer"
+              className="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
-        <div className={cn('erp-dialog-body min-h-0 flex-1 overflow-y-auto p-4 sm:p-6', compact && 'sm:py-4', bodyClassName)}>{children}</div>
-        {footer && <div className="shrink-0 border-t border-[var(--erp-card-border)] bg-[var(--erp-navigation)] px-4 py-3 sm:px-6">{footer}</div>}
+        <div className={cn('erp-dialog-body min-h-0 flex-1 overflow-y-auto p-4 sm:p-5', compact && 'sm:py-4', bodyClassName)}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-line bg-surface-2 px-4 py-3 sm:px-5">{footer}</div>}
       </div>
     </dialog>
   );
@@ -349,10 +358,10 @@ export function FieldError({ message }: { message?: string }) {
 }
 
 export const primaryBtnClass =
-  'inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-fill)] px-4 py-2 text-center text-[13px] font-semibold text-white transition-[background-color,scale] duration-150 enabled:hover:bg-[var(--erp-action-hover)] enabled:active:scale-[0.985] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45';
+  'inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 text-center text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/16%),0_1px_2px_rgb(20_20_60/24%),0_0_0_1px_rgb(60_60_170/60%)] transition-[background-color,scale,box-shadow] duration-150 ease-out enabled:hover:bg-accent-hover enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4';
 
 export const secondaryBtnClass =
-  'inline-flex min-h-10 max-w-full items-center justify-center gap-2 rounded-xl border border-[var(--erp-card-border)] bg-[var(--erp-surface)] px-3.5 py-2 text-center text-[13px] font-medium transition-[background-color,scale] duration-150 enabled:hover:bg-[var(--erp-navigation)] enabled:active:scale-[0.985] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45';
+  'inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-center text-[13px] font-medium text-fg shadow-[0_1px_2px_rgb(20_20_30/5%)] transition-[background-color,border-color,scale] duration-150 ease-out enabled:hover:border-line-strong enabled:hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:text-fg-3';
 
 export const inputClass =
-  'min-h-10 w-full min-w-0 rounded-xl border px-3 py-2 text-[13px] text-[#111114] dark:text-white';
+  'min-h-9 w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-[13px] text-fg';

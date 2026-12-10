@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Printer } from 'lucide-react';
+import { MessageCircle, Printer } from '@/components/ui/icons';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { purchasePaperHtml, purchasePdfFile } from '@/lib/purchase-paper';
 import type { PurchaseDocument } from '@/lib/print-purchase';
@@ -88,8 +88,8 @@ export function PurchasePrintPreview({ record, company, onClose }: {
         <Printer className="size-4" aria-hidden="true" /> Print
       </button>
     </>}>
-    {feedback && <p role="status" className="mb-3 text-sm text-[#52525B] dark:text-[#D4D4D8]">{feedback}</p>}
+    {feedback && <p role="status" className="mb-3 text-sm text-fg-2 dark:text-fg-2">{feedback}</p>}
     <iframe ref={frameRef} srcDoc={purchasePaperHtml(record, company)} onLoad={() => setReady(true)}
-      title={record.title + ' ' + record.reference + ' document'} className="block min-h-28 w-full rounded-lg border border-[#E4E4E9] bg-white" />
+      title={record.title + ' ' + record.reference + ' document'} className="block min-h-28 w-full rounded-lg border border-line bg-white" />
   </Modal>;
 }

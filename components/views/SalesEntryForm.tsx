@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Package, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Package, Pencil, Plus, Trash2 } from '@/components/ui/icons';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { DocumentLineEditor, type DocumentLineValues } from './DocumentLineEditor';
@@ -25,8 +25,8 @@ function Field({ name, label, children }: { name: string; label: string; childre
   return <div className="min-w-0 space-y-1"><label htmlFor={name} className={documentEntryLayout.label}>{label}</label>{children}</div>;
 }
 
-const panel = 'min-w-0 rounded-xl border border-[#EBEBF0] bg-[#F8F8FA] p-3 dark:border-[#262833] dark:bg-[#181A22] sm:p-4';
-const muted = 'text-sm text-[#62626B] dark:text-[#A1A1AA]';
+const panel = 'min-w-0 rounded-xl border border-line bg-surface-2 p-3 dark:border-line dark:bg-surface sm:p-4';
+const muted = 'text-sm text-fg-3 dark:text-fg-3';
 
 function TotalsRow({ label, value }: { label: string; value: ReactNode }) {
   return <div className="flex items-center justify-between gap-3"><span>{label}</span><strong className="tabular-nums">{value}</strong></div>;
@@ -49,9 +49,9 @@ function InvoiceCorrectionHistory({ invoice }: { invoice: SalesInvoice }) {
   const history = invoice.detailCorrections ?? [];
   return history.length > 0 && <details className={panel + ' text-sm'}>
         <summary className="cursor-pointer font-medium">Correction history ({history.length})</summary>
-        <ol className="mt-2 divide-y divide-[#EBEBF0] dark:divide-[#262833]">{history.map(entry => <li key={entry.id} className="space-y-1 py-2">
+        <ol className="mt-2 divide-y divide-line dark:divide-line">{history.map(entry => <li key={entry.id} className="space-y-1 py-2">
           <p className="font-medium">{entry.reason}</p>
-          <p className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{correctionDate.format(new Date(entry.at))} · <span className="capitalize">{entry.role.replaceAll('_', ' ')}</span></p>
+          <p className="text-xs text-fg-3 dark:text-fg-3">{correctionDate.format(new Date(entry.at))} · <span className="capitalize">{entry.role.replaceAll('_', ' ')}</span></p>
           <dl>
             {correctionFields.filter(([field]) => entry.before[field] !== entry.after[field]).map(([field, label]) => <div key={field} className="my-1">
               <dt className="font-medium">{label}</dt>
@@ -242,7 +242,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           <p className="font-medium">{itemById.get(selectedLine.itemId)?.name ?? selectedLine.itemId}</p>
           <p className={muted}>{formatQty(selectedLine.quantity, 'fans')} · {money(selectedLine.unitPrice)} per fan · {money(selectedLine.quantity * selectedLine.unitPrice)}</p>
         </div>}
-        {!posted && <div className={(invoice ? 'space-y-2 pt-2' : 'space-y-3 pt-3') + ' border-t border-[#E4E4E9] dark:border-[#2C2F3C]'} onKeyDown={event => {
+        {!posted && <div className={(invoice ? 'space-y-2 pt-2' : 'space-y-3 pt-3') + ' border-t border-line dark:border-line'} onKeyDown={event => {
           if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'number') {
             event.preventDefault();
             addLine();
@@ -276,9 +276,9 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
         <h3 className={documentEntryLayout.heading + ' shrink-0'}>{invoice ? 'Invoice lines' : 'Order lines'}</h3>
         {lines.length ? <div className={invoice ? 'erp-split-lines min-w-0' : 'min-w-0'}>
           <table className="block w-full text-left lg:table">
-            <thead className="sr-only border-b border-[#EBEBF0] dark:border-[#262833] lg:not-sr-only lg:table-header-group"><tr>{['Fan model', 'Quantity', 'Unit price', 'Amount', ''].map((column, index) =>
+            <thead className="sr-only border-b border-line dark:border-line lg:not-sr-only lg:table-header-group"><tr>{['Fan model', 'Quantity', 'Unit price', 'Amount', ''].map((column, index) =>
               <th key={column} scope="col" className={'whitespace-nowrap px-3 py-2 font-medium ' + (index ? 'text-right' : '')}>{column || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
-            <tbody className="block divide-y divide-[#EBEBF0] dark:divide-[#262833] lg:table-row-group">{lines.map((line, index) => {
+            <tbody className="block divide-y divide-line dark:divide-line lg:table-row-group">{lines.map((line, index) => {
               const item = itemById.get(line.itemId);
               const stockShort = invoice && !posted && item && line.quantity > item.onHand;
               const key = keyFor(line);
@@ -299,8 +299,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
               </tr>;
             })}</tbody>
           </table>
-        </div> : <div className={'grid place-content-center gap-1.5 rounded-lg border border-dashed border-[#DADAE1] p-3 text-center dark:border-[#343744] ' + (invoice ? 'erp-split-lines' : 'min-h-36')}>
-          <Package className="mx-auto size-5 text-[#71717A]" aria-hidden="true" /><p className={muted}>Add a fan model to review it here.</p>
+        </div> : <div className={'grid place-content-center gap-1.5 rounded-lg border border-dashed border-line-strong p-3 text-center dark:border-line-strong ' + (invoice ? 'erp-split-lines' : 'min-h-36')}>
+          <Package className="mx-auto size-5 text-fg-3" aria-hidden="true" /><p className={muted}>Add a fan model to review it here.</p>
         </div>}
         <div className={invoice ? documentEntryLayout.totals : 'mt-auto space-y-2 text-sm'}>
           <TotalsRow label="Total fans" value={formatQty(lines.reduce((sum, line) => sum + line.quantity, 0))} />
@@ -309,7 +309,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
             <input id={id + '-discount'} required={canEditDiscount} type="number" value={discount} readOnly={!!posted && !canEditDiscount} onChange={event => setDiscount(event.target.value)} min="0" max={subtotal} step="0.01" className={inputClass + ' max-w-32 text-right'} placeholder="0.00" /></div>}
           {invoice && getRolePermissions(role).canViewAccountsCogs && <TotalsRow label={posted ? "Cost of fans sold" : "Estimated cost of fans sold"}
             value={money(posted?.totalCogs ?? lines.reduce((sum, line) => sum + line.quantity * (itemById.get(line.itemId)?.weightedAvgCost ?? 0), 0))} />}
-          <div className="border-t border-[#E4E4E9] pt-2 dark:border-[#2C2F3C]"><TotalsRow label={invoice ? 'Total payable' : 'Order total'} value={money(Math.max(0, total))} /></div>
+          <div className="border-t border-line pt-2 dark:border-line"><TotalsRow label={invoice ? 'Total payable' : 'Order total'} value={money(Math.max(0, total))} /></div>
         </div>
       </section>
     </form>

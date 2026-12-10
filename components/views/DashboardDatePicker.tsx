@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { dashboardRangeLabel, monthRange, type DashboardRange } from '@/lib/dashboard-data';
 import { shiftDate } from '@/lib/procurement';
@@ -88,7 +88,7 @@ function RangeDialog({ initial, onClose, onApply }: {
   return <Modal open compact title="Dashboard date range" subtitle="Choose a year, a month, or dates from the calendar." onClose={onClose}
     footer={<div className="flex flex-wrap items-center justify-between gap-3">
       <div role="status" className="min-w-0">
-        <p className="text-xs text-[#62626B] dark:text-[#A1A1AA]">Selected</p>
+        <p className="text-xs text-fg-3 dark:text-fg-3">Selected</p>
         <p className="text-sm font-semibold">{dashboardRangeLabel(selection.range)}</p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-2">
@@ -97,7 +97,7 @@ function RangeDialog({ initial, onClose, onApply }: {
       </div>
     </div>}>
     <div className="space-y-4">
-      <div className="flex touch-pan-y items-center justify-between gap-3 rounded-xl border border-[#EBEBF0] bg-[#F7F7F8] p-2 dark:border-[#262833] dark:bg-[#1C1D24]"
+      <div className="flex touch-pan-y items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 p-2 dark:border-line dark:bg-surface-2"
         onTouchStart={event => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
         onTouchCancel={() => { touchStart.current = null; }}
         onTouchEnd={event => {
@@ -110,7 +110,7 @@ function RangeDialog({ initial, onClose, onApply }: {
           }
         }}>
         <button type="button" className={iconButton} aria-label="Previous year" disabled={year === '0001'} onClick={() => changeYear(-1)}><ChevronLeft className="size-4" aria-hidden="true" /></button>
-        <button type="button" className="rounded-md px-3 py-1 text-lg font-semibold tabular-nums hover:bg-[#EDEDEF] dark:hover:bg-[#29292E]"
+        <button type="button" className="rounded-md px-3 py-1 text-lg font-semibold tabular-nums hover:bg-surface-3 dark:hover:bg-[#29292E]"
           aria-label={'Select whole year ' + year} onClick={() => chooseYear(year)}>{year}</button>
         <button type="button" className={iconButton} aria-label="Next year" disabled={year === '9999'} onClick={() => changeYear(1)}><ChevronRight className="size-4" aria-hidden="true" /></button>
       </div>
@@ -124,7 +124,7 @@ function RangeDialog({ initial, onClose, onApply }: {
           </div>
         </div>
         <DayCalendar key={month} month={month} label={monthLabel} selection={selection} onChange={chooseDay} />
-        <p className="text-xs text-[#62626B] dark:text-[#A1A1AA]">{selection.pickingEnd
+        <p className="text-xs text-fg-3 dark:text-fg-3">{selection.pickingEnd
           ? 'Apply for this day, or choose a second day to complete the range.'
           : 'Apply for the selected period, or choose a day to start a new range.'}</p>
       </> : <>
@@ -142,7 +142,7 @@ function RangeDialog({ initial, onClose, onApply }: {
               className={cn(selected ? primaryBtnClass : secondaryBtnClass, 'min-h-10 px-2')} onClick={() => chooseMonth(value)}>{short}</button>;
           })}
         </div>
-        {selection.pickingEnd && <p className="text-xs text-[#62626B] dark:text-[#A1A1AA]">Choose a month for the end date, or apply for the selected day.</p>}
+        {selection.pickingEnd && <p className="text-xs text-fg-3 dark:text-fg-3">Choose a month for the end date, or apply for the selected day.</p>}
       </>}
     </div>
   </Modal>;
@@ -156,7 +156,7 @@ function DayCalendar({ month, label, selection, onChange }: { month: string; lab
   const days = Number(end.slice(-2));
 
   return <div role="group" aria-label={label + ' days'} ref={grid} className={cn('grid grid-cols-7 gap-1 text-center', styles.pickerEnter)}>
-    {weekdays.map(day => <span key={day} aria-hidden="true" className="pb-1 text-xs text-[#62626B] dark:text-[#A1A1AA]">{day}</span>)}
+    {weekdays.map(day => <span key={day} aria-hidden="true" className="pb-1 text-xs text-fg-3 dark:text-fg-3">{day}</span>)}
     {Array.from({ length: offset }, (_, index) => <span key={'empty-' + index} aria-hidden="true" />)}
     {Array.from({ length: days }, (_, index) => {
       const date = month + '-' + String(index + 1).padStart(2, '0');
@@ -171,9 +171,9 @@ function DayCalendar({ month, label, selection, onChange }: { month: string; lab
           grid.current?.querySelector<HTMLButtonElement>('[data-picker-day="' + shiftDate(date, step) + '"]')?.focus();
         }}
         className={cn('grid h-9 place-items-center rounded-md text-sm font-medium tabular-nums transition-colors',
-          boundary ? 'bg-[#111114] text-white dark:bg-white dark:text-[#111114]'
+          boundary ? 'bg-inverse text-white dark:bg-white dark:text-fg'
             : included ? 'bg-[#E9E9EB] hover:bg-[#DCDCDF] dark:bg-[#2D2D34] dark:hover:bg-[#393940]'
-              : 'hover:bg-[#F1F1F3] dark:hover:bg-[#242630]')}>{index + 1}</button>;
+              : 'hover:bg-surface-3 dark:hover:bg-surface-3')}>{index + 1}</button>;
     })}
   </div>;
 }

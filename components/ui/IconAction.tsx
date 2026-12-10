@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
 export function IconAction({ icon: Icon, label, hint, className, iconClassName, onClick }: {
@@ -48,7 +48,7 @@ export function IconAction({ icon: Icon, label, hint, className, iconClassName, 
     {position && createPortal(
       <div className={cn('pointer-events-none fixed z-[60] flex justify-center', position.above && '-translate-y-full')}
         style={{ left: position.left, top: position.top, width: position.width }}>
-        <span id={tooltipId} role="tooltip" className="rounded-md border border-[#3F3F46] bg-[#111114] px-2.5 py-1.5 text-center text-xs font-medium text-white shadow-md">
+        <span id={tooltipId} role="tooltip" className="rounded-md border border-line-strong bg-inverse px-2.5 py-1.5 text-center text-xs font-medium text-white shadow-md">
           {hint}
         </span>
       </div>, document.body)}
