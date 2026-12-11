@@ -15,6 +15,7 @@ import { purchaseMoney as money } from '@/lib/print-purchase';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
 import type { SalesInvoice, SalesOrder, SalesOrderLine, SalesReturn } from '@/lib/erp-types';
 import { ReturnNoteLines, type ReturnNoteLine } from './ReturnNoteLines';
+import { Select } from '@/components/ui/Select';
 
 type InvoiceForm = { kind: 'invoice'; order?: SalesOrder; draft?: SalesInvoice; posted?: SalesInvoice; sample?: boolean };
 type ReturnForm = { kind: 'return'; invoiceId?: string; edit?: SalesReturn[] };
@@ -478,9 +479,8 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
           value={activeChange ? money(Number(activeChange.returnRate)) : manual ? rate : validQuantity && count ? money(amount / count) : 'From the original invoice'}
           onChange={event => setRate(event.target.value)} /></Field>
         {!edit && <Field name={id + '-condition'} label="Inspection result">
-          <select id={id + '-condition'} className={inputClass} value={condition} onChange={event => setCondition(event.target.value === 'quarantine' ? 'quarantine' : 'saleable')}>
-            <option value="saleable">Saleable</option><option value="quarantine">Hold for inspection</option>
-          </select>
+          <Select id={id + '-condition'} value={condition} onChange={next => setCondition(next === 'quarantine' ? 'quarantine' : 'saleable')}
+            options={[{ value: 'saleable', label: 'Saleable' }, { value: 'quarantine', label: 'Hold for inspection' }]} />
         </Field>}
         <Field name={id + '-reason'} label="Reason for return"><textarea id={id + '-reason'} rows={2} className={inputClass}
           required={!!edit} value={activeChange?.reason ?? reason} onChange={event => edit ? change('reason', event.target.value) : setReason(event.target.value)} /></Field>

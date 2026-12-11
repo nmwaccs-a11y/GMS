@@ -6,6 +6,7 @@ import { factoryDate } from '@/lib/procurement';
 import { supplierInvoiceBalance } from '@/lib/party-ledger';
 import { Card, inputClass, primaryBtnClass } from '@/components/ui/Primitives';
 import { formatPKR } from '@/lib/erp-engine';
+import { Select } from '@/components/ui/Select';
 
 export function SupplierPaymentForm() {
   const { data, recordSupplierPayment } = useErp();
@@ -24,12 +25,11 @@ export function SupplierPaymentForm() {
   }}>
     <h2 className="font-semibold">Record supplier payment</h2>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <label>Supplier invoice<select required name="invoice" className={inputClass} defaultValue=""><option value="">Choose an invoice</option>
-        {invoices.map(({ invoice, balance }) => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber} · {formatPKR(balance)}</option>)}
-      </select></label>
+      <label>Supplier invoice<Select required name="invoice" placeholder="Choose an invoice"
+        options={invoices.map(({ invoice, balance }) => ({ value: invoice.id, label: invoice.invoiceNumber, detail: formatPKR(balance) + ' due' }))} /></label>
       <label>Posting date<input required type="date" name="date" defaultValue={factoryDate()} max={factoryDate()} className={inputClass} /></label>
       <label>Amount<input required type="number" name="amount" min="0.01" step="0.01" className={inputClass} /></label>
-      <label>Method<select name="method" className={inputClass}><option>Bank Transfer</option><option>Cash</option></select></label>
+      <label>Method<Select name="method" defaultValue="Bank Transfer" options={[{ value: 'Bank Transfer', label: 'Bank Transfer' }, { value: 'Cash', label: 'Cash' }]} /></label>
     </div>
     {error && <p role="alert">{error}</p>}
     <button type="submit" className={primaryBtnClass}>Post supplier payment</button>
