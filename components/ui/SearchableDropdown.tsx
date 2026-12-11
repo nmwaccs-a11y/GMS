@@ -136,7 +136,7 @@ export function SearchableDropdown({
               placeholder={searchPlaceholder} className={fieldControlClass + ' pl-8'} value={query}
               onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={handleSearchKey} />
           </div>
-          <div id={listId} role="listbox" aria-label={placeholder} className={cn('max-h-56 overflow-y-auto', showSearch && 'mt-1 max-h-36')}>
+          <div id={listId} role="listbox" aria-label={placeholder} className={cn('max-h-56 overflow-y-auto', showSearch && 'mt-1')}>
             {matches.map((option, index) => (
               <div key={option.value} id={listId + '-' + index} role="option" aria-selected={option.value === value}
                 onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => select(option)}
