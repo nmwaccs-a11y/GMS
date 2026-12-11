@@ -43,7 +43,6 @@ import {
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
 import { cn } from '@/lib/utils';
-import { Select } from '@/components/ui/Select';
 
 type ScrapEntry = NonNullable<ProductionInput['scrap']>[number];
 
@@ -252,9 +251,10 @@ function ProductionBatchForm({ stage, editing, onClose }: {
       <EntrySection title="Product and crew">
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1 text-sm font-medium"><span className="block">Fan family {isWinding ? '(optional)' : ''}</span>
-            <Select value={family} onChange={next => { setFamily(next as FanFamily | ''); selectOutput(''); }}
-              placeholder={isWinding ? 'All motor models' : 'Choose a fan family'}
-              options={[...(isWinding ? [{ value: '', label: 'All motor models' }] : []), ...Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))]} /></label>
+            <select className={inputClass} value={family} onChange={event => { setFamily(event.target.value as FanFamily | ''); selectOutput(''); }}>
+              <option value="">{isWinding ? 'All motor models' : 'Choose a fan family'}</option>
+              {Object.entries(FAN_FAMILIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select></label>
           <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor / stator model' : 'Fan model / variant'}</label>
             <SearchableDropdown id="production-output" value={output} onChange={selectOutput}
               placeholder={isWinding ? 'Choose a motor or stator' : family ? 'Choose a fan model' : 'Choose a family first'}
@@ -301,9 +301,11 @@ function ProductionBatchForm({ stage, editing, onClose }: {
                   !data.productionRuns.some(run => run.batchNumber === move.sourceRef && run.status === 'reversed')) : [];
                 return <tr key={line.itemId}>
                   <td className="p-3"><strong>{item.name}</strong><div className="text-xs">{item.sku}</div>
-                    {sources.length > 0 && <Select aria-label={'Source lot for ' + item.name} className="mt-1" triggerClassName="text-xs" value={line.receiptRef ?? ''}
-                      placeholder="Link source receipt / batch" onChange={next => changeLine(line.itemId, 'receiptRef', next || undefined)}
-                      options={[{ value: '', label: 'No source linked' }, ...sources.map(move => ({ value: move.sourceRef, label: move.sourceRef, detail: move.lot }))]} />}</td>
+                    {sources.length > 0 && <select aria-label={'Source lot for ' + item.name} className={inputClass + ' mt-1 text-xs'} value={line.receiptRef ?? ''}
+                      onChange={event => changeLine(line.itemId, 'receiptRef', event.target.value || undefined)}>
+                      <option value="">Link source receipt / batch</option>
+                      {sources.map(move => <option key={move.id} value={move.sourceRef}>{move.sourceRef}{move.lot ? ' · ' + move.lot : ''}</option>)}
+                    </select>}</td>
                   <td className="p-3">{formatQty(line.proposedQty, line.unit)}</td>
                   <td className="p-3">{method === 'auto_backflush' ? inputQuantity(line, 'extraRejectedQty', 'Extra used') :
                     <div className="grid grid-cols-2 gap-2">{inputQuantity(line, 'issuedQty', 'Issued')}{inputQuantity(line, 'returnedQty', 'Returned')}</div>}</td>

@@ -14,7 +14,6 @@ import { isRecordedInvoiceNumber } from '@/lib/customer-payments';
 import type { CustomerReceipt } from '@/lib/erp-types';
 import { documentEntryLayout, ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
-import { Select } from '@/components/ui/Select';
 
 const manualInvoiceOption = '__manual_invoice__';
 const paymentOptions: CustomerReceipt['method'][] = ['Bank Transfer', 'Cheque', 'Cash'];
@@ -286,10 +285,12 @@ function CustomerRefunds() {
       else { setError(''); form.reset(); }
     }}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label>Invoice with credit<Select name="invoice" required placeholder="Choose an invoice"
-          options={invoices.map(invoice => ({ value: invoice.id, label: invoice.invoiceNumber, detail: formatPKR(-invoiceBalance(data, invoice)) + ' credit' }))} /></label>
+        <label>Invoice with credit<select className={inputClass} name="invoice" required defaultValue="">
+          <option value="">Choose an invoice</option>
+          {invoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber} · {formatPKR(-invoiceBalance(data, invoice))}</option>)}
+        </select></label>
         <label>Amount<input name="amount" type="number" min="0.01" step="0.01" className={inputClass} required /></label>
-        <label>Method<Select name="method" defaultValue="Bank Transfer" options={[{ value: 'Bank Transfer', label: 'Bank Transfer' }, { value: 'Cash', label: 'Cash' }]} /></label>
+        <label>Method<select className={inputClass} name="method"><option>Bank Transfer</option><option>Cash</option></select></label>
         <label>Reason<input className={inputClass} name="reason" required /></label>
       </div>
       <button type="submit" className={primaryBtnClass}>Post refund</button>
