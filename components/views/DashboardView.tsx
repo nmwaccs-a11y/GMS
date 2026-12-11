@@ -217,7 +217,7 @@ export function DashboardView() {
         </div>
       </header>
 
-      <section aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)',
+      <section aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)',
         permissions.canViewAccountsCogs ? 'xl:grid-cols-4' : 'max-w-2xl')}>
         {metrics.map((metric, index) => (
           <button key={metric.label} type="button" onClick={metric.action} style={{ ['--stagger' as string]: index }}
@@ -251,7 +251,7 @@ export function DashboardView() {
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="attention-title" className="min-w-0 rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)">
+        <section aria-labelledby="attention-title" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
             <h2 id="attention-title" className="text-[13px] font-semibold">Needs attention</h2>
             <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
@@ -280,7 +280,7 @@ export function DashboardView() {
           </div>}
         </section>
 
-        <section aria-labelledby="quick-tasks" className="min-w-0 rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)">
+        <section aria-labelledby="quick-tasks" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
           <div className="border-b border-line px-5 py-3.5">
             <h2 id="quick-tasks" className="text-[13px] font-semibold">Quick tasks</h2>
           </div>

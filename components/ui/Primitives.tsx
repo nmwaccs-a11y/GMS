@@ -17,8 +17,8 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl border border-line bg-surface shadow-(--erp-card-shadow)',
-        interactive && 'transition-[border-color,box-shadow,translate] duration-200 ease-(--ease-out-quint) hover:border-line-strong hover:shadow-(--erp-card-shadow-hover)',
+        'rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)',
+        interactive && 'transition-[border-color,box-shadow,translate] duration-200 ease-(--ease-out-quint) hover:shadow-(--erp-card-shadow-hover)',
         className
       )}
     >
@@ -160,8 +160,39 @@ export function PageTabs({
   const hasActive = tabs.some(tab => tab.id === active);
   const reduceMotion = useReducedMotion();
   const groupId = React.useId();
+  const strip = React.useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = React.useState({ start: false, end: false });
+  const updateEdges = React.useCallback(() => {
+    const el = strip.current;
+    if (!el) return;
+    const next = { start: el.scrollLeft > 2, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 };
+    setEdges(prev => (prev.start === next.start && prev.end === next.end ? prev : next));
+  }, []);
+  React.useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    updateEdges();
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateEdges, tabs.length]);
+  React.useEffect(() => {
+    // Keep the selected tab in view on narrow screens without moving the page vertically.
+    const el = strip.current;
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !tab) return;
+    const left = tab.offsetLeft - 16, right = tab.offsetLeft + tab.offsetWidth + 16;
+    if (left < el.scrollLeft) el.scrollTo({ left, behavior: reduceMotion ? 'auto' : 'smooth' });
+    else if (right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: right - el.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [active, reduceMotion]);
+  const fade = edges.start && edges.end
+    ? '[mask-image:linear-gradient(to_right,transparent,#000_24px,#000_calc(100%-24px),transparent)]'
+    : edges.end ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]'
+    : edges.start ? '[mask-image:linear-gradient(to_right,transparent,#000_28px)]' : '';
   return (
     <div
+      ref={strip}
+      onScroll={updateEdges}
       role="tablist"
       aria-label={label}
       onKeyDown={event => {
@@ -179,7 +210,7 @@ export function PageTabs({
         event.preventDefault();
         options[next]?.focus();
       }}
-      className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-surface-3 p-0.5"
+      className={cn('erp-tabs-scroll inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-surface-3 p-0.5', fade)}
     >
       <LayoutGroup id={groupId}>
       {tabs.map((tab) => {
@@ -193,7 +224,7 @@ export function PageTabs({
             tabIndex={isActive || (!hasActive && tab === tabs[0]) ? 0 : -1}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'relative isolate h-7 rounded-md px-2.5 text-left text-[13px] font-medium transition-colors duration-150',
+              'relative isolate h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-left text-[13px] font-medium transition-colors duration-150 sm:h-7 sm:px-2.5',
               isActive ? 'text-fg' : 'text-fg-3 hover:text-fg'
             )}
           >

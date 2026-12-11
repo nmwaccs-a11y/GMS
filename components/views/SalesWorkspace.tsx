@@ -123,10 +123,8 @@ export function SalesWorkspace() {
     content = <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Invoice register <span className="ml-1 text-sm font-normal text-fg-3 dark:text-fg-3">({matchingInvoices.length})</span></h2>
-        <div className="flex flex-wrap gap-2" aria-label="Invoice status filter">
-          {[['all', 'All invoices'], ['draft', 'Drafts'], ['posted', 'Posted']].map(([value, label]) => <button key={value} type="button" aria-pressed={invoiceFilter === value}
-            className={invoiceFilter === value ? primaryBtnClass : secondaryBtnClass} onClick={() => setInvoiceFilter(value)}>{label}</button>)}
-        </div>
+        <PageTabs label="Invoice status filter" active={invoiceFilter} onChange={setInvoiceFilter}
+          tabs={[{ id: 'all', label: 'All invoices' }, { id: 'draft', label: 'Drafts' }, { id: 'posted', label: 'Posted' }]} />
       </div>
       <SalesTable headers={['Invoice number', 'Customer', 'Sales order', 'Invoice total', ...(canViewCost ? ['Cost of fans sold'] : []), 'Balance', 'Status', 'Actions']}
       empty="No matching sales invoices" rows={matchingInvoices.map(invoice => {
