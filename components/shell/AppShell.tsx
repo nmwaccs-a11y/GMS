@@ -6,6 +6,7 @@ import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
+import { FormDraftKeeper } from './FormDraftKeeper';
 import { cn } from '@/lib/utils';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -375,6 +376,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main ref={workspace} id="workspace" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1360px] px-4 py-6 outline-none sm:px-8 sm:py-8">
           <div key={route.section} className="erp-page-enter">{children}</div>
+          <FormDraftKeeper />
         </main>
         </div>
       </div>

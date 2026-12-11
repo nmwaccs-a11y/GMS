@@ -499,5 +499,15 @@
   input::-webkit-date-and-time-value { text-align: left; }
 }
 
-.erp-tabs-scroll { scrollbar-width: none; }
-.erp-tabs-scroll::-webkit-scrollbar { display: none; }
+.erp-tabs-scroll, .erp-no-scrollbar { scrollbar-width: none; }
+.erp-tabs-scroll::-webkit-scrollbar, .erp-no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* The dropdown's search sits flush in the panel as a plain row, not as a second field. */
+input.erp-dropdown-search,
+input.erp-dropdown-search:is(:hover, :focus, :focus-visible, [aria-expanded="true"]) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}

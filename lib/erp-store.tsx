@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ERP_NAVIGATION } from '@/components/shell/nav-config';
 import {
   getRolePermissions,
 } from './erp-engine';
@@ -45,6 +46,20 @@ export interface RouteState {
   subpage: SubPageId;
   selectedId?: string;
   filter?: string;
+}
+
+function routeToHash(route: RouteState) {
+  if (route.section === 'dashboard') return '';
+  return '#/' + route.section + '/' + route.subpage + (route.selectedId ? '/' + encodeURIComponent(route.selectedId) : '');
+}
+
+function routeFromHash(hash: string): RouteState | null {
+  const match = hash.match(/^#\/([a-z_]+)\/([a-z_]+)(?:\/([^/?#]+))?$/);
+  if (!match) return null;
+  const group = ERP_NAVIGATION.find(entry => entry.id === match[1]);
+  const page = group?.children.find(child => child.id === match[2]);
+  if (!group || !page) return null;
+  return { section: group.id, subpage: page.id, selectedId: match[3] ? decodeURIComponent(match[3]) : undefined };
 }
 
 export interface ToastNotice {
@@ -158,6 +173,25 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     renderData(next);
   }, []);
   const [route, setRoute] = useState<RouteState>({ section: 'dashboard', subpage: 'overview' });
+  const routeSynced = useRef(false);
+
+  // Keep the open page in the address so a reload (or the back button) returns to it.
+  useEffect(() => {
+    const fromHash = () => routeFromHash(window.location.hash);
+    const saved = fromHash();
+    if (saved) queueMicrotask(() => setRoute(saved));
+    function back() { setRoute(fromHash() ?? { section: 'dashboard', subpage: 'overview' }); }
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+
+  useEffect(() => {
+    if (!routeSynced.current) { routeSynced.current = true; return; }
+    const hash = routeToHash(route);
+    if (hash === window.location.hash) return;
+    const url = window.location.pathname + window.location.search + hash;
+    window.history.pushState(null, '', url);
+  }, [route]);
   const [role, setRole] = useState<UserRole>('owner_admin');
   const [period, setPeriod] = useState<PeriodId>('nov_2026');
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>(REPORT_PERIODS.nov_2026);
