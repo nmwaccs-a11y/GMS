@@ -5,6 +5,7 @@ import { EntrySection, FieldError, Modal, inputClass, primaryBtnClass, secondary
 import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, itemFields, quantityStep } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
 import type { BaseUnit, CatalogItem, FanFamily, ItemKind, ItemProfile, ItemStatus } from '@/lib/erp-types';
+import { Select } from '@/components/ui/Select';
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block space-y-1 text-sm font-medium"><span className="block">{label}</span>{children}</label>;
@@ -66,16 +67,13 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
       <div className="min-w-0 space-y-4">
         <EntrySection title="Item identity">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Item category"><select className={inputClass} value={kind} onChange={event => selectKind(event.target.value as ItemKind)}>
-              {Object.entries(ITEM_KINDS).map(([id, config]) => <option key={id} value={id}>{config.label}</option>)}
-            </select></Field>
-            <Field label="Item type"><select className={inputClass} value={subtype} onChange={event => {
-              setSubtype(event.target.value);
-              setBaseUnit(details.subtypes[event.target.value].units[0]);
+            <Field label="Item category"><Select value={kind} onChange={next => selectKind(next as ItemKind)}
+              options={Object.entries(ITEM_KINDS).map(([id, config]) => ({ value: id, label: config.label }))} /></Field>
+            <Field label="Item type"><Select value={subtype} onChange={next => {
+              setSubtype(next);
+              setBaseUnit(details.subtypes[next].units[0]);
               setError('');
-            }}>
-              {Object.entries(details.subtypes).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
-            </select></Field>
+            }} options={Object.entries(details.subtypes).map(([id, option]) => ({ value: id, label: option.label }))} /></Field>
             <Field label="Item name"><input className={inputClass} name="name" required /></Field>
             <div className="text-sm font-medium"><span className="block">Item code</span><p className="mt-1 rounded-lg bg-[var(--erp-navigation)] px-3 py-2.5 text-[var(--erp-chart-caption)]">
               <span className="font-mono font-semibold text-[var(--accent-ink)]">{details.prefix}</span> · Assigned on save
@@ -84,14 +82,11 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
         </EntrySection>
         <EntrySection title="Specifications">
           <div key={kind + subtype} className="grid gap-3 sm:grid-cols-2">
-            {kind === 'fan' && <Field label="Fan family"><select className={inputClass} required value={family} onChange={event => setFamily(event.target.value as FanFamily)}>
-              <option value="">Choose a family</option>
-              {Object.entries(FAN_FAMILIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select></Field>}
+            {kind === 'fan' && <Field label="Fan family"><Select name="fanFamilyChoice" required value={family} onChange={next => setFamily(next as FanFamily)} placeholder="Choose a family"
+              options={Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))} /></Field>}
             {fields.map(field => <Field key={field.key} label={field.label}>
-              {field.choices ? <select name={field.key} required={field.required} className={inputClass}>
-                <option value="">Choose…</option>{field.choices.map(value => <option key={value}>{value}</option>)}
-              </select> : <input name={field.key} required={field.required} className={inputClass} />}
+              {field.choices ? <Select name={field.key} required={field.required} placeholder="Choose…"
+                options={field.choices.map(value => ({ value, label: value }))} /> : <input name={field.key} required={field.required} className={inputClass} />}
             </Field>)}
           </div>
           {kind === 'motor' && data.items.some(item => item.role === 'finished_good' && item.status === 'active') &&
@@ -108,21 +103,19 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
       </div>
       <EntrySection title="Stock settings">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Base inventory unit"><select className={inputClass} value={baseUnit} onChange={event => setBaseUnit(event.target.value as BaseUnit)}>
-            {units.map(unit => <option key={unit} value={unit}>{UNIT_LABELS[unit]} ({unit})</option>)}
-          </select></Field>
+          <Field label="Base inventory unit"><Select value={baseUnit} onChange={next => setBaseUnit(next as BaseUnit)}
+            options={units.map(unit => ({ value: unit, label: UNIT_LABELS[unit] + ' (' + unit + ')' }))} /></Field>
           <Field label={`Reorder level (${baseUnit})`}><input className={inputClass} name="reorder" type="number" min="0" step={quantityStep(baseUnit)} defaultValue="0" /></Field>
           <Field label="Default stock location"><input className={inputClass} value={location} required onChange={event => setLocation(event.target.value)} /></Field>
-          <Field label="Tracking"><select className={inputClass} value={tracking} disabled={kind === 'wire'} onChange={event => setTracking(event.target.value as ItemProfile['tracking'])}>
-            <option value="none">No tracking preference</option><option value="lot">Lot</option><option value="serial">Serial</option><option value="spool">Spool</option>
-          </select></Field>
+          <Field label="Tracking"><Select value={tracking} disabled={kind === 'wire'} onChange={next => setTracking(next as ItemProfile['tracking'])}
+            options={[{ value: 'none', label: 'No tracking preference' }, { value: 'lot', label: 'Lot' }, { value: 'serial', label: 'Serial' }, { value: 'spool', label: 'Spool' }]} /></Field>
           {kind !== 'wire' && <>
             <Field label="Purchase pack name (optional)"><input className={inputClass} name="pack" placeholder="For example, box" /></Field>
             <Field label={`Fixed ${baseUnit} per pack`}><input className={inputClass} name="packQuantity" type="number" min={quantityStep(baseUnit)} step={quantityStep(baseUnit)} /></Field>
           </>}
           <Field label="Supplier part reference"><input className={inputClass} name="supplier" /></Field>
           <Field label="Barcode"><input className={inputClass} name="barcode" /></Field>
-          <Field label="Status"><select className={inputClass} name="status"><option value="active">Active</option><option value="draft">Draft</option><option value="inactive">Inactive</option></select></Field>
+          <Field label="Status"><Select name="status" defaultValue="active" options={[{ value: 'active', label: 'Active' }, { value: 'draft', label: 'Draft' }, { value: 'inactive', label: 'Inactive' }]} /></Field>
         </div>
         {kind === 'wire' && <p className="text-xs text-[var(--erp-chart-caption)]">Receive by measured net kg. Spool count is separate from stock weight.</p>}
         <Field label="Notes"><textarea className={inputClass} name="note" rows={2} /></Field>

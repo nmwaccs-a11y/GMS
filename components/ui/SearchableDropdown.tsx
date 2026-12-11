@@ -11,8 +11,10 @@ type Option = { value: string; label: string; detail?: string; selectedLabel?: s
 
 export function SearchableDropdown({
   id, 'aria-label': ariaLabel, className, triggerClassName, triggerContent, placeholder = 'Choose an option',
-  searchPlaceholder = 'Search options', emptyMessage = 'No matching results', disabled, options, value, onChange,
+  searchPlaceholder = 'Search options', emptyMessage = 'No matching results', disabled, options, value, onChange, searchable,
 }: {
+  /** Show the search box. Defaults to on for lists longer than six options. */
+  searchable?: boolean;
   id?: string;
   'aria-label'?: string;
   className?: string;
@@ -34,6 +36,7 @@ export function SearchableDropdown({
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const selected = options.find(option => option.value === value);
+  const showSearch = searchable ?? options.length > 6;
   const matches = options.filter(option => (option.label + ' ' + (option.detail ?? '')).toLowerCase().includes(query.trim().toLowerCase()));
 
   useLayoutEffect(() => {
@@ -126,14 +129,14 @@ export function SearchableDropdown({
       </button>
       {open && (
         <div ref={popup} popover="manual" className="erp-search-popover absolute inset-x-0 top-full z-20 mt-1 min-w-0 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-fg shadow-(--overlay-shadow)">
-          <div className="relative">
+          <div className={showSearch ? 'relative' : 'sr-only'}>
             <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-4 -translate-y-1/2 text-fg-3" />
             <input ref={search} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
               aria-activedescendant={matches.length ? listId + '-' + active : undefined}
               placeholder={searchPlaceholder} className={fieldControlClass + ' pl-8'} value={query}
               onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={handleSearchKey} />
           </div>
-          <div id={listId} role="listbox" aria-label={placeholder} className="mt-1 max-h-36 overflow-y-auto">
+          <div id={listId} role="listbox" aria-label={placeholder} className={cn('max-h-56 overflow-y-auto', showSearch && 'mt-1 max-h-36')}>
             {matches.map((option, index) => (
               <div key={option.value} id={listId + '-' + index} role="option" aria-selected={option.value === value}
                 onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => select(option)}

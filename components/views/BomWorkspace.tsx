@@ -10,6 +10,7 @@ import { FAN_FAMILIES, fanFamily, itemKind, quantityStep } from '@/lib/item-mast
 import { canBuildItem, canUseComponent, effectiveBom } from '@/lib/manufacturing-boms';
 import { factoryDate } from '@/lib/procurement';
 import type { BomLine, BomRevision, ConsumptionMode } from '@/lib/erp-types';
+import { Select } from '@/components/ui/Select';
 
 const modes: Record<ConsumptionMode, string> = {
   auto_backflush: 'Fixed BOM quantity', actual_issue: 'Actual issue and return', measured_weight: 'Measured net weight',
@@ -53,20 +54,17 @@ function BomLineEditor({ bom, editing, onClose }: { bom: BomRevision; editing?: 
           <input className={inputClass} type="number" required value={qty} min={item && !inGrams ? quantityStep(item.baseUnit) : 1}
             step={item && !inGrams ? quantityStep(item.baseUnit) : 1} onChange={event => setQty(event.target.value)} /></label>
         <label className="space-y-1 text-sm font-medium"><span className="block">Entry unit</span>
-          <select className={inputClass} value={inGrams ? 'g' : item?.baseUnit ?? ''} disabled={!wire}
-            onChange={event => {
-              const grams = event.target.value === 'g';
+          <Select value={inGrams ? 'g' : item?.baseUnit ?? ''} disabled={!wire} placeholder="Select an item"
+            options={[...(item ? [{ value: item.baseUnit, label: item.baseUnit }] : []), ...(wire ? [{ value: 'g', label: 'g' }] : [])]}
+            onChange={next => {
+              const grams = next === 'g';
               setInGrams(grams);
               if (qty) setQty(String(Math.round(Number(qty) * (grams ? 1000 : 1)) / (grams ? 1 : 1000)));
-            }}>
-            <option value={item?.baseUnit ?? ''}>{item?.baseUnit ?? 'Select an item'}</option>{wire && <option value="g">g</option>}
-          </select></label>
+            }} /></label>
       </div>
       <label className="space-y-1 text-sm font-medium"><span className="block">Issue method</span>
-        <select className={inputClass} value={wire ? 'measured_weight' : mode} disabled={!!wire} onChange={event => setMode(event.target.value as ConsumptionMode)}>
-          {Object.entries(modes).filter(([key]) => key !== 'measured_weight' || item?.baseUnit === 'kg')
-            .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
+        <Select value={wire ? 'measured_weight' : mode} disabled={!!wire} onChange={next => setMode(next as ConsumptionMode)}
+          options={Object.entries(modes).filter(([key]) => key !== 'measured_weight' || item?.baseUnit === 'kg').map(([key, label]) => ({ value: key, label }))} /></label>
       <label className="space-y-1 text-sm font-medium"><span className="block">Planning allowance (%)</span>
         <input className={inputClass} name="allowance" type="number" min="0" max="100" step="0.01" defaultValue={editing?.allowancePct ?? 0} /></label>
       <p className="text-xs text-[var(--erp-chart-caption)]">The allowance affects planning only. Fixed stock issues use the recipe quantity.</p>
@@ -121,16 +119,14 @@ export function BomWorkspace() {
     <EntrySection title="Product and revision">
       <div className="grid items-end gap-3 md:grid-cols-3">
         {level === 2 && <label className="space-y-1 text-sm"><span className="block font-medium">Fan family</span>
-          <select value={family} className={inputClass} onChange={event => { setFamily(event.target.value); setOutputId(''); setRevisionId(''); setError(''); }}>
-            <option value="all">All families</option>{Object.entries(FAN_FAMILIES).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-          </select></label>}
+          <Select value={family} onChange={next => { setFamily(next); setOutputId(''); setRevisionId(''); setError(''); }}
+            options={[{ value: 'all', label: 'All families' }, ...Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))]} /></label>}
         <div className="space-y-1"><label htmlFor="bom-output" className="block text-sm font-medium">{level === 2 ? 'Fan model / variant' : 'Motor / wound stator'}</label>
           <SearchableDropdown id="bom-output" options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku + ' · ' + (item.profile?.specs.model ?? '') }))}
             placeholder="Choose an item" value={outputId} onChange={value => { setOutputId(value); setRevisionId(''); setError(''); }} /></div>
         {revisions.length > 0 && <label className="space-y-1 text-sm"><span className="block font-medium">Revision</span>
-          <select className={inputClass} value={bom?.id} onChange={event => { setRevisionId(event.target.value); setError(''); }}>
-            {revisions.map(revision => <option value={revision.id} key={revision.id}>{revision.revision} · {revision.status} · {revision.effectiveDate}</option>)}
-          </select></label>}
+          <Select value={bom?.id ?? ''} onChange={next => { setRevisionId(next); setError(''); }}
+            options={revisions.map(revision => ({ value: revision.id, label: revision.revision + ' · ' + revision.status + ' · ' + revision.effectiveDate }))} /></label>}
       </div>
       {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
     </EntrySection>

@@ -17,6 +17,7 @@ import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { cn } from '@/lib/utils';
 import { StockAdjustmentsView } from './StockAdjustmentsView';
+import { Select } from '@/components/ui/Select';
 
 const stockTabs = [
   { id: 'all', label: 'All stock', description: 'Current quantities and reorder levels for catalog items.' },
@@ -188,12 +189,10 @@ export function InventoryView() {
         {movementTab && <SearchableDropdown aria-label="Movement type" className="w-full sm:w-60" value={source} options={movementOptions}
           onChange={value => selectMovements(value)} />}
         {!movementTab && <div className="flex flex-wrap gap-2">
-          {(tab === 'all' || tab === 'fan' || tab === 'valuation') && <select aria-label="Filter by fan family" className={inputClass + ' w-auto'} value={family} onChange={event => setFamily(event.target.value)}>
-            <option value="all">All families</option>{Object.entries(FAN_FAMILIES).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-          </select>}
-          <select aria-label="Filter by default stock location" className={inputClass + ' w-auto'} value={location} onChange={event => setLocation(event.target.value)}>
-            <option value="all">All locations</option>{locationOptions.map(value => <option key={value}>{value}</option>)}
-          </select>
+          {(tab === 'all' || tab === 'fan' || tab === 'valuation') && <Select aria-label="Filter by fan family" className="w-full sm:w-48" value={family} onChange={setFamily}
+            options={[{ value: 'all', label: 'All families' }, ...Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))]} />}
+          <Select aria-label="Filter by default stock location" className="w-full sm:w-48" value={location} onChange={setLocation}
+            options={[{ value: 'all', label: 'All locations' }, ...locationOptions.map(value => ({ value, label: value }))]} />
         </div>}
       </div>
       {!movementTab && <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit item" choices={stock.map(item => ({ collection: 'items', id: item.id, label: item.sku, detail: item.name }))} />}
