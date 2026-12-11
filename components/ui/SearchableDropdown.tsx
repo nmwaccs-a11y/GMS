@@ -108,26 +108,6 @@ export function SearchableDropdown({
     }
   }
 
-  // Form fields use the native select so every dropdown in the ERP looks and behaves the same.
-  // Only custom triggers (like the role switcher) keep the popover list.
-  if (!triggerContent) {
-    const hasEmpty = options.some(option => option.value === '');
-    return (
-      <div className={cn('relative min-w-0', className)}>
-        <select id={id} aria-label={ariaLabel} disabled={disabled} value={selected ? value : ''}
-          onChange={event => onChange(event.target.value)}
-          className={cn(fieldControlClass, 'block w-full', !selected && 'text-fg-3', triggerClassName)}>
-          {!hasEmpty && <option value="" disabled hidden>{placeholder}</option>}
-          {options.map(option => (
-            <option key={option.value} value={option.value} className="text-fg">
-              {option.label}{option.detail ? ' · ' + option.detail : ''}
-            </option>
-          ))}
-        </select>
-      </div>
-    );
-  }
-
   return (
     <div className={cn('relative min-w-0', className)} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
