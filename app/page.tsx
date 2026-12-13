@@ -4,6 +4,7 @@ import { lazy, Suspense } from 'react';
 import { ErpProvider, useErp } from '@/lib/erp-store';
 import { AppShell } from '@/components/shell/AppShell';
 import { DashboardView } from '@/components/views/DashboardView';
+import { PAGE_VIEW } from '@/components/shell/nav-config';
 import { SitemapWalkthroughModals } from '@/components/views/SitemapWalkthroughModal';
 
 const modules = {
@@ -22,7 +23,10 @@ function ErpRouter() {
 
   if (route.section === 'dashboard') return <DashboardView />;
 
-  const ModuleView = modules[route.section];
+  // Master data and Reports collect pages that are drawn by their original module screens.
+  const owner = PAGE_VIEW[route.subpage] ?? route.section;
+  if (owner === 'master_data' || owner === 'reports') return null;
+  const ModuleView = modules[owner];
   const viewKey = route.section === 'production'
     ? route.selectedId ?? route.filter
     : undefined;

@@ -112,8 +112,8 @@ export function BomWorkspace() {
   }
 
   return <div className="space-y-4">
-    <PageHeader title="Bills of materials" subtitle="Manage the material recipe for each fan and winding output."
-      actions={<button className={secondaryBtnClass} onClick={() => navigate('catalog', 'items')}>Item catalog</button>} />
+    <PageHeader title="Product recipes" subtitle="The bill of materials (BOM) for each fan and wound motor."
+      actions={<button type="button" className={secondaryBtnClass} onClick={() => navigate('master_data', 'items')}>Items</button>} />
     <PageTabs label="Recipe types" tabs={[{ id: '2', label: 'Fan Assembly BOMs' }, { id: '1', label: 'Motor Winding BOMs' }]} active={String(level)}
       onChange={value => { setLevel(value === '1' ? 1 : 2); setFamily('all'); setOutputId(''); setRevisionId(''); setError(''); }} />
     <EntrySection title="Product and revision">

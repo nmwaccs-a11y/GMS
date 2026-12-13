@@ -30,7 +30,7 @@ export function EmployeesView() {
     <div className="space-y-5">
       <PageHeader title="Employees" subtitle="Find employees by department, job title, or earning method."
         actions={<>
-          <button type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')} className={secondaryBtnClass}>Pay Agreements</button>
+          <button type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')} className={secondaryBtnClass}>Pay agreements</button>
           {canManage && <button type="button" onClick={() => setForm({})} className={primaryBtnClass}>
             <Plus className="size-4" aria-hidden="true" /> Add employee
           </button>}

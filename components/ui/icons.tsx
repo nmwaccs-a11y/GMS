@@ -7,6 +7,8 @@ import { forwardRef, type ComponentType, type SVGProps } from 'react';
 import type { Icon as PhosphorIcon, IconWeight } from '@phosphor-icons/react';
 import {
   ArrowCounterClockwise,
+  Database as PDatabase,
+  ChartPieSlice,
   ArrowDownLeft as PArrowDownLeft,
   ArrowDownRight as PArrowDownRight,
   ArrowLeft as PArrowLeft,
@@ -101,6 +103,8 @@ export const AlertTriangle = duo(Warning, 'AlertTriangle');
 export const TriangleAlert = duo(Warning, 'TriangleAlert');
 export const Banknote = duo(Money, 'Banknote');
 export const BarChart3 = duo(ChartBar, 'BarChart3');
+export const Database = duo(PDatabase, 'Database');
+export const PieChart = duo(ChartPieSlice, 'PieChart');
 export const Bell = duo(PBell, 'Bell');
 export const Boxes = duo(Cube, 'Boxes');
 export const Calculator = duo(PCalculator, 'Calculator');

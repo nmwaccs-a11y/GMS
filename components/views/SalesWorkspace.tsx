@@ -25,7 +25,7 @@ const tabs = [
   { id: 'sales_orders', label: 'Sales orders', description: 'Record customer orders and track the fans still to invoice.' },
   { id: 'sales_invoices', label: 'Sales invoices', description: 'Post invoices and review balances, costs, and dispatch status.' },
   { id: 'sales_returns', label: 'Sales returns', description: 'Review returned fans and the linked customer credit notes.' },
-  { id: 'finished_goods_to_customers', label: 'Finished goods to customers', description: 'Review fans dispatched and returned by customer and date.' },
+  { id: 'finished_goods_to_customers', label: 'Fans sent to customers', description: 'Review fans dispatched and returned by customer and date.' },
 ] as const;
 
 type SalesTab = (typeof tabs)[number]['id'];

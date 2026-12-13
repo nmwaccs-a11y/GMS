@@ -1,7 +1,6 @@
 'use client';
 
-import { AddPartyButton, OpeningBalanceButton } from './AddPartyButton';
-import { EditRegisterButton } from './EditRegisterButton';
+import { PartyRegister } from './PartyRegister';
 
 import { CustomerPaymentsView } from './CustomerPaymentsView';
 
@@ -45,90 +44,7 @@ export function SalesView() {
   // =========================================================================
   // SUBPAGE: CUSTOMERS & DEALERS
   // =========================================================================
-  if (route.subpage === 'customers_dealers') {
-    const dealers = route.selectedId ? data.dealers.filter((dealer) => dealer.id === route.selectedId) : data.dealers;
-    const activity = partyActivity(data, 'ar');
-    const today = factoryDate();
-    return (
-      <div className="space-y-5">
-        <PageHeader
-          title="Customers & dealers"
-          subtitle="Find dealers, their credit limits, and how much they still owe."
-          actions={
-            <button
-              type="button"
-              onClick={() => navigate('sales', 'sales_invoices')}
-              className={primaryBtnClass}
-            >
-              Open sales invoices
-            </button>
-          }
-        />
-
-        <div className="flex flex-wrap gap-2">
-          <AddPartyButton kind="customer" />
-          <OpeningBalanceButton kind="customer" />
-          <EditRegisterButton label="Edit customer" choices={data.dealers.map(dealer => ({ collection: 'dealers' as const, id: dealer.id, label: dealer.name, detail: dealer.code + ' · ' + dealer.city }))} />
-        </div>
-        {route.selectedId && (
-          <button type="button" className={secondaryBtnClass} onClick={() => navigate('sales', 'customers_dealers')}>
-            Show all dealers
-          </button>
-        )}
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
-                <tr>
-                  <th className="py-3 px-5 font-medium">Code</th>
-                  <th className="py-3 px-4 font-medium">Dealer</th>
-                  <th className="py-3 px-4 font-medium">Territory</th>
-                  <th className="py-3 px-4 font-medium text-right">Credit Limit</th>
-                  <th className="py-3 px-4 font-medium text-right">Balance due</th>
-                  <th className="py-3 px-5 font-medium text-right">Overdue</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line dark:divide-line">
-                {dealers.map((d) => {
-                  const aging = agedBalances(data.salesInvoices.filter(invoice => invoice.dealerId === d.id && invoice.status === 'posted'), activity.get(d.id) ?? [], today);
-                  const overdue = aging.upTo30 + aging.over30;
-                  return (
-                  <tr key={d.id}>
-                    <td className="py-3 px-5 font-mono text-xs font-semibold">{d.code}</td>
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-fg dark:text-white">{d.name}</div>
-                      <div className="text-[11px] text-fg-4">
-                        {d.city} · {d.phone}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-xs text-fg-2 dark:text-fg-3">
-                      {d.territory}
-                    </td>
-                    <td className="py-3 px-4 text-right tabular-nums text-xs">
-                      {formatPKR(d.creditLimit)}
-                    </td>
-                    <td className="py-3 px-4 text-right tabular-nums text-xs font-semibold">
-                      {formatPKR(aging.total)}
-                    </td>
-                    <td className="py-3 px-5 text-right tabular-nums text-xs">
-                      {overdue > 0 ? (
-                        <span className="text-[var(--erp-danger)] font-semibold">
-                          {formatPKR(overdue)}
-                        </span>
-                      ) : (
-                        <span className="text-[var(--erp-success)]">Current</span>
-                      )}
-                    </td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </div>
-    );
-  }
+  if (route.subpage === 'customers_dealers') return <PartyRegister kind="customer" />;
 
   // =========================================================================
   // SUBPAGE: DISPATCH DESK

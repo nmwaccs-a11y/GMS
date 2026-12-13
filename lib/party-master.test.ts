@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createBlankLedger, createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { postCustomerPayment } from './customer-payments';
 import { agedBalances, openingBalanceDue, partyActivity, partyReconciliation, postSupplierPayment } from './party-ledger';
-import { cleanPartyInput, duplicatePartyError, nextPartyCode, partyFieldError, postPartyOpening } from './party-master';
+import { changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, partyFieldError, partyOpening, postPartyOpening } from './party-master';
 import { nextItemSku } from './item-master';
 
 const today = '2026-12-07';
@@ -87,4 +87,30 @@ test('supplier opening balances post to payables both ways and can be paid like 
   assert.equal(data.payments[0].linkedRef, opening.number);
   balanced(data);
   assert.equal(partyReconciliation(data, 'ap', today).difference, 0);
+});
+
+test('an opening balance can be added, corrected and removed from the edit form until payments are applied', () => {
+  let data = book();
+  const dealer = data.dealers[0];
+  data = changePartyOpening(data, { side: 'ar', partyId: dealer.id, date: '2026-10-01', amount: 40000 }, 'o1', 'owner_admin', today);
+  const number = partyOpening(data, 'ar', dealer.id)!.number;
+  data = changePartyOpening(data, { side: 'ar', partyId: dealer.id, date: '2026-10-05', amount: -2500 }, 'o2', 'owner_admin', today);
+  const corrected = partyOpening(data, 'ar', dealer.id)!;
+  assert.equal(corrected.number, number, 'the OB number is kept');
+  assert.equal(corrected.amount, -2500);
+  assert.equal(data.dealers.find(row => row.id === dealer.id)!.outstandingBalance, -2500);
+  assert.equal(partyReconciliation(data, 'ar', today).difference, 0);
+  balanced(data);
+
+  data = changePartyOpening(data, { side: 'ar', partyId: dealer.id, date: '2026-10-05', amount: 0 }, 'o3', 'owner_admin', today);
+  assert.equal(partyOpening(data, 'ar', dealer.id), undefined);
+  assert.equal(data.dealers.find(row => row.id === dealer.id)!.outstandingBalance, 0);
+  assert.equal(partyReconciliation(data, 'ar', today).difference, 0);
+
+  data = changePartyOpening(data, { side: 'ar', partyId: dealer.id, date: '2026-10-01', amount: 9000 }, 'o4', 'owner_admin', today);
+  const fresh = partyOpening(data, 'ar', dealer.id)!;
+  assert.notEqual(fresh.number, number, 'a removed OB number is not reused');
+  data = postCustomerPayment(data, { dealerId: dealer.id, invoiceNumber: fresh.number, manualInvoice: true, amount: 1000, method: 'Cash', reference: '' }, 'r9', today).next;
+  assert.throws(() => changePartyOpening(data, { side: 'ar', partyId: dealer.id, date: '2026-10-01', amount: 5000 }, 'o5', 'owner_admin', today), /Payments are already applied/);
+  assert.equal(partyReconciliation(data, 'ar', today).difference, 0);
 });

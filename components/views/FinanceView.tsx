@@ -292,7 +292,7 @@ export function FinanceView() {
               onChange={value => setPeriod(value as PeriodId)} />
             <button
               type="button"
-              onClick={() => navigate('finance', 'profit_loss')}
+              onClick={() => navigate('reports', 'profit_loss')}
               className={secondaryBtnClass}
             >
               View profit &amp; loss
@@ -363,7 +363,7 @@ export function FinanceView() {
     const reconciliation = partyReconciliation(data, agingTab, asOf, activity);
     const statement = statementId ? partyStatement(activity.get(statementId) ?? [], reportRange.start <= asOf ? reportRange.start : asOf, asOf) : undefined;
     return <div className="space-y-5">
-      <PageHeader title="Receivables and payables" subtitle={'Balances as of ' + asOf} actions={<>
+      <PageHeader title="Receivables & payables" subtitle={'Balances as of ' + asOf} actions={<>
         <label className="flex items-center gap-2"><span className="shrink-0">As of</span><input type="date" className={inputClass}
           value={asOf} onChange={event => setAgingDate(event.target.value)} /></label>
         <SearchableDropdown aria-label="Report period" value={period} options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))}
@@ -498,7 +498,7 @@ export function FinanceView() {
               type="button"
               onClick={() => {
                 markPnlReviewed();
-                navigate('finance', 'cogs');
+                navigate('reports', 'cogs');
               }}
               className={secondaryBtnClass}
             >

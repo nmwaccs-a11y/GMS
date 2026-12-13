@@ -24,7 +24,7 @@ export function PayAgreementsView({ wagesOnly = false }: { wagesOnly?: boolean }
     .reduce((total, employee) => total + employee.baseRate, 0);
   const editing = data.employees.find(employee => employee.id === employeeId);
   return <div className="space-y-5">
-    <PageHeader title={wagesOnly ? 'Salary & wage payroll' : 'Pay Agreements'}
+    <PageHeader title={wagesOnly ? 'Salary & wage payroll' : 'Pay agreements'}
       subtitle={wagesOnly ? 'Review the pay agreements for monthly, daily, and fixed weekly wages.' : 'Review how each employee earns and when they are paid.'}
       actions={wagesOnly && <button type="button" className={secondaryBtnClass} onClick={() => navigate('hr_payroll', 'pay_agreements')}>All pay agreements</button>} />
     <EmployeeDirectoryFilters query={query} setQuery={setQuery} department={department} setDepartment={setDepartment} />

@@ -77,7 +77,7 @@ export function CatalogView() {
   if (route.subpage === 'boms') return <BomWorkspace />;
 
   if (route.subpage === 'units_categories') return <div className="space-y-4">
-    <PageHeader title="Units and item categories" subtitle="Stock units and forms used by Item Master." />
+    <PageHeader title="Units & categories" subtitle="The stock units and item categories every item is set up with." />
     <Card className="grid gap-3 p-4 sm:grid-cols-2">
       {Object.values(ITEM_KINDS).map(config => <div key={config.prefix} className="rounded-lg border border-[var(--erp-card-border)] p-3">
         <h2 className="font-semibold">{config.label}</h2>
@@ -101,7 +101,7 @@ export function CatalogView() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('catalog', 'items')}
+              onClick={() => navigate('master_data', 'items')}
               className={secondaryBtnClass}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -127,7 +127,7 @@ export function CatalogView() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate('catalog', 'boms')}
+              onClick={() => navigate('master_data', 'boms')}
               className={secondaryBtnClass}
             >
               <Layers className="w-4 h-4" />
@@ -268,7 +268,7 @@ export function CatalogView() {
                 title="This item isn’t in any recipes yet"
                 description="Add this item to a motor or fan recipe to see it here."
                 actionLabel="Open product recipes"
-                onAction={() => navigate('catalog', 'boms')}
+                onAction={() => navigate('master_data', 'boms')}
               />
             ) : (
               <div className="overflow-x-auto">
@@ -319,25 +319,25 @@ export function CatalogView() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Item catalog"
-        subtitle="Add and find materials, wound motors, finished fans, and scrap."
+        title="Items"
+        subtitle="Materials, wound motors, finished fans and scrap, each with its own item code."
         actions={
           <>
             <button
               type="button"
-              onClick={() => navigate('catalog', 'boms')}
+              onClick={() => navigate('master_data', 'boms')}
               className={secondaryBtnClass}
             >
-              <Layers className="w-4 h-4" />
-              <span>Bills of Materials</span>
+              <Layers className="size-4" aria-hidden="true" />
+              <span>Product recipes</span>
             </button>
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
               className={primaryBtnClass}
             >
-              <Plus className="w-4 h-4" />
-              <span>Create item</span>
+              <Plus className="size-4" aria-hidden="true" />
+              <span>Add item</span>
             </button>
           </>
         }
@@ -404,7 +404,7 @@ export function CatalogView() {
                           type="button"
                           onClick={() => {
                             setDetailTab('overview');
-                            navigate('catalog', 'items', { selectedId: item.id });
+                            navigate('master_data', 'items', { selectedId: item.id });
                           }}
                           className="text-left font-medium text-fg dark:text-white hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
                         >
@@ -443,7 +443,7 @@ export function CatalogView() {
                           type="button"
                           onClick={() => {
                             setDetailTab('overview');
-                            navigate('catalog', 'items', { selectedId: item.id });
+                            navigate('master_data', 'items', { selectedId: item.id });
                           }}
                           className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                         >
@@ -462,7 +462,7 @@ export function CatalogView() {
       {createOpen && <ItemCreationForm onClose={() => setCreateOpen(false)} onCreated={item => {
         setCreateOpen(false);
         setDetailTab('overview');
-        navigate('catalog', 'items', { selectedId: item.id });
+        navigate('master_data', 'items', { selectedId: item.id });
       }} />}
     </div>
   );

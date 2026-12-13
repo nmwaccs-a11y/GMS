@@ -266,7 +266,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
       </EntrySection>
       {output && (!bom || recipeIssue) && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
         <span>{recipeIssue ?? 'No approved recipe is effective for this item.'}</span>
-        <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('catalog', 'boms', { selectedId: output }); }}>Open BOMs</button>
+        <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('master_data', 'boms', { selectedId: output }); }}>Open BOMs</button>
       </div>}
       {pinnedMismatch && confirmedRecipe !== bom?.id && <div className="space-y-2 text-sm">
         <p>The recipe saved on this draft differs from the effective revision. Review and enter the materials again.</p>

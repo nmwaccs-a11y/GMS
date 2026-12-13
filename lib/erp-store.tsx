@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ERP_NAVIGATION } from '@/components/shell/nav-config';
+import { ERP_NAVIGATION, sectionForPage } from '@/components/shell/nav-config';
 import {
   getRolePermissions,
 } from './erp-engine';
@@ -24,10 +24,12 @@ import type { DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
 import { REPORT_PERIODS } from './erp-periods';
-import { cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
+import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
 import { postProduction, reverseProduction } from './production-ledger';
 import type {
+  Dealer,
+  Supplier,
   BomLine,
   BomRevision,
   CatalogItem,
@@ -57,7 +59,9 @@ function routeToHash(route: RouteState) {
 function routeFromHash(hash: string): RouteState | null {
   const match = hash.match(/^#\/([a-z_]+)\/([a-z_]+)(?:\/([^/?#]+))?$/);
   if (!match) return null;
-  const group = ERP_NAVIGATION.find(entry => entry.id === match[1]);
+  // Pages moved between sections keep working from old links: look the page up by its id.
+  const group = ERP_NAVIGATION.find(entry => entry.children.some(child => child.id === match[2]))
+    ?? ERP_NAVIGATION.find(entry => entry.id === match[1]);
   const page = group?.children.find(child => child.id === match[2]);
   if (!group || !page) return null;
   return { section: group.id, subpage: page.id, selectedId: match[3] ? decodeURIComponent(match[3]) : undefined };
@@ -92,6 +96,8 @@ interface ErpContextValue {
   dismissToast: () => void;
   resetDemoData: () => void;
   createParty: (kind: PartyKind, input: PartyInput & { opening?: { amount: number; date: string } }) => { code: string } | { error: string };
+  /** Saves an edited customer or supplier. The code never changes; `opening` adds, corrects or (with 0) removes the opening balance. */
+  updateParty: (kind: PartyKind, id: string, input: PartyInput & { opening?: { amount: number; date: string } }) => { code: string } | { error: string };
   postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
@@ -287,8 +293,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const navigate = useCallback(
     (section: NavSectionId, subpage: SubPageId, opts?: { selectedId?: string; filter?: string }) => {
+      section = sectionForPage(section, subpage);
       setRoute({ section, subpage, selectedId: opts?.selectedId, filter: opts?.filter });
-      if (section === 'finance' && (subpage === 'profit_loss' || subpage === 'cogs')) {
+      if (subpage === 'profit_loss' || subpage === 'cogs') {
         setWalkthrough((w) => (w.dealerInvoiced ? { ...w, pnlReviewed: true } : w));
       }
     },
@@ -337,6 +344,36 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       setData(next);
       showToast((supplier ? 'Supplier ' : 'Customer ') + code + ' added', clean.name);
       return { code };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'The ' + kind + ' could not be saved.' };
+    }
+  };
+
+  const updateParty: ErpContextValue['updateParty'] = (kind, id, input) => {
+    if (role !== 'owner_admin' && role !== 'accounts_officer') return { error: 'An accounts user must edit customers and suppliers.' };
+    try {
+      const previous = currentData.current;
+      const supplier = kind === 'supplier';
+      const parties: (Dealer | Supplier)[] = supplier ? previous.suppliers : previous.dealers;
+      const existing = parties.find(party => party.id === id);
+      if (!existing) throw new Error('This ' + kind + ' no longer exists.');
+      const clean = cleanPartyInput(kind, input);
+      const duplicate = duplicatePartyError(parties, kind, { name: clean.name, ntn: clean.extra.ntn, cnic: clean.extra.cnic }, id);
+      if (duplicate) throw new Error(duplicate);
+      // Cleared optional fields are removed; code, balances and history stay as posted.
+      const base = Object.fromEntries(Object.entries(existing).filter(([key]) => !(TEXT_KEYS as readonly string[]).includes(key)));
+      const common = { ...base, name: clean.name, city: clean.city, phone: clean.phone, status: clean.status, ...clean.extra, paymentTermsDays: clean.terms };
+      let next: ErpSeedData = supplier
+        ? { ...previous, suppliers: previous.suppliers.map(row => row.id === id ? { ...row, ...common, specialty: clean.extra.specialty ?? '' } as Supplier : row) }
+        : { ...previous, dealers: previous.dealers.map(row => row.id === id ? { ...row, ...common, territory: clean.extra.territory ?? '',
+          creditLimit: clean.limit, customerType: input.customerType ?? (row as Dealer).customerType ?? 'dealer' } as Dealer : row) };
+      if (input.opening) {
+        next = changePartyOpening(next, { side: supplier ? 'ap' : 'ar', partyId: id, date: input.opening.date, amount: input.opening.amount },
+          crypto.randomUUID(), role, factoryDate());
+      }
+      setData(next);
+      showToast((supplier ? 'Supplier ' : 'Customer ') + existing.code + ' updated', clean.name);
+      return { code: existing.code };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The ' + kind + ' could not be saved.' };
     }
@@ -883,6 +920,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         dismissToast: () => setToast(null),
         resetDemoData,
         createParty,
+        updateParty,
         postOpeningBalance,
         clearLedger,
         restoreClearedLedger,

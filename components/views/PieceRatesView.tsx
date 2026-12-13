@@ -20,7 +20,7 @@ export function PieceRatesView() {
   const rules = data.pieceRates.filter(rule => !operation || rule.operation === operation);
 
   return <div className="space-y-5">
-    <PageHeader title="Piece rates (theka)" subtitle="Set the pay per accepted unit by operation, model, and effective date."
+    <PageHeader title="Piece rates" subtitle="Set the pay per accepted unit by operation, model, and effective date."
       actions={canManage && <button type="button" className={primaryBtnClass} onClick={() => setForm({})}>
         <Plus className="size-4" aria-hidden="true" /> Add piece rate
       </button>} />

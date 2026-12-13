@@ -8,6 +8,7 @@ export type PeriodId = 'nov_2026' | 'q4_2026' | 'fy_2026_27';
 
 export type NavSectionId =
   | 'dashboard'
+  | 'master_data'
   | 'catalog'
   | 'purchasing'
   | 'inventory'
@@ -15,6 +16,7 @@ export type NavSectionId =
   | 'sales'
   | 'hr_payroll'
   | 'finance'
+  | 'reports'
   | 'settings';
 
 export type SubPageId =

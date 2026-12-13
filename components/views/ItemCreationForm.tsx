@@ -1,16 +1,49 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { EntrySection, FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, itemFields, nextItemSku, quantityStep } from '@/lib/item-master';
 import { factoryDate } from '@/lib/procurement';
+import { formatPKR } from '@/lib/erp-engine';
 import { useErp } from '@/lib/erp-store';
 import type { BaseUnit, CatalogItem, FanFamily, ItemKind, ItemProfile, ItemStatus } from '@/lib/erp-types';
 import { Select } from '@/components/ui/Select';
+import { ChevronDown } from '@/components/ui/icons';
+import { cn } from '@/lib/utils';
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="block space-y-1 text-sm font-medium"><span className="block">{label}</span>{children}</label>;
+/** One line under each category card, so people can tell them apart without knowing the codes. */
+const KIND_HINTS: Record<ItemKind, string> = {
+  fan: 'Ceiling, pedestal and exhaust fans you sell',
+  motor: 'Wound motors and stators made in-house',
+  wire: 'Enamelled copper wire, bought by kg',
+  component: 'Blades, laminations, capacitors, parts',
+  consumable: 'Varnish, tape, sleeves, grease',
+  packaging: 'Cartons, thermocol, tape, kits',
+  scrap: 'Copper and steel scrap you recover',
+};
+
+function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
+  return <label className={cn('block min-w-0 space-y-1 text-sm font-medium', wide && 'sm:col-span-2')}>
+    <span className="block">{label}</span>
+    {children}
+    {hint && <span className="block text-xs font-normal text-fg-3">{hint}</span>}
+  </label>;
 }
+
+function Step({ number, title, hint, children }: { number: number; title: string; hint?: string; children: ReactNode }) {
+  return <section className="grid gap-3 border-t border-line pt-5 first:border-t-0 first:pt-0 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
+    <div className="flex gap-2.5 sm:block">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent-ink sm:mb-2">{number}</span>
+      <div>
+        <h3 className="text-sm font-semibold text-fg">{title}</h3>
+        {hint && <p className="mt-0.5 text-xs leading-5 text-fg-3">{hint}</p>}
+      </div>
+    </div>
+    <div className="min-w-0 space-y-3">{children}</div>
+  </section>;
+}
+
+const grid = 'grid gap-x-3 gap-y-3.5 sm:grid-cols-2';
 
 export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; onCreated: (item: CatalogItem) => void }) {
   const { createItem, data, role } = useErp();
@@ -22,10 +55,15 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
   const [tracking, setTracking] = useState<ItemProfile['tracking']>('lot');
   const [location, setLocation] = useState(ITEM_KINDS.fan.location);
   const [compatibleFanIds, setCompatibleFanIds] = useState<string[]>([]);
+  const [openingQty, setOpeningQty] = useState('');
+  const [openingRate, setOpeningRate] = useState('');
   const [error, setError] = useState('');
   const details = ITEM_KINDS[kind];
+  const subtypes = Object.entries(details.subtypes);
   const fields = itemFields(kind, subtype);
   const units = details.subtypes[subtype].units;
+  const fans = data.items.filter(item => item.role === 'finished_good' && item.status === 'active');
+  const openingValue = Number(openingQty) * Number(openingRate);
 
   function selectKind(value: ItemKind) {
     const config = ITEM_KINDS[value];
@@ -42,98 +80,137 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) ?? '').trim();
+    if (!value('name')) { setError('Enter the item name.'); return; }
+    if (kind === 'fan' && !family) { setError('Choose the fan family.'); return; }
+    const missing = fields.find(field => field.required && !value(field.key));
+    if (missing) { setError('Enter ' + missing.label.toLowerCase() + '.'); return; }
+    if (!location.trim()) { setError('Enter the default stock location under Stock and purchasing settings.'); return; }
     const pack = value('pack') || value('packQuantity')
       ? { name: value('pack'), quantity: Number(value('packQuantity')) } : undefined;
-    const openingQuantity = Number(value('openingQuantity') || 0);
-    const openingRate = Number(value('openingRate') || 0);
-    if (!Number.isFinite(openingQuantity) || openingQuantity < 0) { setError('Enter the opening stock as zero or more.'); return; }
-    if (openingQuantity > 0 && !(Number.isFinite(openingRate) && openingRate > 0)) { setError('Enter the unit cost of the opening stock.'); return; }
+    const quantity = Number(openingQty || 0);
+    const rate = Number(openingRate || 0);
+    if (!Number.isFinite(quantity) || quantity < 0) { setError('Enter the opening stock as zero or more.'); return; }
+    if (quantity > 0 && !(Number.isFinite(rate) && rate > 0)) { setError('Enter the unit cost of the opening stock.'); return; }
     const result = createItem({
       name: value('name'), baseUnit, status: value('status') as ItemStatus,
-      reorderLevel: Number(value('reorder')), specNote: value('note'),
+      reorderLevel: Number(value('reorder') || 0), specNote: value('note'),
       profile: {
-        kind, subtype, fanFamily: kind === 'fan' && family ? family : undefined, location, tracking,
+        kind, subtype, fanFamily: kind === 'fan' && family ? family : undefined, location: location.trim(), tracking,
         specs: Object.fromEntries(fields.map(field => [field.key, value(field.key)])),
         compatibleFanIds: kind === 'motor' ? compatibleFanIds : undefined, purchasePack: pack,
         supplierReference: value('supplier'), barcode: value('barcode'),
       },
-    }, openingQuantity > 0 ? { quantity: openingQuantity, rate: openingRate, date: value('openingDate') || factoryDate() } : undefined);
+    }, quantity > 0 ? { quantity, rate, date: value('openingDate') || factoryDate() } : undefined);
     if ('error' in result) setError(result.error);
     else onCreated(result);
   }
 
-  return <Modal open expandable onClose={onClose} title="Create inventory item" maxWidth="max-w-4xl"
-    subtitle="Choose what you stock to see its units and specification fields."
-    footer={<div className="flex justify-end gap-2">
+  return <Modal open expandable onClose={onClose} title="Add item" maxWidth="max-w-4xl"
+    subtitle={'Code ' + nextItemSku(data.items, kind) + ' is assigned when you save.'}
+    footer={<div className="flex flex-wrap items-center justify-end gap-2">
+      {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
-      <button type="submit" form="new-catalog-item" className={primaryBtnClass}>Create item</button>
+      <button type="submit" form="new-catalog-item" className={primaryBtnClass}>Save item</button>
     </div>}>
-    <form id="new-catalog-item" onSubmit={submit} className="grid items-start gap-4 lg:grid-cols-2">
-      {error && <div className="lg:col-span-2"><FieldError message={error} /></div>}
-      <div className="min-w-0 space-y-4">
-        <EntrySection title="Item identity">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Item category"><Select value={kind} onChange={next => selectKind(next as ItemKind)}
-              options={Object.entries(ITEM_KINDS).map(([id, config]) => ({ value: id, label: config.label }))} /></Field>
-            <Field label="Item type"><Select value={subtype} onChange={next => {
-              setSubtype(next);
-              setBaseUnit(details.subtypes[next].units[0]);
-              setError('');
-            }} options={Object.entries(details.subtypes).map(([id, option]) => ({ value: id, label: option.label }))} /></Field>
-            <Field label="Item name"><input className={inputClass} name="name" required /></Field>
-            <div className="text-sm font-medium"><span className="block">Item code</span><p className="mt-1 rounded-lg bg-[var(--erp-navigation)] px-3 py-2.5 text-[var(--erp-chart-caption)]">
-              <span className="font-mono font-semibold text-[var(--accent-ink)]">{nextItemSku(data.items, kind)}</span> · Assigned on save
-            </p></div>
-          </div>
-        </EntrySection>
-        <EntrySection title="Specifications">
-          <div key={kind + subtype} className="grid gap-3 sm:grid-cols-2">
-            {kind === 'fan' && <Field label="Fan family"><Select name="fanFamilyChoice" required value={family} onChange={next => setFamily(next as FanFamily)} placeholder="Choose a family"
-              options={Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))} /></Field>}
-            {fields.map(field => <Field key={field.key} label={field.label}>
-              {field.choices ? <Select name={field.key} required={field.required} placeholder="Choose…"
-                options={field.choices.map(value => ({ value, label: value }))} /> : <input name={field.key} required={field.required} className={inputClass} />}
-            </Field>)}
-          </div>
-          {kind === 'motor' && data.items.some(item => item.role === 'finished_good' && item.status === 'active') &&
-            <fieldset className="rounded-lg border border-[var(--erp-card-border)] px-3 pb-2">
-              <legend className="px-1 text-sm font-medium">Compatible fans (optional)</legend>
-              <div className="grid max-h-28 gap-1 overflow-y-auto text-sm sm:grid-cols-2">
-                {data.items.filter(item => item.role === 'finished_good' && item.status === 'active').map(item =>
-                  <label key={item.id} className="flex items-center gap-2"><input type="checkbox" checked={compatibleFanIds.includes(item.id)}
-                    onChange={event => setCompatibleFanIds(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
-                    {item.name}</label>)}
-              </div>
-            </fieldset>}
-        </EntrySection>
-      </div>
-      <EntrySection title="Stock settings">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Base inventory unit"><Select value={baseUnit} onChange={next => setBaseUnit(next as BaseUnit)}
-            options={units.map(unit => ({ value: unit, label: UNIT_LABELS[unit] + ' (' + unit + ')' }))} /></Field>
-          <Field label={`Reorder level (${baseUnit})`}><input className={inputClass} name="reorder" type="number" min="0" step={quantityStep(baseUnit)} defaultValue="0" /></Field>
-          <Field label="Default stock location"><input className={inputClass} value={location} required onChange={event => setLocation(event.target.value)} /></Field>
-          <Field label="Tracking"><Select value={tracking} disabled={kind === 'wire'} onChange={next => setTracking(next as ItemProfile['tracking'])}
-            options={[{ value: 'none', label: 'No tracking preference' }, { value: 'lot', label: 'Lot' }, { value: 'serial', label: 'Serial' }, { value: 'spool', label: 'Spool' }]} /></Field>
-          {kind !== 'wire' && <>
-            <Field label="Purchase pack name (optional)"><input className={inputClass} name="pack" placeholder="For example, box" /></Field>
-            <Field label={`Fixed ${baseUnit} per pack`}><input className={inputClass} name="packQuantity" type="number" min={quantityStep(baseUnit)} step={quantityStep(baseUnit)} /></Field>
-          </>}
-          <Field label="Supplier part reference"><input className={inputClass} name="supplier" /></Field>
-          <Field label="Barcode"><input className={inputClass} name="barcode" /></Field>
-          <Field label="Status"><Select name="status" defaultValue="active" options={[{ value: 'active', label: 'Active' }, { value: 'draft', label: 'Draft' }, { value: 'inactive', label: 'Inactive' }]} /></Field>
+    <form id="new-catalog-item" onSubmit={submit} noValidate className="space-y-5">
+      {error && <FieldError message={error} />}
+
+      <Step number={1} title="What are you adding?" hint="The category sets the code, units and the details asked below.">
+        <div role="radiogroup" aria-label="Item category" className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+          {(Object.keys(ITEM_KINDS) as ItemKind[]).map(id => {
+            const selected = id === kind;
+            return <button key={id} type="button" role="radio" aria-checked={selected} onClick={() => selectKind(id)}
+              className={cn('flex min-h-16 min-w-0 flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 sm:px-3 sm:py-2.5 text-left transition-[border-color,background-color,box-shadow]',
+                selected ? 'border-accent bg-accent-soft/50 shadow-[0_0_0_1px_var(--accent)]' : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2')}>
+              <span className="flex w-full items-center justify-between gap-2 text-[13px] font-semibold text-fg">
+                {ITEM_KINDS[id].label}
+                <span className="font-mono text-[10.5px] font-medium text-fg-3">{ITEM_KINDS[id].prefix}</span>
+              </span>
+              <span className="text-[11.5px] leading-4 text-fg-3">{KIND_HINTS[id]}</span>
+            </button>;
+          })}
         </div>
-        {kind === 'wire' && <p className="text-xs text-[var(--erp-chart-caption)]">Receive by measured net kg. Spool count is separate from stock weight.</p>}
-        <Field label="Notes"><textarea className={inputClass} name="note" rows={2} /></Field>
-      </EntrySection>
-      {canOpenStock && <EntrySection title="Opening stock (optional)" className="lg:col-span-2">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={`Quantity already in stock (${baseUnit})`}><input className={inputClass} name="openingQuantity" type="number" min="0" step={quantityStep(baseUnit)} placeholder="0" /></Field>
-          <Field label={`Unit cost (PKR per ${baseUnit})`}><input className={inputClass} name="openingRate" type="number" min="0" step="0.01" placeholder="0.00" /></Field>
-          <Field label="Stock as of"><input className={inputClass} name="openingDate" type="date" defaultValue={factoryDate()} max={factoryDate()} /></Field>
+        {subtypes.length > 1 && <Field label="Type">
+          <Select value={subtype} onChange={next => {
+            setSubtype(next);
+            setBaseUnit(details.subtypes[next].units[0]);
+            setError('');
+          }} options={subtypes.map(([id, option]) => ({ value: id, label: option.label }))} />
+        </Field>}
+      </Step>
+
+      <Step number={2} title="Basic details" hint="How the item appears on orders, invoices and stock reports.">
+        <div className={grid}>
+          <Field label="Item name *" wide><input className={inputClass} name="name" maxLength={120} placeholder={kind === 'fan' ? 'For example, Eco Breeze 56" ceiling fan' : undefined} /></Field>
+          <Field label="Item code" hint="Assigned automatically. Codes never change.">
+            <p className="flex min-h-9 items-center rounded-lg bg-surface-2 px-2.5 font-mono text-[13px] font-semibold text-accent-ink">{nextItemSku(data.items, kind)}</p>
+          </Field>
+          <Field label="Stock unit" hint="Quantities are counted in this unit.">
+            <Select value={baseUnit} onChange={next => setBaseUnit(next as BaseUnit)} disabled={units.length < 2}
+              options={units.map(unit => ({ value: unit, label: UNIT_LABELS[unit] + ' (' + unit + ')' }))} />
+          </Field>
+          {kind === 'fan' && <Field label="Fan family *"><Select value={family} onChange={next => setFamily(next as FanFamily)} placeholder="Choose a family"
+            options={Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))} /></Field>}
+          <Field label="Status"><Select name="status" defaultValue="active"
+            options={[{ value: 'active', label: 'Active' }, { value: 'draft', label: 'Draft' }, { value: 'inactive', label: 'Inactive' }]} /></Field>
         </div>
-        <p className="text-xs text-[var(--erp-chart-caption)]">Adds the stock to {location || 'the default location'} at this cost and posts it to inventory against Opening Inventory Balance. Leave blank for a new item with no stock.</p>
-      </EntrySection>}
+      </Step>
+
+      {(fields.length > 0 || kind === 'motor') && <Step number={3} title="Specifications" hint="Fields marked * are required for this type.">
+        <div key={kind + subtype} className={grid}>
+          {fields.map(field => <Field key={field.key} label={field.label + (field.required ? ' *' : '')}>
+            {field.choices ? <Select name={field.key} placeholder="Choose…" options={field.choices.map(value => ({ value, label: value }))} />
+              : <input name={field.key} className={inputClass} />}
+          </Field>)}
+        </div>
+        {kind === 'motor' && fans.length > 0 && <fieldset className="rounded-lg border border-line px-3 pb-2.5">
+          <legend className="px-1 text-sm font-medium">Fits these fans (optional)</legend>
+          <div className="grid max-h-32 gap-1.5 overflow-y-auto text-sm sm:grid-cols-2">
+            {fans.map(item => <label key={item.id} className="flex min-w-0 items-center gap-2">
+              <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]" checked={compatibleFanIds.includes(item.id)}
+                onChange={event => setCompatibleFanIds(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
+              <span className="truncate">{item.name}</span>
+            </label>)}
+          </div>
+        </fieldset>}
+      </Step>}
+
+      {canOpenStock && <Step number={fields.length > 0 || kind === 'motor' ? 4 : 3} title="Opening stock" hint="Only if you already have this item in stock. Leave blank otherwise.">
+        <div className="grid gap-x-3 gap-y-3.5 sm:grid-cols-3">
+          <Field label={`Quantity (${baseUnit})`}><input className={inputClass} name="openingQuantity" type="number" min="0" step={quantityStep(baseUnit)} placeholder="0"
+            value={openingQty} onChange={event => setOpeningQty(event.target.value)} /></Field>
+          <Field label={`Unit cost (PKR / ${baseUnit})`}><input className={inputClass} name="openingRate" type="number" min="0" step="0.01" placeholder="0.00"
+            value={openingRate} onChange={event => setOpeningRate(event.target.value)} /></Field>
+          <Field label="As of"><input className={inputClass} name="openingDate" type="date" defaultValue={factoryDate()} max={factoryDate()} /></Field>
+        </div>
+        <p className="text-xs text-fg-3">
+          {openingValue > 0 ? <>Stock value <strong className="font-semibold text-fg">{formatPKR(openingValue)}</strong> goes into {location || 'the default location'} and is posted to inventory against Opening Inventory Balance.</>
+            : 'The stock is added at this cost and posted to inventory against Opening Inventory Balance.'}
+        </p>
+      </Step>}
+
+      <details className="group rounded-lg border border-line">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-semibold hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+          <span>Stock and purchasing settings <span className="font-normal text-fg-3">· optional</span></span>
+          <ChevronDown className="size-4 text-fg-3 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="space-y-3.5 border-t border-line px-4 py-4">
+          <div className={grid}>
+            <Field label="Default stock location"><input className={inputClass} value={location} onChange={event => setLocation(event.target.value)} /></Field>
+            <Field label={`Reorder level (${baseUnit})`} hint="Shows a low-stock alert at or below this."><input className={inputClass} name="reorder" type="number" min="0" step={quantityStep(baseUnit)} defaultValue="0" /></Field>
+            <Field label="Tracking"><Select value={tracking} disabled={kind === 'wire'} onChange={next => setTracking(next as ItemProfile['tracking'])}
+              options={[{ value: 'none', label: 'No tracking' }, { value: 'lot', label: 'By lot' }, { value: 'serial', label: 'By serial number' }, { value: 'spool', label: 'By spool' }]} /></Field>
+            <Field label="Barcode"><input className={inputClass} name="barcode" /></Field>
+            {kind !== 'wire' && <>
+              <Field label="Purchase pack" hint="For example, box or carton"><input className={inputClass} name="pack" /></Field>
+              <Field label={`${baseUnit} per pack`}><input className={inputClass} name="packQuantity" type="number" min={quantityStep(baseUnit)} step={quantityStep(baseUnit)} /></Field>
+            </>}
+            <Field label="Supplier part reference" wide><input className={inputClass} name="supplier" /></Field>
+          </div>
+          {kind === 'wire' && <p className="text-xs text-fg-3">Wire is received by measured net kg. Spool count is kept separately from stock weight.</p>}
+          <Field label="Notes"><textarea className={inputClass} name="note" rows={2} /></Field>
+        </div>
+      </details>
     </form>
   </Modal>;
 }

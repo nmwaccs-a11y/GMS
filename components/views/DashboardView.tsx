@@ -133,7 +133,7 @@ export function DashboardView() {
       value: formatPKR(pnl.grossProfit, true),
       note: Math.abs(pnl.grossProfit) >= 100_000 ? formatPKR(pnl.grossProfit) : 'Sales after the cost of fans sold',
       icon: TrendingUp,
-      action: () => navigate('finance', 'profit_loss'),
+      action: () => navigate('reports', 'profit_loss'),
       indicator: trend(pnl.grossProfit, priorPnl.grossProfit) ?? {
         label: `${percentage(pnl.grossMarginPct)} margin`,
         tone: pnl.grossProfit > 0 ? 'positive' : pnl.grossProfit < 0 ? 'negative' : 'neutral',
@@ -166,7 +166,7 @@ export function DashboardView() {
       detail: `${overdueDealers.length} ${overdueDealers.length === 1 ? 'dealer has' : 'dealers have'} an overdue balance`,
       icon: Wallet,
       critical: true,
-      action: () => navigate('finance', 'receivables_payables'),
+      action: () => navigate('reports', 'receivables_payables'),
     }] : []),
     ...(permissions.canViewPayrollTotals && unpaidTheka > 0 ? [{
       label: 'Thursday piecework pay (theka)',
@@ -198,7 +198,7 @@ export function DashboardView() {
     { label: 'Receive materials', detail: 'Goods receipt against a PO', icon: Truck, action: () => navigate('purchasing', 'goods_receipts') },
     { label: 'Record motor winding', detail: 'New winding batch', icon: Factory, action: () => navigate('production', 'motor_winding') },
     { label: 'Record fan assembly', detail: 'New assembly batch', icon: Fan, action: () => navigate('production', 'fan_assembly') },
-    { label: 'Open item catalog', detail: 'SKUs, recipes and stock settings', icon: Package, action: () => navigate('catalog', 'items') },
+    { label: 'Open item catalog', detail: 'SKUs, recipes and stock settings', icon: Package, action: () => navigate('master_data', 'items') },
     { label: 'Try the sample workflow', detail: 'Guided tour, purchase to P&L', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
   ];
 

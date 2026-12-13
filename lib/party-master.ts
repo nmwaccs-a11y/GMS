@@ -3,6 +3,7 @@ import type { ErpSeedData } from './erp-seed';
 import type { CustomerType, Dealer, JournalLine, PartyDetails, PartyOpening, Supplier, UserRole } from './erp-types';
 import { paise } from './inventory-cost';
 import { checkDate, documentNumber } from './procurement';
+import { partyActivity } from './party-ledger';
 
 export type PartyKind = 'customer' | 'supplier';
 
@@ -69,7 +70,7 @@ export type PartyInput = PartyDetails & {
   bankName?: string; bankAccountTitle?: string; iban?: string;
 };
 
-const TEXT_KEYS = ['contactPerson', 'mobile', 'email', 'address', 'province', 'ntn', 'strn', 'cnic', 'notes',
+export const TEXT_KEYS = ['contactPerson', 'mobile', 'email', 'address', 'province', 'ntn', 'strn', 'cnic', 'notes',
   'territory', 'specialty', 'bankName', 'bankAccountTitle', 'iban'] as const;
 
 /** Validates a customer/supplier form and returns the clean fields to store. */
@@ -140,7 +141,9 @@ export function postPartyOpening(data: ErpSeedData, input: OpeningInput, id: str
   if ((data.partyOpenings ?? []).some(row => row.side === input.side && row.partyId === party.id)) {
     throw new Error(party.name + ' already has an opening balance. Reverse it with a journal before entering another.');
   }
-  const number = documentNumber('OB', input.date, (data.partyOpenings ?? []).map(row => row.number));
+  // Removed openings keep their number in the journal, so a number is never reused.
+  const number = documentNumber('OB', input.date, [...(data.partyOpenings ?? []).map(row => row.number),
+    ...data.journalEntries.map(entry => entry.sourceRef ?? '').filter(ref => ref.startsWith('OB-'))]);
   const dueDate = addDays(input.date, (customer ? customer.paymentTermsDays : supplier?.paymentTermsDays) ?? 0);
   const value = Math.abs(amount) / 100;
   const control = input.side === 'ar'
@@ -180,4 +183,53 @@ export function partyOpening(data: ErpSeedData, side: PartyOpening['side'], part
 export function openingByNumber(data: ErpSeedData, side: PartyOpening['side'], partyId: string, number: string) {
   const key = number.trim().toLowerCase();
   return (data.partyOpenings ?? []).find(row => row.side === side && row.partyId === partyId && row.number.toLowerCase() === key);
+}
+
+/** Settlements (receipts, payments, reversals) already applied to an opening balance. */
+export function openingSettled(data: ErpSeedData, opening: PartyOpening) {
+  return (partyActivity(data, opening.side).get(opening.partyId) ?? [])
+    .some(line => line.invoiceId === opening.id && line.description !== 'Opening balance' && line.description !== 'Opening advance');
+}
+
+/**
+ * Adds, corrects or removes a party's opening balance from its edit form.
+ * A correction never deletes the original posting: it reverses it on its own date and posts the new
+ * amount, keeping the same OB number so statements and receipts still match. Amount 0 removes it.
+ */
+export function changePartyOpening(data: ErpSeedData, input: OpeningInput, id: string, role: UserRole, today: string) {
+  const current = partyOpening(data, input.side, input.partyId);
+  if (!current) return input.amount ? postPartyOpening(data, input, id, role, today).data : data;
+  if (current.amount === input.amount && (current.date === input.date || !input.amount)) return data;
+  if (role !== 'owner_admin' && role !== 'accounts_officer') throw new Error('An accounts user must change opening balances.');
+  if (openingSettled(data, current)) {
+    throw new Error('Payments are already applied to opening balance ' + current.number + '. Reverse them before changing it.');
+  }
+  requireOpenDate(data, current.date);
+  const original = data.journalEntries.find(entry => entry.id === 'je-' + current.id);
+  if (!original) throw new Error('The posting for ' + current.number + ' could not be found.');
+  const customer = input.side === 'ar' ? data.dealers.find(row => row.id === input.partyId) : undefined;
+  const supplier = input.side === 'ap' ? data.suppliers.find(row => row.id === input.partyId) : undefined;
+  const removed = paise(current.amount);
+  const removedOverdue = removed > 0 && current.dueDate < today ? removed : 0;
+  let next: ErpSeedData = {
+    ...data,
+    partyOpenings: (data.partyOpenings ?? []).filter(row => row.id !== current.id),
+    dealers: customer ? data.dealers.map(row => row.id === customer.id ? { ...row,
+      outstandingBalance: (paise(row.outstandingBalance) - removed) / 100,
+      overdueAmount: Math.max(0, paise(row.overdueAmount) - removedOverdue) / 100 } : row) : data.dealers,
+    suppliers: supplier ? data.suppliers.map(row => row.id === supplier.id ? { ...row,
+      payableBalance: (paise(row.payableBalance) - removed) / 100 } : row) : data.suppliers,
+  };
+  next = appendJournal(next, {
+    id: 'je-' + id + '-rev', entryNo: documentNumber('JV', current.date, next.journalEntries.map(entry => entry.entryNo)), date: current.date,
+    sourceRef: current.number, category: 'adjustment',
+    lines: original.lines.map(line => ({ ...line, debit: line.credit, credit: line.debit })),
+    ...(customer ? { dealerId: customer.id } : { supplierId: supplier!.id }),
+    description: 'Opening balance correction · reverses ' + original.entryNo,
+  });
+  if (!input.amount) return next;
+  const posted = postPartyOpening(next, input, id, role, today).data;
+  // Keep the original OB number so receipts and statements that quote it still match.
+  return { ...posted, partyOpenings: (posted.partyOpenings ?? []).map(row => row.id === id ? { ...row, number: current.number } : row),
+    journalEntries: posted.journalEntries.map(entry => entry.id === 'je-' + id ? { ...entry, sourceRef: current.number } : entry) };
 }

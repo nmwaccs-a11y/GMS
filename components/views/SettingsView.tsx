@@ -196,7 +196,7 @@ export function SettingsView() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Factory Setup"
+        title="Factory setup"
         subtitle="Review factory details, Thursday payroll settings, and sample data."
         actions={
           <button type="button" onClick={() => setResetOpen(true)} className={secondaryBtnClass}>

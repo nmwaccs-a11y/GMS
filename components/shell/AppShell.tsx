@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
-import { ERP_NAVIGATION } from './nav-config';
+import { ERP_NAVIGATION, NAV_HEADINGS } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { FormDraftKeeper } from './FormDraftKeeper';
@@ -27,11 +27,7 @@ const fadeLabel = (collapsed: boolean) => collapsed
   : 'opacity-100 transition-opacity duration-200 ease-out md:delay-100';
 
 const searchScopes = { all: 'All', pages: 'Pages', items: 'Items', batches: 'Batches', customers: 'Customers' } as const;
-const sectionHeadings: Partial<Record<NavSectionId, string>> = { catalog: 'Factory', sales: 'Business', settings: 'Administration' };
-const navigation = [...ERP_NAVIGATION].sort((a, b) => {
-  const order: NavSectionId[] = ['dashboard', 'catalog', 'purchasing', 'inventory', 'production', 'sales', 'hr_payroll', 'finance', 'settings'];
-  return order.indexOf(a.id) - order.indexOf(b.id);
-});
+const navigation = ERP_NAVIGATION;
 const salesTabs = new Set<SubPageId>(['sales_orders', 'sales_invoices', 'sales_returns', 'finished_goods_to_customers']);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -106,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }))),
       ...data.items.filter((item) => matches(`${item.sku} ${item.name}`)).map((item) => ({
         kind: 'items', key: item.id, label: item.name, detail: `${item.sku} · ${formatQty(item.onHand, item.baseUnit)} in stock`,
-        section: 'catalog' as const, subpage: 'items' as const, selectedId: item.id,
+        section: 'master_data' as const, subpage: 'items' as const, selectedId: item.id,
       })),
       ...data.productionRuns.filter((run) => matches(`${run.batchNumber} ${run.crewName}`)).map((run) => ({
         kind: 'batches', key: run.id, label: run.batchNumber, detail: run.crewName,
@@ -114,7 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       })),
       ...data.dealers.filter((dealer) => matches(`${dealer.name} ${dealer.city}`)).map((dealer) => ({
         kind: 'customers', key: dealer.id, label: dealer.name, detail: dealer.city,
-        section: 'sales' as const, subpage: 'customers_dealers' as const, selectedId: dealer.id,
+        section: 'master_data' as const, subpage: 'customers_dealers' as const, selectedId: dealer.id,
       })),
     ].filter(result => searchScope === 'all' || searchScope === result.kind)
       .sort((a, b) => Number(b.label.toLowerCase().startsWith(query)) - Number(a.label.toLowerCase().startsWith(query)))
@@ -145,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }] : []),
     ...(permissions.canViewAccountsCogs && overdue ? [{
       label: 'Overdue dealer payments', detail: `${overdue} ${overdue === 1 ? 'dealer' : 'dealers'}`,
-      action: () => openPage('finance', 'receivables_payables'),
+      action: () => openPage('reports', 'receivables_payables'),
     }] : []),
     ...(permissions.canViewPayrollTotals && unpaid > 0 ? [{
       label: 'Unpaid Thursday piecework', detail: formatPKR(unpaid),
@@ -207,8 +203,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               const expanded = expandable && active && collapsedGroup !== group.id;
               return (
                 <div key={group.id}>
-                  {sectionHeadings[group.id] && <p className={cn('mb-1 mt-5 truncate px-2 text-[11px] font-medium text-fg-4', fadeLabel(collapsed))}>
-                    {sectionHeadings[group.id]}
+                  {NAV_HEADINGS[group.id] && <p className={cn('mb-1 mt-5 truncate px-2 text-[11px] font-medium text-fg-4', fadeLabel(collapsed))}>
+                    {NAV_HEADINGS[group.id]}
                   </p>}
                   <button
                     type="button"
