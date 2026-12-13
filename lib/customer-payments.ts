@@ -4,7 +4,8 @@ import type { ErpSeedData } from './erp-seed';
 import { checkDate, documentNumber } from './procurement';
 import { invoiceBalance, salesAmount } from './sales';
 import { paise } from './inventory-cost';
-import { partyActivity, requireSettlementDate } from './party-ledger';
+import { openingBalanceDue, partyActivity, requireSettlementDate } from './party-ledger';
+import { openingByNumber } from './party-master';
 
 export type CustomerPaymentInput = Pick<CustomerReceipt, 'dealerId' | 'invoiceNumber' | 'manualInvoice' | 'amount' | 'method' | 'reference'>;
 
@@ -25,9 +26,14 @@ export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymen
   if (!['Cash', 'Bank Transfer', 'Cheque'].includes(input.method)) throw new Error('Choose a valid payment method.');
   const invoice = input.manualInvoice ? undefined : previous.salesInvoices.find(entry => entry.invoiceNumber === invoiceNumber &&
     entry.dealerId === dealer.id && entry.status === 'posted');
-  if (input.manualInvoice) {
+  const opening = input.manualInvoice ? openingByNumber(previous, 'ar', dealer.id, invoiceNumber) : undefined;
+  if (opening) {
+    if (opening.date > today || amount > openingBalanceDue(previous, opening)) throw new Error('Enter an amount within the opening balance still due.');
+    requireSettlementDate(partyActivity(previous, 'ar').get(dealer.id) ?? [], opening.id, today);
+  } else if (input.manualInvoice) {
     if (!invoiceNumber) throw new Error('Enter the older invoice number.');
     if (isRecordedInvoiceNumber(previous, invoiceNumber)) throw new Error('This invoice is already in the ERP. Use the recorded invoice.');
+    if ((previous.partyOpenings ?? []).some(row => row.number.toLowerCase() === invoiceNumber.toLowerCase())) throw new Error('This opening balance belongs to another customer.');
   } else if (!invoice || invoice.date > today || amount > invoiceBalance(previous, invoice)) {
     throw new Error('Choose an open invoice for this customer and enter an amount within the balance due.');
   }
@@ -38,7 +44,7 @@ export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymen
   const journal: JournalEntry = {
     id: 'je-' + id, entryNo: documentNumber('JV', today, previous.journalEntries.map(entry => entry.entryNo)),
     date: today, sourceRef: reference, dealerId: dealer.id, relatedRef: invoiceNumber,
-    description: 'Customer receipt from ' + dealer.name + ' (' + input.method + ')' + (input.manualInvoice ? ' · Older invoice ' + invoiceNumber : ''),
+    description: 'Customer receipt from ' + dealer.name + ' (' + input.method + ')' + (opening ? ' · Opening balance ' + invoiceNumber : input.manualInvoice ? ' · Older invoice ' + invoiceNumber : ''),
     category: 'receipt', lines: [
       { accountCode, accountName: previous.accounts.find(account => account.code === accountCode)?.name ?? input.method, debit: amount, credit: 0 },
       { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: 0, credit: amount },
@@ -51,7 +57,7 @@ export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymen
       ? { ...entry, paidAmount: salesAmount(entry.paidAmount + amount) } : entry) : previous.salesInvoices,
     dealers: previous.dealers.map(entry => entry.id === dealer.id ? {
       ...entry, outstandingBalance: salesAmount(entry.outstandingBalance - amount),
-      ...(invoice && invoice.dueDate < today && { overdueAmount: Math.max(0, salesAmount(entry.overdueAmount - amount)) }),
+      ...((invoice ?? opening) && (invoice ?? opening)!.dueDate < today && { overdueAmount: Math.max(0, salesAmount(entry.overdueAmount - amount)) }),
     } : entry),
   }, journal) };
 }

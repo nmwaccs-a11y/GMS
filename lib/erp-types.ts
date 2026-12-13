@@ -139,7 +139,24 @@ export interface BomRevision {
   lines: BomLine[];
 }
 
-export interface Supplier {
+/** Contact, tax and status details shared by customers and suppliers. All optional so older records stay valid. */
+export interface PartyDetails {
+  contactPerson?: string;
+  mobile?: string;
+  email?: string;
+  address?: string;
+  province?: string;
+  /** National Tax Number (FBR), 7 digits plus check digit. */
+  ntn?: string;
+  /** Sales Tax Registration Number (FBR), 13 digits. */
+  strn?: string;
+  /** Computerised National Identity Card, 00000-0000000-0. */
+  cnic?: string;
+  status?: 'active' | 'inactive';
+  notes?: string;
+}
+
+export interface Supplier extends PartyDetails {
   id: string;
   code: string;
   name: string;
@@ -148,6 +165,20 @@ export interface Supplier {
   phone: string;
   payableBalance: number;
   paymentTermsDays: number;
+  bankName?: string;
+  bankAccountTitle?: string;
+  iban?: string;
+}
+
+/** Balance carried in from before the ERP. Positive = normal side (customer owes us / we owe the supplier); negative = advance. */
+export interface PartyOpening {
+  id: string;
+  number: string;
+  side: 'ar' | 'ap';
+  partyId: string;
+  date: string;
+  dueDate: string;
+  amount: number;
 }
 
 export interface PurchaseOrder {
@@ -420,7 +451,9 @@ export interface ThekaPayrollLine {
   paymentRef?: string;
 }
 
-export interface Dealer {
+export type CustomerType = 'dealer' | 'distributor' | 'retailer' | 'walk_in';
+
+export interface Dealer extends PartyDetails {
   id: string;
   code: string;
   name: string;
@@ -430,6 +463,8 @@ export interface Dealer {
   outstandingBalance: number;
   overdueAmount: number;
   phone: string;
+  customerType?: CustomerType;
+  paymentTermsDays?: number;
 }
 
 export interface OrderLineReference {

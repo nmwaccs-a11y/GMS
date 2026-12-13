@@ -4,6 +4,7 @@ import { adjustReceiptCost, receiptCostTerms } from './cost-adjustments';
 import { checkDate, factoryDate, orderProgress } from './procurement';
 import { isPurchasable, validQuantity } from './item-master';
 import { salesAmount } from './sales';
+import { CUSTOMER_TYPES, PROVINCES, duplicatePartyError, formatCnic, formatNtn, partyFieldError } from './party-master';
 
 type Field = { key: string; label: string; type?: 'number' | 'date' | 'textarea'; options?: readonly string[]; optional?: boolean; signed?: boolean; optionLabels?: Record<string, string> };
 const field = (key: string, label: string, settings?: Omit<Field, 'key' | 'label'>): Field => ({ key, label, ...settings });
@@ -12,13 +13,23 @@ const amount = (key: string, label: string) => field(key, label, { type: 'number
 const note = (key: string, label: string, optional = true) => field(key, label, { type: 'textarea', optional });
 const transport = [field('vehicleNumber', 'Vehicle number', { optional: true }), field('driverName', 'Driver name', { optional: true })];
 const method = field('method', 'Payment method', { options: ['Cash', 'Bank Transfer', 'Cheque'] });
+const contactFields = [field('contactPerson', 'Contact person', { optional: true }), field('phone', 'Phone'), field('mobile', 'Mobile / WhatsApp', { optional: true }),
+  field('email', 'Email', { optional: true }), field('address', 'Address', { optional: true }), field('city', 'City'),
+  field('province', 'Province', { optional: true, options: PROVINCES })];
+const taxFields = [field('ntn', 'NTN', { optional: true }), field('strn', 'STRN (sales tax)', { optional: true }), field('cnic', 'CNIC', { optional: true })];
+const statusField = field('status', 'Status', { optional: true, options: ['active', 'inactive'], optionLabels: { active: 'Active', inactive: 'Inactive' } });
 
 const definitions = {
   items: ['catalog item', [field('name', 'Item name'), field('category', 'Category'), amount('reorderLevel', 'Reorder level'),
     field('status', 'Status', { options: ['active', 'inactive', 'draft'] }), note('specNote', 'Specification')]],
   boms: ['recipe details', [note('notes', 'Recipe notes')]],
-  suppliers: ['supplier', [field('name', 'Supplier name'), field('city', 'City'), field('specialty', 'Materials'), field('phone', 'Phone'), amount('paymentTermsDays', 'Payment terms in days')]],
-  dealers: ['customer', [field('name', 'Customer name'), field('city', 'City'), field('territory', 'Territory'), field('phone', 'Phone'), amount('creditLimit', 'Credit limit')]],
+  suppliers: ['supplier', [field('name', 'Supplier name'), field('specialty', 'Materials supplied', { optional: true }), ...contactFields,
+    amount('paymentTermsDays', 'Payment terms in days'), ...taxFields,
+    field('bankName', 'Bank name', { optional: true }), field('bankAccountTitle', 'Account title', { optional: true }), field('iban', 'IBAN', { optional: true }),
+    statusField, note('notes', 'Notes')]],
+  dealers: ['customer', [field('name', 'Customer name'), field('customerType', 'Customer type', { optional: true, options: Object.keys(CUSTOMER_TYPES), optionLabels: CUSTOMER_TYPES }),
+    ...contactFields, field('territory', 'Territory', { optional: true }), amount('creditLimit', 'Credit limit'),
+    field('paymentTermsDays', 'Payment terms in days', { type: 'number', optional: true }), ...taxFields, statusField, note('notes', 'Notes')]],
   purchaseOrders: ['purchase order', [date('expectedDate', 'Expected delivery'), amount('orderedQty', 'Ordered quantity'), amount('unitPrice', 'Unit price')]],
   goodsReceipts: ['material receipt', [...transport, note('notes', 'Receipt notes')]],
   purchaseInvoices: ['supplier invoice', [field('supplierReference', 'Supplier invoice reference', { optional: true }), date('dueDate', 'Payment due date'), ...transport, note('notes', 'Invoice notes')]],
@@ -135,7 +146,7 @@ export function applyEntryEdit(data: ErpSeedData, edit: EntryEdit, actor: Pick<E
     const value = edit.values[field.key]?.trim();
     if (value === undefined) throw new Error('Reload the editor before saving.');
     if (!value && !field.optional) throw new Error('Enter ' + field.label.toLowerCase() + '.');
-    if (field.options && !field.options.includes(value)) throw new Error('Choose a valid ' + field.label.toLowerCase() + '.');
+    if (value && field.options && !field.options.includes(value)) throw new Error('Choose a valid ' + field.label.toLowerCase() + '.');
     if (field.type === 'date' && value) checkDate(value);
     if (field.type === 'number') {
       const number = Number(value);
@@ -151,7 +162,21 @@ export function applyEntryEdit(data: ErpSeedData, edit: EntryEdit, actor: Pick<E
   const byId = (entry: { id: string }) => entry.id === id;
   const records: readonly RecordEntry[] = data[collection] ?? [];
   let next: ErpSeedData = { ...data, [collection]: records.map(record => getIdentity(record) === id ? { ...record, ...after } : record) };
-  if (collection === 'suppliers' && !Number.isSafeInteger(after.paymentTermsDays)) throw new Error('Enter a whole number of days.');
+  if ((collection === 'suppliers' || collection === 'dealers') && !Number.isSafeInteger(Number(after.paymentTermsDays ?? 0))) throw new Error('Enter a whole number of days.');
+  if (collection === 'suppliers' || collection === 'dealers') {
+    for (const key of ['phone', 'mobile', 'email', 'ntn', 'strn', 'cnic', 'iban']) {
+      const message = key in after ? partyFieldError(key, String(after[key])) : undefined;
+      if (message) throw new Error(message);
+    }
+    if (after.cnic) after.cnic = formatCnic(String(after.cnic));
+    if (after.ntn) after.ntn = formatNtn(String(after.ntn));
+    if (after.iban) after.iban = String(after.iban).replace(/\s/g, '').toUpperCase();
+    const parties = collection === 'suppliers' ? data.suppliers : data.dealers;
+    const duplicate = duplicatePartyError(parties, collection === 'suppliers' ? 'supplier' : 'customer',
+      { name: String(after.name), ntn: String(after.ntn ?? ''), cnic: String(after.cnic ?? '') }, id);
+    if (duplicate) throw new Error(duplicate);
+    next = { ...next, [collection]: (next[collection] as RecordEntry[]).map(record => getIdentity(record) === id ? { ...record, ...after } : record) };
+  }
   if (collection === 'purchaseOrders') {
     const order = data.purchaseOrders.find(byId)!;
     const item = data.items.find(entry => entry.id === (after.itemId ?? order.itemId));

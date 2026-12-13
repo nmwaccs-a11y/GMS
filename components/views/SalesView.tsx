@@ -1,6 +1,7 @@
 'use client';
 
-import { AddPartyButton } from './AddPartyButton';
+import { AddPartyButton, OpeningBalanceButton } from './AddPartyButton';
+import { EditRegisterButton } from './EditRegisterButton';
 
 import { CustomerPaymentsView } from './CustomerPaymentsView';
 
@@ -64,7 +65,11 @@ export function SalesView() {
           }
         />
 
-        <AddPartyButton kind="customer" />
+        <div className="flex flex-wrap gap-2">
+          <AddPartyButton kind="customer" />
+          <OpeningBalanceButton kind="customer" />
+          <EditRegisterButton label="Edit customer" choices={data.dealers.map(dealer => ({ collection: 'dealers' as const, id: dealer.id, label: dealer.name, detail: dealer.code + ' · ' + dealer.city }))} />
+        </div>
         {route.selectedId && (
           <button type="button" className={secondaryBtnClass} onClick={() => navigate('sales', 'customers_dealers')}>
             Show all dealers

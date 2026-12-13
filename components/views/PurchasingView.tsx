@@ -1,6 +1,6 @@
 'use client';
 
-import { AddPartyButton } from './AddPartyButton';
+import { AddPartyButton, OpeningBalanceButton } from './AddPartyButton';
 
 import { EditRegisterButton, type EditChoice } from './EditRegisterButton';
 
@@ -146,9 +146,9 @@ export function PurchasingView() {
   if (route.subpage === 'suppliers') {
     return <div className="space-y-5">
       <PageHeader title="Suppliers" subtitle="Find supplier contacts, payment terms, and balances." actions={<button type="button" className={primaryBtnClass} onClick={() => setForm({ type: 'order' })}><Plus className="size-4" /> New order</button>} />
-      <AddPartyButton kind="supplier" />
-      <PurchaseTable editLabel="Edit supplier" headers={['Supplier', 'City', 'Materials', 'Phone', 'Terms', 'Balance']} empty="No suppliers" rows={data.suppliers.map(supplier => ({
-        id: supplier.id, cells: [<strong key="supplier">{supplier.name}</strong>, supplier.city, supplier.specialty, supplier.phone, supplier.paymentTermsDays + ' days', money(supplier.payableBalance)], editChoices: [{ collection: "suppliers", id: supplier.id, label: supplier.name, detail: supplier.code + " · " + supplier.city }],
+      <div className="flex flex-wrap gap-2"><AddPartyButton kind="supplier" /><OpeningBalanceButton kind="supplier" /></div>
+      <PurchaseTable editLabel="Edit supplier" headers={['Code', 'Supplier', 'City', 'Materials', 'Phone', 'Terms', 'Balance']} empty="No suppliers" rows={data.suppliers.map(supplier => ({
+        id: supplier.id, cells: [<span key="code" className="font-mono text-xs font-semibold">{supplier.code}</span>, <strong key="supplier">{supplier.name}</strong>, supplier.city, supplier.specialty, supplier.phone, supplier.paymentTermsDays + ' days', money(supplier.payableBalance)], editChoices: [{ collection: "suppliers", id: supplier.id, label: supplier.name, detail: supplier.code + " · " + supplier.city }],
       }))} />
       {actionError && <p role="alert" className="text-sm text-[var(--erp-danger)]">{actionError}</p>}
       {form && <ProcurementForm form={form} onClose={() => setForm(null)} onPreview={setPreview} />}

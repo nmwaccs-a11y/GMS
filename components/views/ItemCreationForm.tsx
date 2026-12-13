@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { EntrySection, FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, itemFields, quantityStep } from '@/lib/item-master';
+import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, itemFields, nextItemSku, quantityStep } from '@/lib/item-master';
+import { factoryDate } from '@/lib/procurement';
 import { useErp } from '@/lib/erp-store';
 import type { BaseUnit, CatalogItem, FanFamily, ItemKind, ItemProfile, ItemStatus } from '@/lib/erp-types';
 import { Select } from '@/components/ui/Select';
@@ -12,7 +13,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; onCreated: (item: CatalogItem) => void }) {
-  const { createItem, data } = useErp();
+  const { createItem, data, role } = useErp();
+  const canOpenStock = role === 'owner_admin' || role === 'accounts_officer';
   const [kind, setKind] = useState<ItemKind>('fan');
   const [subtype, setSubtype] = useState('finished_fan');
   const [baseUnit, setBaseUnit] = useState<BaseUnit>('pcs');
@@ -42,6 +44,10 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
     const value = (key: string) => String(form.get(key) ?? '').trim();
     const pack = value('pack') || value('packQuantity')
       ? { name: value('pack'), quantity: Number(value('packQuantity')) } : undefined;
+    const openingQuantity = Number(value('openingQuantity') || 0);
+    const openingRate = Number(value('openingRate') || 0);
+    if (!Number.isFinite(openingQuantity) || openingQuantity < 0) { setError('Enter the opening stock as zero or more.'); return; }
+    if (openingQuantity > 0 && !(Number.isFinite(openingRate) && openingRate > 0)) { setError('Enter the unit cost of the opening stock.'); return; }
     const result = createItem({
       name: value('name'), baseUnit, status: value('status') as ItemStatus,
       reorderLevel: Number(value('reorder')), specNote: value('note'),
@@ -51,7 +57,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
         compatibleFanIds: kind === 'motor' ? compatibleFanIds : undefined, purchasePack: pack,
         supplierReference: value('supplier'), barcode: value('barcode'),
       },
-    });
+    }, openingQuantity > 0 ? { quantity: openingQuantity, rate: openingRate, date: value('openingDate') || factoryDate() } : undefined);
     if ('error' in result) setError(result.error);
     else onCreated(result);
   }
@@ -76,7 +82,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
             }} options={Object.entries(details.subtypes).map(([id, option]) => ({ value: id, label: option.label }))} /></Field>
             <Field label="Item name"><input className={inputClass} name="name" required /></Field>
             <div className="text-sm font-medium"><span className="block">Item code</span><p className="mt-1 rounded-lg bg-[var(--erp-navigation)] px-3 py-2.5 text-[var(--erp-chart-caption)]">
-              <span className="font-mono font-semibold text-[var(--accent-ink)]">{details.prefix}</span> · Assigned on save
+              <span className="font-mono font-semibold text-[var(--accent-ink)]">{nextItemSku(data.items, kind)}</span> · Assigned on save
             </p></div>
           </div>
         </EntrySection>
@@ -120,6 +126,14 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
         {kind === 'wire' && <p className="text-xs text-[var(--erp-chart-caption)]">Receive by measured net kg. Spool count is separate from stock weight.</p>}
         <Field label="Notes"><textarea className={inputClass} name="note" rows={2} /></Field>
       </EntrySection>
+      {canOpenStock && <EntrySection title="Opening stock (optional)" className="lg:col-span-2">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={`Quantity already in stock (${baseUnit})`}><input className={inputClass} name="openingQuantity" type="number" min="0" step={quantityStep(baseUnit)} placeholder="0" /></Field>
+          <Field label={`Unit cost (PKR per ${baseUnit})`}><input className={inputClass} name="openingRate" type="number" min="0" step="0.01" placeholder="0.00" /></Field>
+          <Field label="Stock as of"><input className={inputClass} name="openingDate" type="date" defaultValue={factoryDate()} max={factoryDate()} /></Field>
+        </div>
+        <p className="text-xs text-[var(--erp-chart-caption)]">Adds the stock to {location || 'the default location'} at this cost and posts it to inventory against Opening Inventory Balance. Leave blank for a new item with no stock.</p>
+      </EntrySection>}
     </form>
   </Modal>;
 }

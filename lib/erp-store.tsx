@@ -24,6 +24,7 @@ import type { DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
 import { REPORT_PERIODS } from './erp-periods';
+import { cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
 import { postProduction, reverseProduction } from './production-ledger';
 import type {
@@ -90,14 +91,15 @@ interface ErpContextValue {
   toast: ToastNotice | null;
   dismissToast: () => void;
   resetDemoData: () => void;
-  createParty: (kind: 'supplier' | 'customer', input: { name: string; city: string; phone: string; termsOrLimit: number }) => string | undefined;
+  createParty: (kind: PartyKind, input: PartyInput & { opening?: { amount: number; date: string } }) => { code: string } | { error: string };
+  postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
   hasClearedLedgerBackup: boolean;
   saveFactoryDetails: (details: NonNullable<ErpSeedData['factoryDetails']>) => void;
 
   // Actions
-  createItem: (input: NewItemInput) => CatalogItem | { error: string };
+  createItem: (input: NewItemInput, opening?: { quantity: number; rate: number; date: string }) => CatalogItem | { error: string };
   createBom: (outputId: string, level: BomRevision['level']) => BomRevision | { error: string };
   saveBomLine: (bomId: string, line: BomLine) => string | undefined;
   removeBomComponent: (bomId: string, lineId: string) => void;
@@ -313,26 +315,41 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   }, [showToast, setData]);
 
   const createParty: ErpContextValue['createParty'] = (kind, input) => {
-    if (role !== 'owner_admin' && role !== 'accounts_officer') return 'An accounts user must add the party.';
-    const { termsOrLimit } = input;
-    const supplier = kind === 'supplier';
-    const name = input.name.trim();
-    if (!name || !Number.isFinite(termsOrLimit) || termsOrLimit < 0 ||
-      (supplier ? !Number.isSafeInteger(termsOrLimit) : Math.round(termsOrLimit * 100) / 100 !== termsOrLimit)) {
-      return 'Enter a name and valid ' + (supplier ? 'payment terms.' : 'credit limit.');
-    }
+    if (role !== 'owner_admin' && role !== 'accounts_officer') return { error: 'An accounts user must add customers and suppliers.' };
     try {
-      setData(previous => {
-        const parties = supplier ? previous.suppliers : previous.dealers;
-        const code = documentNumber(supplier ? 'SUP' : 'CUS', factoryDate(), parties.map(party => party.code));
-        const common = { id: crypto.randomUUID(), code, name, city: input.city.trim(), phone: input.phone.trim() };
-        return supplier
-          ? { ...previous, suppliers: [...previous.suppliers, { ...common, specialty: '', paymentTermsDays: termsOrLimit, payableBalance: 0 }] }
-          : { ...previous, dealers: [...previous.dealers, { ...common, territory: '', creditLimit: termsOrLimit, outstandingBalance: 0, overdueAmount: 0 }] };
-      });
-      showToast(supplier ? 'Supplier added' : 'Customer added', name);
+      const previous = currentData.current;
+      const supplier = kind === 'supplier';
+      const clean = cleanPartyInput(kind, input);
+      const parties = supplier ? previous.suppliers : previous.dealers;
+      const duplicate = duplicatePartyError(parties, kind, { name: clean.name, ntn: clean.extra.ntn, cnic: clean.extra.cnic });
+      if (duplicate) throw new Error(duplicate);
+      const code = nextPartyCode(kind, parties.map(party => party.code));
+      const id = crypto.randomUUID();
+      const common = { id, code, name: clean.name, city: clean.city, phone: clean.phone, status: clean.status, ...clean.extra };
+      let next: ErpSeedData = supplier
+        ? { ...previous, suppliers: [...previous.suppliers, { ...common, specialty: clean.extra.specialty ?? '', paymentTermsDays: clean.terms, payableBalance: 0 }] }
+        : { ...previous, dealers: [...previous.dealers, { ...common, territory: clean.extra.territory ?? '', creditLimit: clean.limit,
+          paymentTermsDays: clean.terms, customerType: input.customerType ?? 'dealer', outstandingBalance: 0, overdueAmount: 0 }] };
+      if (input.opening && input.opening.amount) {
+        next = postPartyOpening(next, { side: supplier ? 'ap' : 'ar', partyId: id, date: input.opening.date, amount: input.opening.amount },
+          crypto.randomUUID(), role, factoryDate()).data;
+      }
+      setData(next);
+      showToast((supplier ? 'Supplier ' : 'Customer ') + code + ' added', clean.name);
+      return { code };
     } catch (error) {
-      return error instanceof Error ? error.message : 'The party could not be saved.';
+      return { error: error instanceof Error ? error.message : 'The ' + kind + ' could not be saved.' };
+    }
+  };
+
+  const postOpeningBalance: ErpContextValue['postOpeningBalance'] = (input) => {
+    try {
+      const result = postPartyOpening(currentData.current, input, crypto.randomUUID(), role, factoryDate());
+      setData(result.data);
+      showToast('Opening balance posted', result.reference);
+      return { reference: result.reference };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'The opening balance could not be posted.' };
     }
   };
 
@@ -371,22 +388,21 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     [data]
   );
 
-  const createItem: ErpContextValue['createItem'] = (input) => {
+  const createItem: ErpContextValue['createItem'] = (input, opening) => {
     try {
       const id = crypto.randomUUID();
-      const item = buildCatalogItem(data.items, input, id);
-      setData(previous => {
-        if (previous === data) return { ...previous, items: [item, ...previous.items] };
-        try {
-          const newItem = buildCatalogItem(previous.items, input, id);
-          return { ...previous, items: [newItem, ...previous.items] };
-        } catch {
-          return previous;
-        }
-      });
+      const previous = currentData.current;
+      const item = buildCatalogItem(previous.items, input, id);
+      let next: ErpSeedData = { ...previous, items: [item, ...previous.items] };
+      if (opening && opening.quantity > 0) {
+        if (role !== 'owner_admin' && role !== 'accounts_officer') throw new Error('An accounts user must post opening stock.');
+        next = applyStockAdjustment(next, { itemId: item.id, direction: 'in', quantity: opening.quantity, openingRate: opening.rate,
+          opening: true, date: opening.date, reason: 'Opening stock carried in at item setup' }, factoryDate(), crypto.randomUUID()).next;
+      }
+      setData(next);
       if (input.profile.kind === 'wire') setWalkthrough(previous => ({ ...previous, itemCreated: true }));
-      showToast('Item created', item.sku + ' · ' + item.name);
-      return item;
+      showToast('Item ' + item.sku + ' created', item.name + (opening && opening.quantity > 0 ? ' · opening stock posted' : ''));
+      return next.items.find(entry => entry.id === item.id) ?? item;
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Could not create this item.' };
     }
@@ -867,6 +883,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         dismissToast: () => setToast(null),
         resetDemoData,
         createParty,
+        postOpeningBalance,
         clearLedger,
         restoreClearedLedger,
         hasClearedLedgerBackup,

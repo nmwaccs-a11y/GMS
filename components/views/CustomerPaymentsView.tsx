@@ -11,6 +11,8 @@ import { formatPKR, formatQty } from '@/lib/erp-engine';
 import { factoryDate } from '@/lib/procurement';
 import { invoiceBalance, salesAmount } from '@/lib/sales';
 import { isRecordedInvoiceNumber } from '@/lib/customer-payments';
+import { openingBalanceDue } from '@/lib/party-ledger';
+import { openingByNumber } from '@/lib/party-master';
 import type { CustomerReceipt } from '@/lib/erp-types';
 import { documentEntryLayout, ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
@@ -40,6 +42,7 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
   const [invoiceNumber, setInvoiceNumber] = useState(edit?.invoiceNumber ?? '');
   const [manualInvoice, setManualInvoice] = useState(Boolean(edit?.manualInvoice));
   const [olderInvoice, setOlderInvoice] = useState(edit?.manualInvoice ? edit.invoiceNumber : '');
+  const [pickedOpening, setPickedOpening] = useState(false);
   const [amount, setAmount] = useState(edit ? String(edit.amount) : '');
   const [method, setMethod] = useState<CustomerReceipt['method']>(edit?.method ?? 'Bank Transfer');
   const [reference, setReference] = useState(edit?.reference ?? '');
@@ -49,7 +52,9 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
   const posted = data.salesInvoices.filter(invoice => invoice.dealerId === customerId && invoice.status === 'posted' &&
     (edit ? invoice.invoiceNumber === edit.invoiceNumber : invoice.date <= today && invoiceBalance(data, invoice) > 0));
   const invoice = manualInvoice ? undefined : posted.find(entry => entry.invoiceNumber === invoiceNumber);
-  const currentBalance = invoice ? invoiceBalance(data, invoice) : undefined;
+  const openings = edit ? [] : (data.partyOpenings ?? []).filter(row => row.side === 'ar' && row.partyId === customerId && row.amount > 0 && openingBalanceDue(data, row) > 0);
+  const opening = manualInvoice && customerId ? openingByNumber(data, 'ar', customerId, olderInvoice.trim()) : undefined;
+  const currentBalance = invoice ? invoiceBalance(data, invoice) : opening ? openingBalanceDue(data, opening) : undefined;
   const previousAmount = edit?.amount ?? 0;
   const available = currentBalance === undefined ? undefined : salesAmount(currentBalance + previousAmount);
   // A correction can reduce an existing receipt even if subsequent returns left the invoice in credit.
@@ -100,25 +105,29 @@ function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClos
           <div className="space-y-1">
             <label htmlFor={id + '-customer'} className={documentEntryLayout.label}>Customer</label>
             <SearchableDropdown id={id + '-customer'} aria-label="Customer" placeholder="Search customers" disabled={!!edit}
-              value={customerId} onChange={value => { setCustomerId(value); setInvoiceNumber(''); setManualInvoice(false); setOlderInvoice(''); changeAmount(''); }}
+              value={customerId} onChange={value => { setCustomerId(value); setInvoiceNumber(''); setManualInvoice(false); setPickedOpening(false); setOlderInvoice(''); changeAmount(''); }}
               options={data.dealers.map(dealer => ({ value: dealer.id, label: dealer.name, detail: dealer.code }))} />
           </div>
           <div className="space-y-1">
             <label htmlFor={id + '-invoice'} className={documentEntryLayout.label}>Invoice</label>
             <SearchableDropdown id={id + '-invoice'} aria-label="Invoice" placeholder="Choose an invoice or enter a reference" disabled={!!edit || !customerId}
-              value={manualInvoice ? manualInvoiceOption : invoiceNumber}
+              value={pickedOpening && opening ? 'ob:' + opening.number : manualInvoice ? manualInvoiceOption : invoiceNumber}
               onChange={value => {
-                setManualInvoice(value === manualInvoiceOption);
-                setInvoiceNumber(value === manualInvoiceOption ? '' : value);
+                const openingPick = value.startsWith('ob:');
+                setPickedOpening(openingPick);
+                setManualInvoice(value === manualInvoiceOption || openingPick);
+                setOlderInvoice(openingPick ? value.slice(3) : '');
+                setInvoiceNumber(value === manualInvoiceOption || openingPick ? '' : value);
                 changeAmount('');
               }}
               options={[
                 ...(edit && !manualInvoice ? [{ value: edit.invoiceNumber, label: edit.invoiceNumber }] :
                   posted.map(entry => ({ value: entry.invoiceNumber, label: entry.invoiceNumber, detail: 'Due ' + formatPKR(invoiceBalance(data, entry)) }))),
+                ...openings.map(row => ({ value: 'ob:' + row.number, label: row.number, detail: 'Opening balance · due ' + formatPKR(openingBalanceDue(data, row)) })),
                 { value: manualInvoiceOption, label: 'Enter invoice number manually', detail: 'For an older invoice outside the ERP' },
               ]} />
-            {!edit && customerId && !posted.length && !manualInvoice && <p className={muted}>No open invoices. You can enter an older invoice number manually.</p>}
-            {manualInvoice && <div className="space-y-1 pt-1.5">
+            {!edit && customerId && !posted.length && !openings.length && !manualInvoice && <p className={muted}>No open invoices. You can enter an older invoice number manually.</p>}
+            {manualInvoice && !pickedOpening && <div className="space-y-1 pt-1.5">
               <label htmlFor={id + '-older-invoice'} className={documentEntryLayout.label}>Older invoice number</label>
               <input id={id + '-older-invoice'} className={inputClass} required readOnly={!!edit}
                 value={olderInvoice} onChange={event => { setOlderInvoice(event.target.value); setError(''); }}

@@ -141,6 +141,16 @@ export type NewItemInput = {
   name: string; profile: ItemProfile; baseUnit: BaseUnit; status: ItemStatus; reorderLevel: number; specNote?: string;
 };
 
+/** The next item code for a category, e.g. FAN-000012. Codes are never reused or changed. */
+export function nextItemSku(items: CatalogItem[], kind: ItemKind) {
+  const prefix = ITEM_KINDS[kind].prefix + '-';
+  const maxCode = items.reduce((max, item) => {
+    const serial = item.sku.startsWith(prefix) ? item.sku.slice(prefix.length) : '';
+    return /^\d+$/.test(serial) ? Math.max(max, Number(serial)) : max;
+  }, 0);
+  return prefix + String(maxCode + 1).padStart(6, '0');
+}
+
 export function buildCatalogItem(items: CatalogItem[], input: NewItemInput, id: string): CatalogItem {
   const { kind, subtype, specs, fanFamily: family } = input.profile;
   const config = ITEM_KINDS[kind];
@@ -178,13 +188,8 @@ export function buildCatalogItem(items: CatalogItem[], input: NewItemInput, id: 
   if (input.profile.compatibleFanIds?.some(fanId => !items.some(item => item.id === fanId && item.role === 'finished_good'))) {
     throw new Error('Choose compatible fans from the item catalog.');
   }
-  const prefix = config.prefix + '-';
-  const maxCode = items.reduce((max, item) => {
-    const serial = item.sku.startsWith(prefix) ? item.sku.slice(prefix.length) : '';
-    return /^\d+$/.test(serial) ? Math.max(max, Number(serial)) : max;
-  }, 0);
   return {
-    ...input, id, sku: prefix + String(maxCode + 1).padStart(6, '0'), name: input.name.trim(),
+    ...input, id, sku: nextItemSku(items, input.profile.kind), name: input.name.trim(),
     role: config.role, category: config.label, onHand: 0, weightedAvgCost: 0,
   };
 }

@@ -1,12 +1,12 @@
 import { appendJournal } from './accounting-controls';
 import type { ErpSeedData } from './erp-seed';
-import type { JournalLine, PaymentVoucher, PurchaseInvoice, SalesInvoice, UserRole } from './erp-types';
+import type { JournalLine, PartyOpening, PaymentVoucher, PurchaseInvoice, SalesInvoice, UserRole } from './erp-types';
 import { paise } from './inventory-cost';
 import { controlBalanceAt } from './posted-reports';
 import { checkDate, documentNumber, receiptInvoice } from './procurement';
 
 type PartySide = 'ar' | 'ap';
-type Activity = { id: string; date: string; reference: string; description: string; amount: number; invoiceId?: string; opening?: boolean; sequence?: number };
+type Activity = { id: string; date: string; reference: string; description: string; amount: number; invoiceId?: string; opening?: boolean; sequence?: number; dueDate?: string };
 
 export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, Activity[]> {
   const result = new Map<string, Activity[]>();
@@ -32,11 +32,19 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     if (legacyPayment) add(party, { id: invoice.id + '-opening-payment', date: invoice.date, reference: invoice.invoiceNumber,
       invoiceId: invoice.id, description: 'Imported settlement · date unverified', amount: -legacyPayment / 100, opening: true });
   }
+  const openings = (data.partyOpenings ?? []).filter(row => row.side === side);
+  for (const opening of openings) add(opening.partyId, { id: opening.id, invoiceId: opening.id, dueDate: opening.dueDate, date: opening.date,
+    reference: opening.number, description: opening.amount < 0 ? 'Opening advance' : 'Opening balance', amount: opening.amount });
+  const openingFor = (partyId: string, number: string) => openings.find(row => row.partyId === partyId && row.number.toLowerCase() === number.trim().toLowerCase());
   if (side === 'ar') {
-    for (const receipt of data.customerReceipts.filter(row => row.manualInvoice)) add(receipt.dealerId, { ...receipt, amount: -receipt.amount,
-      reference: receipt.receiptNumber, description: 'Payment on imported invoice' });
+    for (const receipt of data.customerReceipts.filter(row => row.manualInvoice)) {
+      const opening = openingFor(receipt.dealerId, receipt.invoiceNumber);
+      add(receipt.dealerId, { ...receipt, amount: -receipt.amount, reference: receipt.receiptNumber, invoiceId: opening?.id,
+        description: opening ? 'Payment on opening balance' : 'Payment on imported invoice' });
+    }
     for (const receipt of data.customerReceipts.filter(row => row.manualInvoice && row.reversal)) add(receipt.dealerId, {
-      id: receipt.id + '-rev', date: receipt.reversal!.date, reference: receipt.reversal!.number, description: 'Payment reversal', amount: receipt.amount });
+      id: receipt.id + '-rev', date: receipt.reversal!.date, reference: receipt.reversal!.number, description: 'Payment reversal', amount: receipt.amount,
+      invoiceId: openingFor(receipt.dealerId, receipt.invoiceNumber)?.id });
     for (const refund of data.customerRefunds ?? []) {
       const invoice = data.salesInvoices.find(row => row.id === refund.invoiceId);
       if (invoice) add(invoice.dealerId, { ...refund, reference: refund.number, description: 'Customer refund' });
@@ -53,6 +61,13 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
       }
     }
   } else {
+    for (const opening of openings) {
+      for (const row of data.payments.filter(entry => entry.payeeType === 'supplier' && entry.linkedRef === opening.number)) {
+        add(opening.partyId, { ...row, amount: -row.amount, invoiceId: opening.id, reference: row.voucherNo, description: 'Payment on opening balance' });
+        if (row.reversal) add(opening.partyId, { id: row.id + '-rev', date: row.reversal.date, reference: row.reversal.number,
+          description: 'Payment reversal', amount: row.amount, invoiceId: opening.id });
+      }
+    }
     for (const note of data.costAdjustments ?? []) {
       const invoice = data.purchaseInvoices.find(row => row.id === note.invoiceId);
       if (invoice) add(invoice.supplierId, { ...note, reference: note.number, description: 'Acquisition cost adjustment' });
@@ -96,19 +111,23 @@ export function partyStatement(activity: Activity[], start: string, end: string)
 export function agedBalances(invoices: (SalesInvoice | PurchaseInvoice)[], activity: Activity[], end: string) {
   const balances = new Map<string, number>();
   let credits = 0;
+  // Opening balances age like invoices: their activity line carries its own due date.
+  const due = new Map(invoices.map(invoice => [invoice.id, invoice.dueDate]));
+  for (const line of activity) if (line.invoiceId && line.dueDate && line.date <= end) due.set(line.invoiceId, line.dueDate);
   for (const line of activity) {
     if (line.date > end) continue;
-    if (line.invoiceId) balances.set(line.invoiceId, (balances.get(line.invoiceId) ?? 0) + paise(line.amount));
-    else credits += paise(line.amount);
+    if (line.invoiceId && due.has(line.invoiceId)) balances.set(line.invoiceId, (balances.get(line.invoiceId) ?? 0) + paise(line.amount));
+    else if (!line.invoiceId) credits += paise(line.amount);
+    else balances.set(line.invoiceId, (balances.get(line.invoiceId) ?? 0) + paise(line.amount));
   }
   let current = 0;
   let upTo30 = 0;
   let over30 = 0;
-  for (const invoice of invoices) {
-    const balance = balances.get(invoice.id) ?? 0;
+  for (const [id, dueDate] of due) {
+    const balance = balances.get(id) ?? 0;
     if (balance <= 0) credits += balance;
     else {
-      const days = (Date.parse(end) - Date.parse(invoice.dueDate)) / 86400000;
+      const days = (Date.parse(end) - Date.parse(dueDate)) / 86400000;
       if (days <= 0) current += balance;
       else if (days <= 30) upTo30 += balance;
       else over30 += balance;
@@ -128,33 +147,46 @@ export function requireSettlementDate(activity: Activity[], invoiceId: string, d
   if (later) throw new Error('The settlement date precedes ' + later.reference + ' on ' + later.date + '.');
 }
 
+/** Remaining amount on a customer/supplier opening balance (negative = unused advance). */
+export function openingBalanceDue(data: ErpSeedData, opening: PartyOpening, end = '9999-12-31') {
+  const lines = partyActivity(data, opening.side).get(opening.partyId) ?? [];
+  return lines.filter(line => line.invoiceId === opening.id && line.date <= end).reduce((sum, line) => sum + paise(line.amount), 0) / 100;
+}
+
 export function postSupplierPayment(data: ErpSeedData, input: {
   invoiceId: string; amount: number; method: PaymentVoucher['method']; date: string;
 }, id: string, role: UserRole) {
   if (role !== 'owner_admin' && role !== 'accounts_officer') throw new Error('An accounts approver must post supplier payments.');
   checkDate(input.date);
   const invoice = data.purchaseInvoices.find(entry => entry.id === input.invoiceId);
-  const supplier = data.suppliers.find(entry => entry.id === invoice?.supplierId);
+  const opening = invoice ? undefined : (data.partyOpenings ?? []).find(entry => entry.id === input.invoiceId && entry.side === 'ap');
+  const supplierId = invoice?.supplierId ?? opening?.partyId;
+  const supplier = data.suppliers.find(entry => entry.id === supplierId);
   if (invoice) requireSettlementDate(partyActivity(data, 'ap').get(invoice.supplierId) ?? [], invoice.id, input.date);
-  if (!invoice || invoice.reversal || !supplier || input.date < invoice.date || input.amount <= 0 || paise(input.amount) / 100 !== input.amount ||
-    input.amount > supplierInvoiceBalance(data, invoice, input.date) || input.amount > supplierInvoiceBalance(data, invoice)) {
-    throw new Error('Choose an open supplier invoice and enter a payment within its balance.');
+  if (opening) requireSettlementDate(partyActivity(data, 'ap').get(opening.partyId) ?? [], opening.id, input.date);
+  const balance = invoice ? Math.min(supplierInvoiceBalance(data, invoice, input.date), supplierInvoiceBalance(data, invoice))
+    : opening ? Math.min(openingBalanceDue(data, opening, input.date), openingBalanceDue(data, opening)) : 0;
+  const document = invoice ?? opening;
+  if (!document || (invoice && invoice.reversal) || !supplier || input.date < document.date || input.amount <= 0 ||
+    paise(input.amount) / 100 !== input.amount || input.amount > balance) {
+    throw new Error('Choose an open supplier invoice or opening balance and enter a payment within its balance.');
   }
   if (!['Cash', 'Bank Transfer', 'Cheque'].includes(input.method)) throw new Error('Choose a valid payment method.');
   const reference = documentNumber('SPV', input.date, data.payments.map(entry => entry.voucherNo));
   const cashCode = input.method === 'Cash' ? '1010' : '1020';
+  const linkedRef = invoice ? invoice.invoiceNumber : opening!.number;
   const lines: JournalLine[] = [
     { accountCode: '2010', accountName: 'Accounts Payable — Suppliers', debit: input.amount, credit: 0 },
     { accountCode: cashCode, accountName: data.accounts.find(entry => entry.code === cashCode)?.name ?? cashCode, debit: 0, credit: input.amount },
   ];
-  const paidAmount = (paise(invoice.paidAmount) + paise(input.amount)) / 100;
   const voucher: PaymentVoucher = { id, method: input.method, date: input.date, amount: input.amount, voucherNo: reference,
-    payeeType: 'supplier', payeeName: supplier.name, linkedRef: invoice.invoiceNumber, reconciled: false };
+    payeeType: 'supplier', payeeName: supplier.name, linkedRef, reconciled: false };
   return { reference, data: appendJournal({ ...data, payments: [voucher, ...data.payments],
-    purchaseInvoices: data.purchaseInvoices.map(row => row.id === invoice.id ? { ...row, paidAmount,
-      status: supplierInvoiceBalance(data, invoice) === input.amount ? 'paid' : 'partial' } : row),
+    purchaseInvoices: invoice ? data.purchaseInvoices.map(row => row.id === invoice.id ? { ...row,
+      paidAmount: (paise(invoice.paidAmount) + paise(input.amount)) / 100,
+      status: supplierInvoiceBalance(data, invoice) === input.amount ? 'paid' : 'partial' } : row) : data.purchaseInvoices,
     suppliers: data.suppliers.map(row => row.id === supplier.id ? { ...row, payableBalance: (paise(row.payableBalance) - paise(input.amount)) / 100 } : row),
-  }, { id: 'je-' + id, date: input.date, sourceRef: reference, relatedRef: invoice.invoiceNumber, supplierId: supplier.id,
-    description: 'Supplier payment · ' + supplier.name, category: 'purchasing', lines,
+  }, { id: 'je-' + id, date: input.date, sourceRef: reference, relatedRef: linkedRef, supplierId: supplier.id,
+    description: 'Supplier payment · ' + supplier.name + (opening ? ' · opening balance' : ''), category: 'purchasing', lines,
     entryNo: documentNumber('JV', input.date, data.journalEntries.map(entry => entry.entryNo)) }) };
 }
