@@ -19,6 +19,10 @@ export interface NavChildItem {
   id: SubPageId;
   label: string;
   description: string;
+  /** Reachable by link and search, but not listed in the sidebar. */
+  hidden?: boolean;
+  /** The sidebar entry to highlight while a hidden page is open. */
+  parent?: SubPageId;
 }
 
 export interface NavGroupConfig {
@@ -133,13 +137,22 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     id: 'reports',
     label: 'Reports',
     icon: PieChart,
-    defaultSubpage: 'profit_loss',
+    defaultSubpage: 'report_library',
     children: [
-      { id: 'profit_loss', label: 'Profit & loss', description: 'Net sales to COGS, gross profit and net income' },
-      { id: 'receivables_payables', label: 'Receivables & payables', description: 'Outstanding dealer balances, supplier bills and aging' },
-      { id: 'inventory_valuation', label: 'Stock value', description: 'Current value of materials, motors, fans, and scrap' },
-      { id: 'cogs', label: 'Cost of fans sold', description: 'Cost of goods sold (COGS) by dealer invoice' },
-      { id: 'parchi_report', label: 'Parchi report', description: 'Outstanding, overdue and settled parchis, aging and by party' },
+      { id: 'report_library', label: 'All reports', description: 'Every report in one place, with search' },
+      { id: 'financial_reports', label: 'Financial statements', description: 'Profit and loss, balance sheet, trial balance and cash flow' },
+      { id: 'sales_reports', label: 'Sales', description: 'Sales by customer, fan model and city, margins, orders and dispatch' },
+      { id: 'purchase_reports', label: 'Purchases', description: 'Purchases by supplier and material, rate history and open orders' },
+      { id: 'expense_reports', label: 'Expenses', description: 'Spending by expense head, monthly trend and payment vouchers' },
+      { id: 'party_reports', label: 'Receivables & payables', description: 'Customer and supplier balances, aging, collections and parchis' },
+      { id: 'inventory_reports', label: 'Stock', description: 'Stock value, stock summary, reorder list, slow-moving stock and ledger' },
+      { id: 'production_reports', label: 'Production', description: 'Output and yield, copper usage, material variance, crews and wastage' },
+      { id: 'payroll_reports', label: 'Payroll & HR', description: 'Thursday piecework pay, attendance and headcount' },
+      { id: 'profit_loss', label: 'Profit & loss', description: 'Net sales to COGS, gross profit and net income', hidden: true, parent: 'financial_reports' },
+      { id: 'cogs', label: 'Cost of fans sold', description: 'Cost of goods sold (COGS) by dealer invoice', hidden: true, parent: 'financial_reports' },
+      { id: 'receivables_payables', label: 'Customer & supplier aging', description: 'Outstanding dealer balances, supplier bills and aging', hidden: true, parent: 'party_reports' },
+      { id: 'parchi_report', label: 'Parchi report', description: 'Outstanding, overdue and settled parchis, aging and by party', hidden: true, parent: 'party_reports' },
+      { id: 'inventory_valuation', label: 'Stock value', description: 'Current value of materials, motors, fans, and scrap', hidden: true, parent: 'inventory_reports' },
     ],
   },
   {
@@ -168,7 +181,7 @@ export function sectionForPage(section: NavSectionId, subpage: SubPageId): NavSe
 }
 
 /** Which module screen draws a page that was moved into Master data or Reports. */
-export const PAGE_VIEW: Partial<Record<SubPageId, Exclude<NavSectionId, 'dashboard' | 'master_data' | 'reports'>>> = {
+export const PAGE_VIEW: Partial<Record<SubPageId, Exclude<NavSectionId, 'dashboard' | 'master_data'>>> = {
   customers_dealers: 'sales', suppliers: 'purchasing', items: 'catalog', boms: 'catalog', units_categories: 'catalog',
   employees: 'hr_payroll', accounts: 'finance',
   profit_loss: 'finance', receivables_payables: 'finance', inventory_valuation: 'finance', cogs: 'finance', parchi_report: 'finance',

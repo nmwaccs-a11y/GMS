@@ -2,6 +2,7 @@
 
 import { factoryDate } from '@/lib/procurement';
 import { parchiReminders } from '@/lib/parchi';
+import { REPORTS, reportById } from '@/lib/reports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
@@ -102,6 +103,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           kind: 'pages', key: `page-${child.id}`, label: child.label, detail: group.label,
           section: group.id, subpage: child.id, selectedId: undefined,
         }))),
+      ...REPORTS.filter((report) => !report.page && matches(`${report.title} ${report.summary} report`)).map((report) => ({
+        kind: 'pages', key: `report-${report.id}`, label: report.title, detail: 'Reports',
+        section: 'reports' as const, subpage: report.category as SubPageId, selectedId: report.id,
+      })),
       ...data.items.filter((item) => matches(`${item.sku} ${item.name}`)).map((item) => ({
         kind: 'items', key: item.id, label: item.name, detail: `${item.sku} · ${formatQty(item.onHand, item.baseUnit)} in stock`,
         section: 'master_data' as const, subpage: 'items' as const, selectedId: item.id,
@@ -161,6 +166,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   const currentPage = currentGroup?.children.find(child => child.id === route.subpage);
+  const parentPage = currentPage?.parent ? currentGroup?.children.find(child => child.id === currentPage.parent) : undefined;
+  const openReport = route.section === 'reports' && currentPage && !currentPage.hidden ? reportById(route.selectedId) : undefined;
 
   return (
     <div className="min-h-dvh bg-chrome md:flex" onKeyDown={(event) => {
@@ -179,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         id="factory-menu"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 h-dvh w-60 shrink-0 flex-col overflow-x-hidden bg-chrome md:sticky md:top-0 md:z-30 md:flex',
+          'fixed inset-y-0 left-0 z-50 h-dvh w-60 shrink-0 flex-col overflow-x-hidden bg-chrome md:sticky md:top-0 md:z-30 md:flex print:hidden',
           'md:transition-[width] md:duration-300 md:ease-(--ease-in-out-quart) motion-reduce:transition-none',
           mobileMenu ? 'flex border-r border-line shadow-(--overlay-shadow)' : 'hidden',
           collapsed && 'md:w-[60px]'
@@ -253,8 +260,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         expanded && (!collapsed || mobileMenu) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
                     <div className="min-h-0 overflow-hidden">
                     <div className="relative ml-[17px] mt-px space-y-px pb-1 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line-strong">
-                      {group.children.map((child) => {
-                        const selected = active && route.subpage === child.id;
+                      {group.children.filter((child) => !child.hidden).map((child) => {
+                        const selected = active && (route.subpage === child.id || currentPage?.parent === child.id);
                         return (
                           <button key={child.id} type="button" aria-current={selected ? 'page' : undefined} onClick={() => openPage(group.id, child.id)}
                             className={cn(navRowClass, 'h-7 px-2',
@@ -295,7 +302,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="min-w-0 flex-1 md:py-2 md:pr-2">
         <div className="min-h-dvh bg-surface md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
-        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur-md backdrop-saturate-150 md:rounded-t-xl sm:px-5">
+        <header className="sticky top-0 z-30 flex print:hidden h-12 items-center gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur-md backdrop-saturate-150 md:rounded-t-xl sm:px-5">
           <button type="button" ref={menuTrigger} aria-label="Open navigation" aria-expanded={mobileMenu} aria-controls="factory-menu" onClick={() => setMobileMenu(true)} className={cn(iconButtonClass, 'md:hidden')}>
             <Menu className="size-4" aria-hidden="true" />
           </button>
@@ -303,7 +310,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {currentGroup && currentGroup.id !== 'dashboard' ? <>
               <button type="button" onClick={() => openPage(currentGroup.id, currentGroup.defaultSubpage)} className="truncate rounded-md px-1 text-fg-3 transition-colors hover:text-fg">{currentGroup.label}</button>
               <ChevronDown className="size-3 -rotate-90 text-fg-4" aria-hidden="true" />
-              <span className="truncate px-1 font-medium text-fg" aria-current="page">{currentPage?.label ?? currentGroup.label}</span>
+              {(parentPage || openReport) && <>
+                <button type="button" onClick={() => openPage(currentGroup.id, (parentPage ?? currentPage)!.id)} className="truncate rounded-md px-1 text-fg-3 transition-colors hover:text-fg">{(parentPage ?? currentPage)!.label}</button>
+                <ChevronDown className="size-3 -rotate-90 text-fg-4" aria-hidden="true" />
+              </>}
+              <span className="truncate px-1 font-medium text-fg" aria-current="page">{openReport?.title ?? currentPage?.label ?? currentGroup.label}</span>
             </> : <span className="px-1 font-medium text-fg" aria-current="page">Dashboard</span>}
           </nav>
           <div className="relative min-w-0 flex-1 lg:max-w-72" onFocus={() => setSearchFocused(true)} onBlur={(event) => {

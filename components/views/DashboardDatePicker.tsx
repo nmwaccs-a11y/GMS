@@ -25,10 +25,12 @@ function yearRange(year: string): DashboardRange {
   return { start: year + '-01-01', end: year + '-12-31' };
 }
 
-export function DashboardDatePicker({ range, onChange }: { range: DashboardRange; onChange: (range: DashboardRange) => void }) {
+export function DashboardDatePicker({ range, onChange, label = 'Dashboard date range' }: {
+  range: DashboardRange; onChange: (range: DashboardRange) => void; label?: string;
+}) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" aria-haspopup="dialog" aria-label={'Dashboard date range, ' + dashboardRangeLabel(range)}
+    <button type="button" aria-haspopup="dialog" aria-label={label + ', ' + dashboardRangeLabel(range)}
       className={secondaryBtnClass} onClick={() => setOpen(true)}>
       <CalendarDays className="size-4" aria-hidden="true" /> {dashboardRangeLabel(range)}
     </button>

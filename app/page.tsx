@@ -16,6 +16,7 @@ const modules = {
   hr_payroll: lazy(() => import('@/components/views/HrPayrollView').then((view) => ({ default: view.HrPayrollView }))),
   finance: lazy(() => import('@/components/views/FinanceView').then((view) => ({ default: view.FinanceView }))),
   settings: lazy(() => import('@/components/views/SettingsView').then((view) => ({ default: view.SettingsView }))),
+  reports: lazy(() => import('@/components/views/ReportsView').then((view) => ({ default: view.ReportsView }))),
 };
 
 function ErpRouter() {
@@ -25,11 +26,11 @@ function ErpRouter() {
 
   // Master data and Reports collect pages that are drawn by their original module screens.
   const owner = PAGE_VIEW[route.subpage] ?? route.section;
-  if (owner === 'master_data' || owner === 'reports') return null;
+  if (owner === 'master_data') return null;
   const ModuleView = modules[owner];
   const viewKey = route.section === 'production'
     ? route.selectedId ?? route.filter
-    : undefined;
+    : owner === 'reports' ? route.subpage + '/' + (route.selectedId ?? '') : undefined;
   return (
     <Suspense fallback={<div role="status" className="erp-page-placeholder space-y-5">
       <span className="sr-only">Opening page…</span>

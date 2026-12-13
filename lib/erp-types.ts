@@ -73,7 +73,17 @@ export type SubPageId =
   | 'accounting_periods'
   // Parchi
   | 'parchi'
-  | 'parchi_report';
+  | 'parchi_report'
+  // Reports
+  | 'report_library'
+  | 'financial_reports'
+  | 'sales_reports'
+  | 'purchase_reports'
+  | 'expense_reports'
+  | 'party_reports'
+  | 'inventory_reports'
+  | 'production_reports'
+  | 'payroll_reports';
 
 export type BaseUnit = 'kg' | 'pcs' | 'unit' | 'set' | 'm' | 'L';
 

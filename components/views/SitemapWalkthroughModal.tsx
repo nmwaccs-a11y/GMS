@@ -182,7 +182,7 @@ export function SitemapWalkthroughModals() {
                   </span>
                 </button>
                 {group.children.length > 0 && <div className="mt-2 space-y-1">
-                  {group.children.map((child) => (
+                  {group.children.filter((child) => !child.hidden).map((child) => (
                       <button
                         key={child.id}
                         type="button"
