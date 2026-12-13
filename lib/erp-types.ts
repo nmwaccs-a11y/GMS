@@ -70,7 +70,10 @@ export type SubPageId =
   | 'factory_setup'
   | 'users_roles'
   | 'approval_rules'
-  | 'accounting_periods';
+  | 'accounting_periods'
+  // Parchi
+  | 'parchi'
+  | 'parchi_report';
 
 export type BaseUnit = 'kg' | 'pcs' | 'unit' | 'set' | 'm' | 'L';
 
@@ -638,6 +641,38 @@ export interface ExpenseRecord {
   description: string;
   amount: number;
   paymentStatus: 'paid' | 'payable';
+}
+
+/** A settlement (money actually received or paid) recorded against a parchi. */
+export interface ParchiSettlement {
+  id: string;
+  number: string;
+  date: string;
+  amount: number;
+  method: 'Cash' | 'Bank Transfer' | 'Cheque';
+  reference?: string;
+  reversal?: { number: string; date: string; reason: string };
+}
+
+/**
+ * A parchi: a slip recording a payment or settlement commitment with a customer or supplier.
+ * Issuing or receiving one posts nothing; only its settlements move cash and the party balance.
+ */
+export interface Parchi {
+  id: string;
+  number: string;
+  /** issued: the company will pay the party. received: the party will pay the company. */
+  direction: 'issued' | 'received';
+  partyType: 'customer' | 'supplier';
+  partyId: string;
+  amount: number;
+  issueDate: string;
+  dueDate: string;
+  /** The number written on the paper slip, if any. */
+  slipNumber?: string;
+  notes?: string;
+  settlements: ParchiSettlement[];
+  cancelled?: { date: string; reason: string };
 }
 
 export interface PaymentVoucher {

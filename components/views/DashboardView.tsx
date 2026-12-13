@@ -1,5 +1,6 @@
 'use client';
 
+import { parchiReminders } from '@/lib/parchi';
 import { DashboardDatePicker } from './DashboardDatePicker';
 
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
@@ -147,6 +148,7 @@ export function DashboardView() {
     { label: 'Stock movements', description: 'Stock entries in this period', value: formatQty(movements.length), note: 'Current stock levels', icon: Boxes, action: stockAction, indicator: stockIndicator },
   ];
 
+  const parchiDue = parchiReminders(data, factoryDate());
   const attention = [
     ...(pendingBatches.length ? [{
       label: 'Production waiting for approval',
@@ -167,6 +169,19 @@ export function DashboardView() {
       icon: Wallet,
       critical: true,
       action: () => navigate('reports', 'receivables_payables'),
+    }] : []),
+    ...(permissions.canViewAccountsCogs && parchiDue.overdue.length ? [{
+      label: 'Overdue parchis',
+      detail: `${parchiDue.overdue.length} ${parchiDue.overdue.length === 1 ? 'parchi' : 'parchis'} · ${formatPKR(parchiDue.overdueAmount)} outstanding`,
+      icon: Wallet,
+      critical: true,
+      action: () => navigate('finance', 'parchi', { filter: 'overdue' }),
+    }] : []),
+    ...(permissions.canViewAccountsCogs && parchiDue.dueSoon.length ? [{
+      label: 'Parchis due soon',
+      detail: `${parchiDue.dueSoon.length} due in the next 3 days · ${formatPKR(parchiDue.dueSoonAmount)}`,
+      icon: Wallet,
+      action: () => navigate('finance', 'parchi', { filter: 'due_soon' }),
     }] : []),
     ...(permissions.canViewPayrollTotals && unpaidTheka > 0 ? [{
       label: 'Thursday piecework pay (theka)',

@@ -4,6 +4,7 @@ import type { JournalLine, PartyOpening, PaymentVoucher, PurchaseInvoice, SalesI
 import { paise } from './inventory-cost';
 import { controlBalanceAt } from './posted-reports';
 import { checkDate, documentNumber, receiptInvoice } from './procurement';
+import { moneyIn, settlementLedgerEffect } from './parchi';
 
 type PartySide = 'ar' | 'ap';
 type Activity = { id: string; date: string; reference: string; description: string; amount: number; invoiceId?: string; opening?: boolean; sequence?: number; dueDate?: string };
@@ -80,6 +81,16 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
         add(party, { ...row, reference: row.number, description: 'Return credit', amount: -row.credit });
         if (row.reversal) add(party, { ...row, id: row.id + '-rev', date: row.reversal.date, reference: row.reversal.number, description: 'Return reversal', amount: row.credit });
       }
+    }
+  }
+  // Parchi settlements are real money against the party's balance, not tied to any one invoice.
+  for (const parchi of (data.parchis ?? []).filter(row => (row.partyType === 'customer') === (side === 'ar'))) {
+    for (const row of parchi.settlements) {
+      const effect = settlementLedgerEffect(parchi, row.amount);
+      add(parchi.partyId, { id: row.id, date: row.date, reference: row.number, amount: effect,
+        description: (moneyIn(parchi) ? 'Parchi settlement received · ' : 'Parchi settlement paid · ') + parchi.number });
+      if (row.reversal) add(parchi.partyId, { id: row.id + '-rev', date: row.reversal.date, reference: row.reversal.number,
+        amount: -effect, description: 'Parchi settlement reversal · ' + parchi.number });
     }
   }
   return result;

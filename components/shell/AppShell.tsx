@@ -1,5 +1,7 @@
 'use client';
 
+import { factoryDate } from '@/lib/procurement';
+import { parchiReminders } from '@/lib/parchi';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
@@ -130,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unpaid = liveThekaLines.filter((line) => line.paymentStatus === 'unpaid')
     .reduce((sum, line) => sum + line.netPay, 0);
 
+  const parchiDue = parchiReminders(data, factoryDate());
   const alerts = [
     ...(pendingBatches ? [{
       label: 'Production waiting for approval', detail: `${pendingBatches} ${pendingBatches === 1 ? 'batch' : 'batches'}`,
@@ -142,6 +145,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ...(permissions.canViewAccountsCogs && overdue ? [{
       label: 'Overdue dealer payments', detail: `${overdue} ${overdue === 1 ? 'dealer' : 'dealers'}`,
       action: () => openPage('reports', 'receivables_payables'),
+    }] : []),
+    ...(permissions.canViewAccountsCogs && parchiDue.overdue.length ? [{
+      label: 'Overdue parchis', detail: `${parchiDue.overdue.length} · ${formatPKR(parchiDue.overdueAmount)} outstanding`,
+      action: () => openPage('finance', 'parchi', { filter: 'overdue' }),
+    }] : []),
+    ...(permissions.canViewAccountsCogs && parchiDue.dueSoon.length ? [{
+      label: 'Parchis due in the next 3 days', detail: `${parchiDue.dueSoon.length} · ${formatPKR(parchiDue.dueSoonAmount)}`,
+      action: () => openPage('finance', 'parchi', { filter: 'due_soon' }),
     }] : []),
     ...(permissions.canViewPayrollTotals && unpaid > 0 ? [{
       label: 'Unpaid Thursday piecework', detail: formatPKR(unpaid),

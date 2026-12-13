@@ -1,7 +1,7 @@
 import type { EntryCorrection } from './entry-edits';
 import type {
   AccountHead,
-  PartyOpening,
+  PartyOpening, Parchi,
   AccountCategory,
   AttendanceRecord,
   BomRevision,
@@ -41,6 +41,7 @@ export const DEFAULT_FACTORY_DETAILS = {
 
 export interface ErpSeedData {
   partyOpenings?: PartyOpening[];
+  parchis?: Parchi[];
   customerRefunds?: CustomerRefund[];
   salesPriceNotes?: SalesPriceNote[];
   costAdjustments?: CostAdjustment[];

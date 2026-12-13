@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { ERP_NAVIGATION, sectionForPage } from '@/components/shell/nav-config';
 import {
   getRolePermissions,
+  formatPKR,
 } from './erp-engine';
 import { createBlankLedger, createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { applyPurchaseAction, checkDate, documentNumber, factoryDate, type PurchaseAction } from './procurement';
@@ -24,6 +25,7 @@ import type { DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
 import { REPORT_PERIODS } from './erp-periods';
+import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
 import { postProduction, reverseProduction } from './production-ledger';
@@ -98,6 +100,10 @@ interface ErpContextValue {
   createParty: (kind: PartyKind, input: PartyInput & { opening?: { amount: number; date: string } }) => { code: string } | { error: string };
   /** Saves an edited customer or supplier. The code never changes; `opening` adds, corrects or (with 0) removes the opening balance. */
   updateParty: (kind: PartyKind, id: string, input: PartyInput & { opening?: { amount: number; date: string } }) => { code: string } | { error: string };
+  issueParchi: (input: ParchiInput) => { reference: string } | { error: string };
+  settleParchiPayment: (input: SettlementInput) => { reference: string; remaining: number } | { error: string };
+  reverseParchiPayment: (input: { parchiId: string; settlementId: string; reason: string }) => { reference: string } | { error: string };
+  cancelParchiSlip: (input: { parchiId: string; reason: string }) => { ok: true } | { error: string };
   postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
@@ -377,6 +383,43 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The ' + kind + ' could not be saved.' };
     }
+  };
+
+  const fail = (error: unknown, fallback: string) => ({ error: error instanceof Error ? error.message : fallback });
+
+  const issueParchi: ErpContextValue['issueParchi'] = (input) => {
+    try {
+      const result = createParchi(currentData.current, input, crypto.randomUUID(), role, factoryDate());
+      setData(result.data);
+      showToast(input.direction === 'issued' ? 'Parchi issued' : 'Parchi received', result.reference);
+      return { reference: result.reference };
+    } catch (error) { return fail(error, 'The parchi could not be saved.'); }
+  };
+
+  const settleParchiPayment: ErpContextValue['settleParchiPayment'] = (input) => {
+    try {
+      const result = settleParchi(currentData.current, input, crypto.randomUUID(), role, factoryDate());
+      setData(result.data);
+      showToast('Settlement ' + result.reference + ' recorded', result.remaining > 0 ? formatPKR(result.remaining) + ' still outstanding' : 'Parchi cleared');
+      return { reference: result.reference, remaining: result.remaining };
+    } catch (error) { return fail(error, 'The settlement could not be recorded.'); }
+  };
+
+  const reverseParchiPayment: ErpContextValue['reverseParchiPayment'] = (input) => {
+    try {
+      const result = reverseParchiSettlement(currentData.current, input, crypto.randomUUID(), role, factoryDate());
+      setData(result.data);
+      showToast('Settlement reversed', result.reference);
+      return { reference: result.reference };
+    } catch (error) { return fail(error, 'The settlement could not be reversed.'); }
+  };
+
+  const cancelParchiSlip: ErpContextValue['cancelParchiSlip'] = (input) => {
+    try {
+      setData(cancelParchi(currentData.current, input, role, factoryDate()));
+      showToast('Parchi cancelled', input.reason);
+      return { ok: true };
+    } catch (error) { return fail(error, 'The parchi could not be cancelled.'); }
   };
 
   const postOpeningBalance: ErpContextValue['postOpeningBalance'] = (input) => {
@@ -921,6 +964,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         resetDemoData,
         createParty,
         updateParty,
+        issueParchi,
+        settleParchiPayment,
+        reverseParchiPayment,
+        cancelParchiSlip,
         postOpeningBalance,
         clearLedger,
         restoreClearedLedger,

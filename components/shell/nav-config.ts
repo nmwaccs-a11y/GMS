@@ -124,6 +124,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     defaultSubpage: 'expenses',
     children: [
       { id: 'expenses', label: 'Cashbook', description: 'Daily cash and bank balances, receipts, and expenses' },
+      { id: 'parchi', label: 'Parchi register', description: 'Payment slips issued to or received from customers and suppliers, with settlements' },
       { id: 'payments', label: 'Payments', description: 'Supplier and Thursday theka payroll reconciliation' },
       { id: 'general_ledger', label: 'General ledger', description: 'Auto-posted double-entry journals' },
     ],
@@ -138,6 +139,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'receivables_payables', label: 'Receivables & payables', description: 'Outstanding dealer balances, supplier bills and aging' },
       { id: 'inventory_valuation', label: 'Stock value', description: 'Current value of materials, motors, fans, and scrap' },
       { id: 'cogs', label: 'Cost of fans sold', description: 'Cost of goods sold (COGS) by dealer invoice' },
+      { id: 'parchi_report', label: 'Parchi report', description: 'Outstanding, overdue and settled parchis, aging and by party' },
     ],
   },
   {
@@ -169,5 +171,5 @@ export function sectionForPage(section: NavSectionId, subpage: SubPageId): NavSe
 export const PAGE_VIEW: Partial<Record<SubPageId, Exclude<NavSectionId, 'dashboard' | 'master_data' | 'reports'>>> = {
   customers_dealers: 'sales', suppliers: 'purchasing', items: 'catalog', boms: 'catalog', units_categories: 'catalog',
   employees: 'hr_payroll', accounts: 'finance',
-  profit_loss: 'finance', receivables_payables: 'finance', inventory_valuation: 'finance', cogs: 'finance',
+  profit_loss: 'finance', receivables_payables: 'finance', inventory_valuation: 'finance', cogs: 'finance', parchi_report: 'finance',
 };

@@ -1,5 +1,6 @@
 'use client';
 
+import { ParchiRegister, ParchiReport } from './ParchiView';
 import { AccountsView, CashbookView } from './FinanceRegisters';
 import { EditRegisterButton } from './EditRegisterButton';
 
@@ -53,6 +54,8 @@ export function FinanceView() {
 
   if (route.subpage === 'accounts') return <AccountsView />;
   if (route.subpage === 'expenses') return <CashbookView />;
+  if (route.subpage === 'parchi') return <ParchiRegister key={(route.selectedId ?? '') + (route.filter ?? '')} />;
+  if (route.subpage === 'parchi_report') return <ParchiReport />;
 
   if (route.subpage === 'payments') {
     const unpaidTheka = data.accounts.find(account => account.code === '2110')?.balance ?? 0;
