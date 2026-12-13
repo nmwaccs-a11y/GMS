@@ -20,7 +20,11 @@ const ROLE_META: Record<UserRole, { name: string; title: string; initials: strin
 
 const iconButtonClass = 'relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-fg-3 transition-[background-color,color,scale] duration-150 hover:bg-surface-3 hover:text-fg active:scale-95 aria-expanded:bg-surface-3 aria-expanded:text-fg';
 const panelClass = 'rounded-xl border border-line bg-surface shadow-(--overlay-shadow)';
-const navRowClass = 'relative isolate flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-[13px] transition-colors duration-150';
+const navRowClass = 'relative isolate flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-[9px] text-left text-[13px] transition-colors duration-150';
+// Labels fade instead of unmounting so the sidebar width can animate without content jumping.
+const fadeLabel = (collapsed: boolean) => collapsed
+  ? 'md:opacity-0 md:pointer-events-none transition-opacity duration-100 ease-out'
+  : 'opacity-100 transition-opacity duration-200 ease-out md:delay-100';
 
 const searchScopes = { all: 'All', pages: 'Pages', items: 'Items', batches: 'Batches', customers: 'Customers' } as const;
 const sectionHeadings: Partial<Record<NavSectionId, string>> = { catalog: 'Factory', sales: 'Business', settings: 'Administration' };
@@ -168,34 +172,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         id="factory-menu"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 h-dvh w-60 shrink-0 flex-col bg-chrome md:sticky md:top-0 md:z-30 md:flex',
+          'fixed inset-y-0 left-0 z-50 h-dvh w-60 shrink-0 flex-col overflow-x-hidden bg-chrome md:sticky md:top-0 md:z-30 md:flex',
+          'md:transition-[width] md:duration-300 md:ease-(--ease-in-out-quart) motion-reduce:transition-none',
           mobileMenu ? 'flex border-r border-line shadow-(--overlay-shadow)' : 'hidden',
           collapsed && 'md:w-[60px]'
         )}
       >
-        <div className="flex h-12 shrink-0 items-center gap-1 px-3">
-          <button type="button" onClick={() => openPage('dashboard', 'overview')} aria-label="GMS Fans dashboard" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-surface-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/18%),0_1px_2px_rgb(0_0_0/20%)]">
-              <Fan className="size-4" weight="fill" aria-hidden="true" />
+        <div className="relative flex h-12 shrink-0 items-center gap-1 px-3">
+          <button type="button" onClick={() => collapsed && !mobileMenu ? setCollapsed(false) : openPage('dashboard', 'overview')}
+            aria-label={collapsed && !mobileMenu ? 'Expand sidebar' : 'GMS Fans dashboard'} title={collapsed ? 'Expand sidebar' : undefined}
+            className="group/brand flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 text-left transition-colors hover:bg-surface-3">
+            <span className="relative grid size-6 shrink-0 place-items-center rounded-md bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/18%),0_1px_2px_rgb(0_0_0/20%)]">
+              <Fan className={cn('size-4 transition-[opacity,scale] duration-200', collapsed && 'md:group-hover/brand:scale-75 md:group-hover/brand:opacity-0')} weight="fill" aria-hidden="true" />
+              {collapsed && <PanelLeftOpen className="absolute size-4 scale-75 opacity-0 transition-[opacity,scale] duration-200 max-md:hidden group-hover/brand:scale-100 group-hover/brand:opacity-100" aria-hidden="true" />}
             </span>
-            <span className={cn('min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em]', collapsed && 'md:hidden')}>GMS Fans</span>
+            <span className={cn('min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em]', fadeLabel(collapsed))}>GMS Fans</span>
           </button>
           <button type="button" onClick={closeNavigation} aria-label="Close navigation" className={cn(iconButtonClass, 'md:hidden')}>
             <X className="size-4" aria-hidden="true" />
           </button>
-          {!collapsed && (
-            <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={cn(iconButtonClass, 'hidden md:grid')}>
-              <PanelLeftClose className="size-4" aria-hidden="true" />
-            </button>
-          )}
+          <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" tabIndex={collapsed ? -1 : undefined} aria-hidden={collapsed || undefined}
+            className={cn(iconButtonClass, 'absolute right-3 top-2 hidden md:grid', fadeLabel(collapsed))}>
+            <PanelLeftClose className="size-4" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3">
-          {collapsed && (
-            <button type="button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar" className={cn(iconButtonClass, 'mb-2 hidden w-full md:grid')}>
-              <PanelLeftOpen className="size-4" aria-hidden="true" />
-            </button>
-          )}
+        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-3">
 
           <nav aria-label="Primary navigation" className="space-y-px"><LayoutGroup id="factory-sidebar">
             {navigation.map((group) => {
@@ -205,7 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               const expanded = expandable && active && collapsedGroup !== group.id;
               return (
                 <div key={group.id}>
-                  {sectionHeadings[group.id] && <p className={cn('mb-1 mt-5 px-2 text-[11px] font-medium text-fg-4', collapsed && 'md:sr-only')}>
+                  {sectionHeadings[group.id] && <p className={cn('mb-1 mt-5 truncate px-2 text-[11px] font-medium text-fg-4', fadeLabel(collapsed))}>
                     {sectionHeadings[group.id]}
                   </p>}
                   <button
@@ -229,25 +231,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       }
                     }}
                     className={cn(navRowClass, 'group/nav',
-                      active ? 'font-medium text-fg' : 'text-fg-2 hover:bg-surface-3 hover:text-fg',
-                      collapsed && 'md:justify-center md:px-0')}
+                      active ? 'font-medium text-fg' : 'text-fg-2 hover:bg-surface-3 hover:text-fg')}
                   >
-                    {active && !expanded && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
+                    {active && (!expanded || (collapsed && !mobileMenu)) && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
                       : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }}
                         className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />)}
                     <Icon className={cn('size-[18px] shrink-0 transition-colors', active ? 'text-accent' : 'text-fg-3 group-hover/nav:text-fg-2')} weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
-                    <span className={cn('min-w-0 flex-1 truncate', collapsed && 'md:hidden')}>{group.label}</span>
-                    {expandable && <ChevronDown className={cn('size-3 shrink-0 text-fg-4 transition-transform duration-200 ease-(--ease-out-quint)', !expanded && '-rotate-90', collapsed && 'md:hidden')} aria-hidden="true" />}
+                    <span className={cn('min-w-0 flex-1 truncate', fadeLabel(collapsed))}>{group.label}</span>
+                    {expandable && <ChevronDown className={cn('size-3 shrink-0 text-fg-4 transition-transform duration-200 ease-(--ease-out-quint)', !expanded && '-rotate-90', fadeLabel(collapsed))} aria-hidden="true" />}
                   </button>
                   {expandable && (
-                    <div id={`menu-${group.id}`} hidden={!expanded} className={cn('relative ml-[17px] mt-px space-y-px pb-1 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line-strong', collapsed && 'md:hidden')}>
+                    <div id={`menu-${group.id}`} inert={!(expanded && (!collapsed || mobileMenu))} aria-hidden={!(expanded && (!collapsed || mobileMenu)) || undefined}
+                      className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-(--ease-in-out-quart) motion-reduce:transition-none',
+                        expanded && (!collapsed || mobileMenu) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+                    <div className="min-h-0 overflow-hidden">
+                    <div className="relative ml-[17px] mt-px space-y-px pb-1 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line-strong">
                       {group.children.map((child) => {
                         const selected = active && route.subpage === child.id;
                         return (
                           <button key={child.id} type="button" aria-current={selected ? 'page' : undefined} onClick={() => openPage(group.id, child.id)}
                             className={cn(navRowClass, 'h-7 px-2',
                               selected ? 'font-medium text-fg' : 'text-fg-3 hover:bg-surface-3 hover:text-fg')}>
-                            {selected && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
+                            {selected && (!collapsed || mobileMenu) && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
                               : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }}
                                 className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />)}
                             {selected && <span className="absolute -left-3 top-1/2 h-3.5 w-px -translate-y-1/2 bg-accent" aria-hidden="true" />}
@@ -255,6 +260,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           </button>
                         );
                       })}
+                    </div>
+                    </div>
                     </div>
                   )}
                 </div>
@@ -272,8 +279,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button key={label} type="button" title={collapsed ? label : undefined} aria-label={label} onClick={() => {
               setMobileMenu(false);
               action();
-            }} className={cn(navRowClass, 'text-fg-3 hover:bg-surface-3 hover:text-fg', collapsed && 'md:justify-center md:px-0')}>
-              <Icon className="size-4 shrink-0" weight="regular" aria-hidden="true" /><span className={cn('truncate', collapsed && 'md:hidden')}>{label}</span>
+            }} className={cn(navRowClass, 'px-2.5 text-fg-3 hover:bg-surface-3 hover:text-fg')}>
+              <Icon className="size-4 shrink-0" weight="regular" aria-hidden="true" /><span className={cn('truncate', fadeLabel(collapsed))}>{label}</span>
             </button>
           ))}
         </div>
