@@ -31,7 +31,7 @@ function PaymentSummaryRow({ label, children }: { label: string; children: React
   </div>;
 }
 
-function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClose: () => void }) {
+export function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClose: () => void }) {
   const { data, recordCustomerReceipt } = useErp();
   const update = useEntryUpdate();
   const fields = edit && update.editor('customerReceipts', edit.id);

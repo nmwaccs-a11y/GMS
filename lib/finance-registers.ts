@@ -69,9 +69,16 @@ export function applyAccountSetup(data: ErpSeedData, input: AccountSetup, id: st
 export type CashbookEntry = NonNullable<JournalEntry['cashbook']>;
 export type CashbookInput = CashbookEntry & { date: string; amount: number; editId?: string };
 
+/** Capital, loan and other balance-sheet accounts money can come from or go to (control accounts excluded). */
+export function fundingAccounts(accounts: AccountHead[]) {
+  return accounts.filter(account => (account.type === 'Equity' && account.code !== '3090') ||
+    (account.type === 'Liability' && !['2010', '2025', '2110', '2190', '2200'].includes(account.code)));
+}
+
+/** Accounts a cash/bank entry can post against: receipts come from funding accounts, payments go to expenses or funding accounts. */
 export function cashbookOffsets(accounts: AccountHead[], kind: CashbookEntry['kind']) {
-  return accounts.filter(account => kind === 'payment' ? account.type === 'Expense'
-    : (account.type === 'Equity' && account.code !== '3090') || (account.type === 'Liability' && !['2010', '2025', '2110', '2190', '2200'].includes(account.code)));
+  const funding = fundingAccounts(accounts);
+  return kind === 'payment' ? [...accounts.filter(account => account.type === 'Expense'), ...funding] : funding;
 }
 
 export function applyCashbookEntry(data: ErpSeedData, input: CashbookInput, id: string, today: string) {
@@ -99,7 +106,8 @@ export function applyCashbookEntry(data: ErpSeedData, input: CashbookInput, id: 
   if (existing && (existing.reversesEntryId || data.journalEntries.some(entry => entry.reversesEntryId === existing.id))) {
     throw new Error('Choose the active replacement entry to make a further correction.');
   }
-  const sourceRef = documentNumber(kind === 'payment' ? 'EXP' : 'CBR', date,
+  const isExpense = kind === 'payment' && offset.type === 'Expense';
+  const sourceRef = documentNumber(isExpense ? 'EXP' : kind === 'payment' ? 'CBP' : 'CBR', date,
     [...data.expenses.map(expense => expense.voucherNo), ...data.journalEntries.map(entry => entry.sourceRef)]);
   let current = data;
   if (existing) {
@@ -113,11 +121,11 @@ export function applyCashbookEntry(data: ErpSeedData, input: CashbookInput, id: 
   const journal: JournalEntry = {
     id, date, sourceRef, relatedRef: existing?.sourceRef, description: memo, lines,
     entryNo: documentNumber('JV', date, current.journalEntries.map(entry => entry.entryNo)),
-    category: kind === 'payment' ? 'expense' : 'receipt', cashbook: { kind, cashCode, offsetCode, memo },
+    category: isExpense ? 'expense' : kind === 'payment' ? 'adjustment' : 'receipt', cashbook: { kind, cashCode, offsetCode, memo },
   };
   const expense = { id, voucherNo: sourceRef, date, category: offset.name,
     description: memo, amount, paymentStatus: 'paid' as const };
-  return appendJournal({ ...current, expenses: kind === 'payment' ? [expense, ...current.expenses] : current.expenses }, journal);
+  return appendJournal({ ...current, expenses: isExpense ? [expense, ...current.expenses] : current.expenses }, journal);
 }
 
 export function cashbookDay(data: ErpSeedData, date: string, codes: string[]) {
@@ -135,4 +143,43 @@ export function cashbookDay(data: ErpSeedData, date: string, codes: string[]) {
   const received = money(rows.reduce((sum, row) => sum + row.received, 0));
   const paid = money(rows.reduce((sum, row) => sum + row.paid, 0));
   return { opening, received, paid, closing: money(opening + received - paid), rows };
+}
+
+export type MoneyEntryType = 'expense' | 'receipt' | 'payment' | 'transfer';
+export type MoneyEntry = {
+  journal: JournalEntry; type: MoneyEntryType; reversal: boolean; reversed: boolean;
+  /** Cash and bank accounts the money moved through. */
+  via: string;
+  /** The other side: expense head, customer, supplier, or funding account. */
+  counterpart: string;
+  moneyIn: number; moneyOut: number;
+};
+
+/** Every posting that moved cash or bank money between two dates, classified as an expense, receipt, payment or transfer. */
+export function moneyEntries(data: ErpSeedData, start: string, end: string): MoneyEntry[] {
+  const funds = new Map(data.accounts.filter(account => cashbookKind(account)).map(account => [account.code, account]));
+  const types = new Map(data.accounts.map(account => [account.code, account.type]));
+  const reversed = new Set(data.journalEntries.flatMap(entry => entry.reversesEntryId ? [entry.reversesEntryId] : []));
+  const byId = new Map(data.journalEntries.map(entry => [entry.id, entry]));
+  return data.journalEntries.flatMap(journal => {
+    if (journal.date < start || journal.date > end) return [];
+    const cash = journal.lines.filter(line => funds.has(line.accountCode));
+    if (!cash.length) return [];
+    const others = journal.lines.filter(line => !funds.has(line.accountCode));
+    const moneyIn = money(cash.reduce((sum, line) => sum + line.debit - line.credit, 0));
+    const net = Math.max(moneyIn, 0);
+    const out = Math.max(-moneyIn, 0);
+    const original = journal.reversesEntryId ? byId.get(journal.reversesEntryId) : undefined;
+    const source = original ?? journal;
+    const expense = source.lines.some(line => types.get(line.accountCode) === 'Expense' && !funds.has(line.accountCode));
+    const type: MoneyEntryType = !others.length ? 'transfer' : expense ? 'expense'
+      : (original ? -moneyIn : moneyIn) > 0 ? 'receipt' : 'payment';
+    const party = data.dealers.find(dealer => dealer.id === source.dealerId)?.name ??
+      data.suppliers.find(supplier => supplier.id === source.supplierId)?.name;
+    return [{ journal, type, reversal: Boolean(original), reversed: reversed.has(journal.id),
+      via: [...new Set(cash.map(line => funds.get(line.accountCode)!.name))].join(', '),
+      counterpart: party ?? ([...new Set(others.map(line => line.accountName))].join(', ') || 'Transfer between accounts'),
+      moneyIn: net, moneyOut: out }];
+  }).sort((a, b) => b.journal.date.localeCompare(a.journal.date) ||
+    b.journal.entryNo.localeCompare(a.journal.entryNo, undefined, { numeric: true }));
 }

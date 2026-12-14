@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createInitialSeedData } from './erp-seed';
-import { applyAccountSetup, applyCashbookEntry, cashbookDay } from './finance-registers';
+import { applyAccountSetup, applyCashbookEntry, cashbookDay, cashbookOffsets, fundingAccounts, moneyEntries } from './finance-registers';
 
 test('cashbook corrections reverse the original journal and post a replacement', () => {
   let data = createInitialSeedData();
@@ -35,4 +35,28 @@ test('cashbook corrections reverse the original journal and post a replacement',
   assert.equal(cashbookDay(receipt, today, ['1010']).closing, before.closing + 120);
   const renamed = applyAccountSetup(receipt, { kind: 'account', editCode: expenseCode, categoryId: 'workshop', name: 'Workshop tools' }, 'unused');
   assert.equal(renamed.journalEntries.find(journal => journal.id === entry.id)?.lines[0].accountName, 'Workshop tools');
+});
+
+test('money register classifies expenses, receipts, payments and corrections', () => {
+  const today = '2026-12-08';
+  let data = createInitialSeedData();
+  const rent = data.accounts.find(account => account.type === 'Expense')!;
+  data = applyAccountSetup(data, { kind: 'account', categoryId: 'type-Liability', name: 'Bank loan' }, 'unused');
+  const loan = fundingAccounts(data.accounts).find(account => account.name === 'Bank loan')!;
+  assert.ok(cashbookOffsets(data.accounts, 'payment').some(account => account.code === loan.code));
+  data = applyCashbookEntry(data, { kind: 'payment', cashCode: '1020', offsetCode: rent.code, memo: 'Rent', date: today, amount: 5000 }, 'm-exp', today);
+  data = applyCashbookEntry(data, { kind: 'receipt', cashCode: '1010', offsetCode: '3010', memo: 'Capital', date: today, amount: 900 }, 'm-rec', today);
+  const expenses = data.expenses.length;
+  data = applyCashbookEntry(data, { kind: 'payment', cashCode: '1020', offsetCode: loan.code, memo: 'Loan instalment', date: today, amount: 1200 }, 'm-pay', today);
+  assert.equal(data.expenses.length, expenses, 'a loan repayment is not an expense');
+  assert.match(data.journalEntries[0].sourceRef, /^CBP-/);
+  data = applyCashbookEntry(data, { kind: 'payment', cashCode: '1020', offsetCode: rent.code, memo: 'Rent corrected', date: today, amount: 4500, editId: 'm-exp' }, 'm-exp2', today);
+  const rows = moneyEntries(data, today, today).filter(row => row.journal.id.startsWith('m-'));
+  const byId = (id: string) => rows.find(row => row.journal.id === id)!;
+  assert.deepEqual([byId('m-exp').type, byId('m-exp').moneyOut, byId('m-exp').reversed], ['expense', 5000, true]);
+  assert.deepEqual([byId('m-exp2-rev').type, byId('m-exp2-rev').moneyIn, byId('m-exp2-rev').reversal], ['expense', 5000, true]);
+  assert.deepEqual([byId('m-exp2').type, byId('m-exp2').moneyOut], ['expense', 4500]);
+  assert.deepEqual([byId('m-rec').type, byId('m-rec').moneyIn, byId('m-rec').via], ['receipt', 900, 'Cash in Hand — Factory Counter']);
+  assert.deepEqual([byId('m-pay').type, byId('m-pay').counterpart], ['payment', loan.name]);
+  assert.equal(moneyEntries(data, '2026-12-09', '2026-12-31').filter(row => row.journal.id.startsWith('m-')).length, 0);
 });

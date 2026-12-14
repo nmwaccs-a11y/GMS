@@ -929,7 +929,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       ? applyCashbookEntry(previous, input, id, today) : applyAccountSetup(previous, input, id);
     try {
       setData(apply(currentData.current));
-      showToast('amount' in input ? 'Cashbook entry saved' : input.kind === 'category' ? 'Category saved' : 'Account saved');
+      showToast('amount' in input ? 'Entry posted' : input.kind === 'category' ? 'Category saved' : 'Account saved');
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The finance entry could not be saved.' };
     }

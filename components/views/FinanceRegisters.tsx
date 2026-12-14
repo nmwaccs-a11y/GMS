@@ -1,16 +1,14 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { ArrowDownLeft, ArrowUpRight, FolderPlus, Pencil, Plus, Wallet } from '@/components/ui/icons';
+import { FolderPlus, Pencil, Plus, Wallet } from '@/components/ui/icons';
 import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { formatPayRate } from '@/lib/employee-records';
-import { factoryDate } from '@/lib/procurement';
-import { ACCOUNT_TYPES, accountCategories, accountCategoryId, canManageFinance, cashbookDay, cashbookKind,
-  cashbookOffsets, type AccountSetup } from '@/lib/finance-registers';
-import type { AccountCategory, AccountHead, JournalEntry } from '@/lib/erp-types';
+import { ACCOUNT_TYPES, accountCategories, accountCategoryId, canManageFinance, type AccountSetup } from '@/lib/finance-registers';
+import type { AccountCategory, AccountHead } from '@/lib/erp-types';
 import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
 
 type AccountDialogState = { kind: 'category'; category?: AccountCategory } |
@@ -124,132 +122,6 @@ function AccountDialog({ form, close }: { form: AccountDialogState; close: () =>
           {!account && category?.type === 'Asset' && <SearchableDropdown aria-label="Cashbook account type" value={liquidity}
             onChange={setLiquidity} options={[{ value: '', label: 'Regular asset account' }, { value: 'cash', label: 'Cash account' }, { value: 'bank', label: 'Bank account' }]} />}
         </>}
-    </PayrollFormSection>
-  </PayrollConfigDialog>;
-}
-
-export function CashbookView() {
-  const { data, role } = useErp();
-  const today = factoryDate();
-  const [date, setDate] = useState(today);
-  const [accountCode, setAccount] = useState('');
-  const [query, setQuery] = useState('');
-  const [form, setForm] = useState<{ kind: 'receipt' | 'payment'; journal?: JournalEntry } | null>(null);
-  const canManage = canManageFinance(role);
-  const funds = data.accounts.filter(account => cashbookKind(account));
-  const day = cashbookDay(data, date, accountCode ? [accountCode] : funds.map(account => account.code));
-  const search = query.trim().toLowerCase();
-  const rows = day.rows.filter(({ journal, accounts }) => [journal.sourceRef, journal.description, accounts]
-    .some(field => field.toLowerCase().includes(search)));
-
-  return <div className="space-y-5">
-    <PageHeader title="Cashbook" subtitle="Review daily cash and bank movements and record operating expenses."
-      actions={canManage && <>
-        <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'receipt' })}><ArrowDownLeft className="size-4" /> Record funding receipt</button>
-        <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'payment' })}><Plus className="size-4" /> Record expense</button>
-      </>} />
-    <Card className="flex flex-wrap items-end gap-3 p-4">
-      <label className="space-y-1 text-sm font-medium">Ledger date
-        <input type="date" className={inputClass} value={date} max={today}
-          onChange={event => { if (event.target.value && event.target.value <= today) setDate(event.target.value); }} />
-      </label>
-      <button type="button" className={secondaryBtnClass} onClick={() => setDate(today)}>Today</button>
-      <SearchableDropdown className="w-full sm:w-64" aria-label="Cash or bank account" value={accountCode} onChange={setAccount}
-        options={[{ value: '', label: 'All cash and bank accounts' }, ...funds.map(account => ({ value: account.code, label: account.name }))]} />
-      <input type="search" aria-label="Search cashbook entries" placeholder="Search reference or description" value={query}
-        onChange={event => setQuery(event.target.value)} className={inputClass + ' sm:ml-auto sm:max-w-xs'} />
-    </Card>
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {([
-        ['Opening balance', day.opening, ''], ['Received', day.received, 'text-[var(--erp-success)]'],
-        ['Paid', day.paid, 'text-[var(--erp-danger)]'], ['Closing balance', day.closing, ''],
-      ] as const).map(([label, amount, color]) => <Card key={label} className="p-4">
-        <h2 className="text-sm text-[var(--erp-chart-caption)]">{label}</h2>
-        <p className={'mt-1 text-lg font-semibold tabular-nums ' + color}>{formatPayRate(amount)}</p>
-      </Card>)}
-    </div>
-    <Card className="overflow-hidden">
-      {rows.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-        <thead className="bg-[var(--field-surface-muted)] text-[var(--erp-chart-caption)]"><tr>
-          {['Reference', 'Description', 'Cash or bank account', 'Received', 'Paid', 'Actions'].map(label =>
-            <th key={label} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{label}</th>)}
-        </tr></thead>
-        <tbody className="divide-y divide-[var(--erp-card-border)]">
-          {rows.map(({ journal, accounts, received, paid }) => <tr key={journal.id}>
-            <th scope="row" className="whitespace-nowrap px-4 py-3 font-medium">{journal.sourceRef}</th>
-            <td className="px-4 py-3">{journal.description}</td><td className="px-4 py-3">{accounts}</td>
-            <td className="whitespace-nowrap px-4 py-3 tabular-nums">{received ? formatPayRate(received) : '—'}</td>
-            <td className="whitespace-nowrap px-4 py-3 tabular-nums">{paid ? formatPayRate(paid) : '—'}</td>
-            <td className="px-4 py-3">{canManage && journal.cashbook && !data.journalEntries.some(entry => entry.reversesEntryId === journal.id) && <div className="flex justify-end">
-              <IconAction icon={Pencil} label={`Edit entry ${journal.sourceRef}`} hint="Edit cashbook entry" className="hover:bg-[var(--accent-soft)]"
-                onClick={() => setForm({ kind: journal.cashbook!.kind, journal })} />
-            </div>}</td>
-          </tr>)}
-        </tbody>
-      </table></div> : <EmptyState title={search ? 'No matching entries' : 'No cashbook entries for this date'}
-        description={search ? 'Try another reference or description.' : 'The opening balance carries forward to the closing balance.'} />}
-    </Card>
-    {form && canManage && <CashbookDialog kind={form.kind} journal={form.journal} initialDate={date}
-      initialAccount={accountCode} close={() => setForm(null)} />}
-  </div>;
-}
-
-function CashbookDialog({ kind, journal, initialDate, initialAccount, close }: {
-  kind: 'receipt' | 'payment'; journal?: JournalEntry; initialDate: string; initialAccount: string; close: () => void;
-}) {
-  const { data, saveFinanceEntry } = useErp();
-  const id = useId();
-  const funds = data.accounts.filter(account => cashbookKind(account));
-  const offsets = cashbookOffsets(data.accounts, kind);
-  const [cashCode, setCash] = useState(journal?.cashbook?.cashCode ?? (initialAccount || funds[0]?.code || ''));
-  const [offsetCode, setOffset] = useState(journal?.cashbook?.offsetCode ?? '');
-  const [date, setDate] = useState(journal?.date ?? initialDate);
-  const [memo, setMemo] = useState(journal?.cashbook?.memo ?? '');
-  const [amount, setAmount] = useState(journal ? String(journal.lines.reduce((sum, line) => sum + line.debit, 0)) : '');
-  const [error, setError] = useState('');
-  const fund = funds.find(account => account.code === cashCode);
-  const offset = offsets.find(account => account.code === offsetCode);
-  const payment = kind === 'payment';
-  const projected = fund && date ? cashbookDay(data, date, [fund.code]).closing +
-    (journal && journal.date <= date ? journal.lines.filter(line => line.accountCode === fund.code)
-      .reduce((sum, line) => sum - line.debit + line.credit, 0) : 0) + (payment ? -1 : 1) * (Number(amount) || 0) : undefined;
-
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const result = saveFinanceEntry({ kind, cashCode, offsetCode, date, amount: Number(amount), memo, editId: journal?.id });
-    if (result) setError(result.error); else close();
-  }
-
-  return <PayrollConfigDialog formId={id} title={journal ? 'Correct cashbook entry' : payment ? 'Record expense' : 'Record funding receipt'}
-    subtitle={journal?.sourceRef} saveLabel={journal ? 'Update entry' : 'Post entry'} error={error} onClose={close} onSubmit={save}
-    preview={<PayrollPreview title="Posting preview">
-      <p className="text-2xl font-semibold tabular-nums">{amount ? formatPayRate(Number(amount)) : '—'}</p>
-      <dl className="mt-3 divide-y divide-[var(--erp-card-border)]">
-        <PayrollPreviewRow label="Debit">{(payment ? offset : fund)?.name ?? '—'}</PayrollPreviewRow>
-        <PayrollPreviewRow label="Credit">{(payment ? fund : offset)?.name ?? '—'}</PayrollPreviewRow>
-        <PayrollPreviewRow label="Projected closing">{projected === undefined ? '—' : formatPayRate(projected)}</PayrollPreviewRow>
-      </dl>
-      <p className="mt-3 text-sm text-[var(--erp-chart-caption)]">{payment
-        ? 'Posts the expense to Profit & Loss and adjusts the selected cash or bank account.'
-        : 'Use for capital or funding receipts. Record customer collections in Customer Payments.'}</p>
-    </PayrollPreview>}>
-    <PayrollFormSection title={payment ? 'Expense details' : 'Receipt details'} icon={payment ? ArrowUpRight : ArrowDownLeft}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 text-sm font-medium">Date
-          <input type="date" value={date} max={factoryDate()} onChange={event => setDate(event.target.value)} className={inputClass} required />
-        </label>
-        <label className="block space-y-1 text-sm font-medium">Amount (PKR)
-          <input type="number" min="0.01" step="0.01" value={amount} onChange={event => setAmount(event.target.value)} className={inputClass} required />
-        </label>
-      </div>
-      <SearchableDropdown aria-label="Cash or bank account" value={cashCode} onChange={setCash} placeholder="Choose cash or bank account"
-        options={funds.map(account => ({ value: account.code, label: account.name }))} />
-      <SearchableDropdown aria-label={payment ? 'Expense account' : 'Funding account'} value={offsetCode} onChange={setOffset}
-        placeholder={payment ? 'Choose expense account' : 'Choose funding account'}
-        options={offsets.map(account => ({ value: account.code, label: account.name }))} />
-      <label className="block space-y-1 text-sm font-medium">Description
-        <textarea value={memo} onChange={event => setMemo(event.target.value)} className={inputClass} rows={3} required />
-      </label>
     </PayrollFormSection>
   </PayrollConfigDialog>;
 }

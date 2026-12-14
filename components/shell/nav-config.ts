@@ -127,7 +127,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     icon: Wallet,
     defaultSubpage: 'expenses',
     children: [
-      { id: 'expenses', label: 'Cashbook', description: 'Daily cash and bank balances, receipts, and expenses' },
+      { id: 'expenses', label: 'Money in & out', description: 'Record expenses, money received and payments made' },
       { id: 'parchi', label: 'Parchi register', description: 'Payment slips issued to or received from customers and suppliers, with settlements' },
       { id: 'payments', label: 'Payments', description: 'Supplier and Thursday theka payroll reconciliation' },
       { id: 'general_ledger', label: 'General ledger', description: 'Auto-posted double-entry journals' },

@@ -1,7 +1,8 @@
 'use client';
 
 import { ParchiRegister, ParchiReport } from './ParchiView';
-import { AccountsView, CashbookView } from './FinanceRegisters';
+import { AccountsView } from './FinanceRegisters';
+import { MoneyEntriesView } from './MoneyEntriesView';
 import { EditRegisterButton } from './EditRegisterButton';
 
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -53,7 +54,7 @@ export function FinanceView() {
   const [agingDate, setAgingDate] = useState('');
 
   if (route.subpage === 'accounts') return <AccountsView />;
-  if (route.subpage === 'expenses') return <CashbookView />;
+  if (route.subpage === 'expenses') return <MoneyEntriesView />;
   if (route.subpage === 'parchi') return <ParchiRegister key={(route.selectedId ?? '') + (route.filter ?? '')} />;
   if (route.subpage === 'parchi_report') return <ParchiReport />;
 
