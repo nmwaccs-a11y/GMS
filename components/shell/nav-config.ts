@@ -43,21 +43,6 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     children: [],
   },
   {
-    id: 'master_data',
-    label: 'Master data',
-    icon: Database,
-    defaultSubpage: 'customers_dealers',
-    children: [
-      { id: 'customers_dealers', label: 'Customers', description: 'Add and edit dealers and customers, codes, credit terms and opening balances' },
-      { id: 'suppliers', label: 'Suppliers', description: 'Add and edit suppliers, codes, payment terms, bank details and opening balances' },
-      { id: 'items', label: 'Items', description: 'Materials, motors, fans and scrap, with item codes and opening stock' },
-      { id: 'boms', label: 'Product recipes', description: 'Bill of materials (BOM) for winding motors and assembling fans' },
-      { id: 'units_categories', label: 'Units & categories', description: 'kg, pcs, unit, set definitions and item groups' },
-      { id: 'employees', label: 'Employees', description: 'Worker directory and role-protected profiles' },
-      { id: 'accounts', label: 'Chart of accounts', description: 'Account codes and live ledger balances' },
-    ],
-  },
-  {
     id: 'purchasing',
     label: 'Purchasing',
     icon: Truck,
@@ -153,6 +138,21 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'receivables_payables', label: 'Customer & supplier aging', description: 'Outstanding dealer balances, supplier bills and aging', hidden: true, parent: 'party_reports' },
       { id: 'parchi_report', label: 'Parchi report', description: 'Outstanding, overdue and settled parchis, aging and by party', hidden: true, parent: 'party_reports' },
       { id: 'inventory_valuation', label: 'Stock value', description: 'Current value of materials, motors, fans, and scrap', hidden: true, parent: 'inventory_reports' },
+    ],
+  },
+  {
+    id: 'master_data',
+    label: 'Master data',
+    icon: Database,
+    defaultSubpage: 'customers_dealers',
+    children: [
+      { id: 'customers_dealers', label: 'Customers', description: 'Add and edit dealers and customers, codes, credit terms and opening balances' },
+      { id: 'suppliers', label: 'Suppliers', description: 'Add and edit suppliers, codes, payment terms, bank details and opening balances' },
+      { id: 'items', label: 'Items', description: 'Materials, motors, fans and scrap, with item codes and opening stock' },
+      { id: 'boms', label: 'Product recipes', description: 'Bill of materials (BOM) for winding motors and assembling fans' },
+      { id: 'units_categories', label: 'Units & categories', description: 'kg, pcs, unit, set definitions and item groups' },
+      { id: 'employees', label: 'Employees', description: 'Worker directory and role-protected profiles' },
+      { id: 'accounts', label: 'Chart of accounts', description: 'Account codes and live ledger balances' },
     ],
   },
   {

@@ -45,6 +45,11 @@ function ErrorNote({ message }: { message: string }) {
   );
 }
 
+/** A fresh sign-in always opens on the dashboard, not on whatever page the address still names. */
+function openDashboard() {
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
 const signInMessage = (message: string) =>
   /invalid login credentials/i.test(message) ? 'The email or password is wrong.'
     : /banned/i.test(message) ? 'This account has been turned off. Ask the owner to turn it back on.'
@@ -76,8 +81,8 @@ export function LoginScreen() {
     setBusy(true);
     setError('');
     const { error: signInError } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (signInError) setError(signInMessage(signInError.message));
+    if (signInError) { setBusy(false); setError(signInMessage(signInError.message)); return; }
+    openDashboard();
   }
 
   async function createOwner(event: React.FormEvent) {
@@ -94,6 +99,7 @@ export function LoginScreen() {
       if (!response.ok) throw new Error(payload.error || 'The owner account could not be created.');
       const { error: signInError } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
       if (signInError) throw new Error(signInMessage(signInError.message));
+      openDashboard();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The owner account could not be created.');
       setBusy(false);

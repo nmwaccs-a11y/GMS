@@ -266,6 +266,11 @@ export function DashboardView() {
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <ActivityHeatmap rangeKey={rangeKey} months={activityMonths(data, postedRuns, range, permissions.canViewAccountsCogs)}
+          canSeeSales={permissions.canViewAccountsCogs} previous={{ sales: priorPnl.netSales, production: priorOutput }} onOpenSales={salesAction} />
+        <ProductionChart key={`production-${rangeKey}`} production={production} onOpen={productionAction} />
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-labelledby="attention-title" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
             <h2 id="attention-title" className="text-[13px] font-semibold">Needs attention</h2>
@@ -316,11 +321,6 @@ export function DashboardView() {
             ))}
           </ul>
         </section>
-      </div>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <ActivityHeatmap rangeKey={rangeKey} months={activityMonths(data, postedRuns, range, permissions.canViewAccountsCogs)}
-          canSeeSales={permissions.canViewAccountsCogs} previous={{ sales: priorPnl.netSales, production: priorOutput }} onOpenSales={salesAction} />
-        <ProductionChart key={`production-${rangeKey}`} production={production} onOpen={productionAction} />
       </div>
 
     </div>

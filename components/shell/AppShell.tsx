@@ -217,7 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-3">
+        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-3 pt-3">
 
           <nav aria-label="Primary navigation" className="space-y-px"><LayoutGroup id="factory-sidebar">
             {navigation.map((group) => {
