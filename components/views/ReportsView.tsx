@@ -501,12 +501,12 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
   const details = (text: string) => text.split(' · ').map((part, index) => <span key={index}>
     {index > 0 && <span className="text-fg-4"> · </span>}<span className={cn(index > 0 && 'whitespace-nowrap')}>{part}</span>
   </span>);
-  const th = 'border border-line-strong px-3 py-2.5 text-[11.5px] font-medium uppercase tracking-[0.04em] text-fg-3 print:border-[#9ca3af] print:px-2';
-  const td = 'border border-line-strong px-3 py-2.5 align-top print:border-[#9ca3af] print:px-2 print:py-2';
+  const th = 'border border-line-strong px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-fg-3 print:border-[#9ca3af] print:px-1.5 print:py-1 print:text-[9.5px]';
+  const td = 'border border-line-strong px-2.5 py-1 align-top leading-5 print:border-[#9ca3af] print:px-1.5 print:py-0.5 print:leading-4';
 
   return (
     <article aria-label={'Ledger of ' + record.name}
-      className="mx-auto max-w-[900px] rounded-xl border border-edge bg-surface px-5 py-7 shadow-(--erp-card-shadow) sm:px-10 sm:py-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
+      className="rounded-xl border border-edge bg-surface px-4 py-5 shadow-(--erp-card-shadow) sm:px-7 sm:py-7 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-[15px] font-semibold text-fg">{company.name}</p>
@@ -518,7 +518,7 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
         </div>
       </header>
 
-      <div className="mt-8 grid gap-6 border-y border-line py-5 sm:grid-cols-[1fr_auto]">
+      <div className="mt-5 grid gap-4 border-y border-line py-4 sm:grid-cols-[1fr_auto]">
         <div className="min-w-0">
           <p className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-fg-3">{party.kind === 'customer' ? 'Customer' : 'Supplier'}</p>
           <p className="mt-1 text-[16px] font-semibold text-fg">{record.name}</p>
@@ -535,8 +535,8 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
         </dl>
       </div>
 
-      <div className="-mx-5 mt-6 overflow-x-auto px-5 pb-px sm:mx-0 sm:px-0">
-        <table className="w-full min-w-[680px] border-collapse border border-line-strong text-[13px] print:min-w-0 print:text-[11px]">
+      <div className="-mx-4 mt-4 overflow-x-auto px-4 pb-px sm:mx-0 sm:px-0">
+        <table className="w-full min-w-[680px] border-collapse border border-line-strong text-[12.5px] print:min-w-0 print:text-[10.5px]">
           <thead>
             <tr className="bg-surface-2 text-left print:bg-[#f3f4f6]">
               <th scope="col" className={cn(th, '')}>Date</th>
@@ -558,7 +558,7 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
             {ledger.lines.map(line => (
               <tr key={line.id} className="break-inside-avoid">
                 <td className={cn(td, 'whitespace-nowrap text-fg-2')}>{docDate(line.date)}</td>
-                <td className={cn(td, 'whitespace-nowrap font-mono text-[12px] text-fg-2')}>{line.reference}</td>
+                <td className={cn(td, 'whitespace-nowrap font-mono text-[11.5px] text-fg-2 print:text-[9.5px]')}>{line.reference}</td>
                 <td className={cn(td, 'w-full min-w-52 text-fg print:min-w-0')}>{details(line.details)}</td>
                 <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{amount(line.debit)}</td>
                 <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{amount(line.credit)}</td>
@@ -580,7 +580,7 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
         </table>
       </div>
 
-      <footer className="mt-6 flex flex-col gap-2 text-[12px] leading-5 text-fg-3 sm:flex-row sm:justify-between">
+      <footer className="mt-4 flex flex-col gap-2 text-[12px] leading-5 text-fg-3 sm:flex-row sm:justify-between">
         <p><span className="font-medium text-fg">Closing balance {formatPKR(Math.abs(ledger.closing))}{closingSide ? ' ' + closingSide : ''}.</span> {owes}</p>
         <p className="shrink-0">Amounts in PKR · Printed {docDate(today)}</p>
       </footer>
