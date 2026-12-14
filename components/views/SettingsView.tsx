@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Lock, RotateCcw } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
+import { useAuth } from '@/lib/auth';
+import { TeamMembers } from './TeamMembers';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import type { UserRole } from '@/lib/erp-types';
 import {
@@ -18,6 +20,7 @@ import {
 export function SettingsView() {
   const { data, route, role, setRole, resetDemoData, saveFactoryDetails, closeAccountingThrough,
     clearLedger, restoreClearedLedger, hasClearedLedgerBackup } = useErp();
+  const auth = useAuth();
   const details = data.factoryDetails ?? DEFAULT_FACTORY_DETAILS;
 
   const [plantName, setPlantName] = useState(details.name);
@@ -76,8 +79,11 @@ export function SettingsView() {
       <div className="space-y-5">
         <PageHeader
           title="Users & permissions"
-          subtitle="See what each role can view and which actions it can approve."
+          subtitle={auth.enabled
+            ? 'Add the people who sign in, choose their role, and see what each role can do.'
+            : 'See what each role can view and which actions it can approve.'}
         />
+        {auth.enabled && role === 'owner_admin' && <TeamMembers />}
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
@@ -88,7 +94,7 @@ export function SettingsView() {
                   <th className="py-3 px-4 font-medium">Wages &amp; Bank IBAN</th>
                   <th className="py-3 px-4 font-medium">Production Posting</th>
                   <th className="py-3 px-4 font-medium">COGS &amp; P&amp;L</th>
-                  <th className="py-3 px-5 font-medium text-right">Preview As</th>
+                  {!auth.enabled && <th className="py-3 px-5 font-medium text-right">Preview As</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line dark:divide-line">
@@ -107,7 +113,7 @@ export function SettingsView() {
                     </td>
                     <td className="py-3 px-4 text-xs">{r.prodApprove}</td>
                     <td className="py-3 px-4 text-xs">{r.cogsPnl}</td>
-                    <td className="py-3 px-5 text-right">
+                    {!auth.enabled && <td className="py-3 px-5 text-right">
                       {role === r.id ? (
                         <StatusLabel status="active" label="Active View" />
                       ) : (
@@ -119,7 +125,7 @@ export function SettingsView() {
                           Switch Role →
                         </button>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </tbody>

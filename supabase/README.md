@@ -96,7 +96,23 @@ The database design fixes 1–4 by deriving every balance from the ledgers. Open
 loaded as journal entries (accounts 3090/3091) and `opening_balance` stock movements. It fixes 5–6
 with Supabase Auth plus the access rules above.
 
-## Moving the app onto the database (not done yet)
+## Sign-in and team management (connected)
+
+The app signs people in with Supabase Auth, and the owner manages the team inside the ERP
+(Settings → Users & permissions). Nobody needs to open the Supabase dashboard to add users.
+
+- `app/api/setup` creates the first owner, once, and only for the email in `ERP_OWNER_EMAIL`.
+- `app/api/staff` and `app/api/staff/[userId]` let an active owner add users, change their name or
+  role, turn their login off or on (an Auth ban), reset their password, or remove them.
+- These routes use `SUPABASE_SECRET_KEY` on the server only. Migration `..._000900_staff_management`
+  adds `staff.email` and a trigger that always keeps at least one active owner.
+- Without the `NEXT_PUBLIC_SUPABASE_*` variables (local development) the app runs in demo mode with
+  the role switcher.
+
+Vercel variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+`SUPABASE_SECRET_KEY` (server-only, never `NEXT_PUBLIC_`), `ERP_OWNER_EMAIL`.
+
+## Moving the app's records onto the database (not done yet)
 
 1. Add `@supabase/supabase-js`, a sign-in screen, and read the role from `staff` instead of the role switcher.
 2. Move each posting engine in `lib/` (sales, receipts, GRN, production, payroll…) into a Postgres function. Each would write its document, stock movements and journal in one transaction, as `post_journal_entry()` does for journals. Roles such as the dispatch clerk can post but not read the ledger, so they must post through these functions.

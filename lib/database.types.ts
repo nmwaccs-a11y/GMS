@@ -2763,6 +2763,7 @@ export type Database = {
         Row: {
           active: boolean
           created_at: string
+          email: string
           full_name: string
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
@@ -2771,6 +2772,7 @@ export type Database = {
         Insert: {
           active?: boolean
           created_at?: string
+          email: string
           full_name: string
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
@@ -2778,6 +2780,7 @@ export type Database = {
         Update: {
           active?: boolean
           created_at?: string
+          email?: string
           full_name?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string

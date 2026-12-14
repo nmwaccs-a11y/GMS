@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ERP_NAVIGATION, sectionForPage } from '@/components/shell/nav-config';
+import { useAuth } from './auth';
 import {
   getRolePermissions,
   formatPKR,
@@ -206,7 +207,11 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     const url = window.location.pathname + window.location.search + hash;
     window.history.pushState(null, '', url);
   }, [route]);
-  const [role, setRole] = useState<UserRole>('owner_admin');
+  const auth = useAuth();
+  const [demoRole, setDemoRole] = useState<UserRole>('owner_admin');
+  // A signed-in staff member always works as the role the owner gave them; the switcher is demo-only.
+  const role = auth.profile?.role ?? demoRole;
+  const setRole = useCallback((next: UserRole) => { if (!auth.enabled) setDemoRole(next); }, [auth.enabled]);
   const [period, setPeriod] = useState<PeriodId>('nov_2026');
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>(REPORT_PERIODS.nov_2026);
   const [darkMode, setDarkMode] = useState(false);

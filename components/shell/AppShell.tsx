@@ -4,7 +4,7 @@ import { factoryDate } from '@/lib/procurement';
 import { parchiReminders } from '@/lib/parchi';
 import { REPORTS, reportById } from '@/lib/reports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, X } from '@/components/ui/icons';
+import { AlertCircle, ArrowLeft, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Users, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION, NAV_HEADINGS } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
@@ -13,6 +13,7 @@ import { FormDraftKeeper } from './FormDraftKeeper';
 import { cn } from '@/lib/utils';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
+import { useAuth } from '@/lib/auth';
 
 const ROLE_META: Record<UserRole, { name: string; title: string; initials: string }> = {
   owner_admin: { name: 'Tariq Mahmood', title: 'Owner / Admin', initials: 'TM' },
@@ -47,7 +48,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [panel, setPanel] = useState<'alerts' | null>(null);
-  const currentUser = ROLE_META[role];
+  const auth = useAuth();
+  const currentUser = auth.profile
+    ? { name: auth.profile.fullName, title: ROLE_META[role].title, initials: initialsOf(auth.profile.fullName) }
+    : ROLE_META[role];
   const permissions = getRolePermissions(role);
   const currentGroup = ERP_NAVIGATION.find((group) => group.id === route.section);
   const previousRoute = useRef<typeof route | null>(null);
@@ -387,7 +391,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </div>
-          <div className="shrink-0" onClickCapture={() => setPanel(null)}>
+          {auth.enabled ? <UserMenu name={currentUser.name} title={currentUser.title} initials={currentUser.initials}
+            email={auth.profile?.email ?? ''} onOpen={() => setPanel(null)} onSignOut={auth.signOut}
+            onManageTeam={role === 'owner_admin' ? () => openPage('settings', 'users_roles') : undefined} />
+          : <div className="shrink-0" onClickCapture={() => setPanel(null)}>
             <SearchableDropdown aria-label="Switch demo role" placeholder="Choose a demo role" value={role}
               onChange={value => setRole(value as UserRole)}
               options={Object.entries(ROLE_META).map(([value, user]) => ({ value, label: user.title, detail: user.name }))}
@@ -396,7 +403,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="grid size-6 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#7b7bea] to-accent text-[10px] font-semibold text-white">{currentUser.initials}</span>
                 <span className="hidden whitespace-nowrap text-[13px] font-medium xl:block">{currentUser.name}</span>
               </div>} />
-          </div>
+          </div>}
         </header>
 
         <main ref={workspace} id="workspace" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1360px] px-4 py-6 outline-none sm:px-8 sm:py-8">
@@ -416,6 +423,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {toast.detail && <div className="mt-0.5 text-[13px] text-white/70">{toast.detail}</div>}
           </div>
           <button type="button" onClick={dismissToast} aria-label="Dismiss message" className="grid size-6 shrink-0 place-items-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white"><X className="size-3.5" aria-hidden="true" /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
+}
+
+function UserMenu({ name, title, initials, email, onOpen, onSignOut, onManageTeam }: {
+  name: string; title: string; initials: string; email: string;
+  onOpen: () => void; onSignOut: () => Promise<void>; onManageTeam?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function away(event: PointerEvent) { if (!box.current?.contains(event.target as Node)) setOpen(false); }
+    function escape(event: KeyboardEvent) { if (event.key === 'Escape') setOpen(false); }
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  const itemClass = 'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-surface-3 disabled:opacity-60';
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button type="button" aria-label={`Account: ${name}`} aria-expanded={open} aria-haspopup="menu"
+        onClick={() => { onOpen(); setOpen(value => !value); }}
+        className="flex h-8 items-center gap-2 rounded-lg px-1 transition-colors hover:bg-surface-3 aria-expanded:bg-surface-3 sm:px-1.5">
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#7b7bea] to-accent text-[10px] font-semibold text-white">{initials}</span>
+        <span className="hidden max-w-40 truncate whitespace-nowrap text-[13px] font-medium xl:block">{name}</span>
+        <ChevronDown className="hidden size-3.5 text-fg-3 sm:block" aria-hidden="true" />
+      </button>
+      {open && (
+        <div role="menu" className={cn(panelClass, 'erp-search-popover absolute right-0 top-full z-40 mt-1.5 w-64 p-1.5')} style={{ transformOrigin: 'top right' }}>
+          <div className="px-2.5 pb-2 pt-1.5">
+            <div className="truncate text-[13px] font-semibold">{name}</div>
+            <div className="truncate text-xs text-fg-3">{email}</div>
+            <div className="mt-1 text-xs font-medium text-accent-ink">{title}</div>
+          </div>
+          <div className="my-1 h-px bg-line" />
+          {onManageTeam && <button type="button" role="menuitem" className={itemClass} onClick={() => { setOpen(false); onManageTeam(); }}>
+            <Users className="size-4 text-fg-3" aria-hidden="true" /> Manage team
+          </button>}
+          <button type="button" role="menuitem" disabled={signingOut} className={itemClass}
+            onClick={() => { setSigningOut(true); onSignOut().finally(() => setSigningOut(false)); }}>
+            <ArrowLeft className="size-4 text-fg-3" aria-hidden="true" /> {signingOut ? 'Signing out…' : 'Sign out'}
+          </button>
         </div>
       )}
     </div>

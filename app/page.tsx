@@ -2,6 +2,7 @@
 
 import { lazy, Suspense } from 'react';
 import { ErpProvider, useErp } from '@/lib/erp-store';
+import { AuthGate } from '@/lib/auth';
 import { AppShell } from '@/components/shell/AppShell';
 import { DashboardView } from '@/components/views/DashboardView';
 import { PAGE_VIEW } from '@/components/shell/nav-config';
@@ -47,11 +48,13 @@ function ErpRouter() {
 
 export default function HomePage() {
   return (
-    <ErpProvider>
-      <AppShell>
-        <ErpRouter />
-      </AppShell>
-      <SitemapWalkthroughModals />
-    </ErpProvider>
+    <AuthGate>
+      <ErpProvider>
+        <AppShell>
+          <ErpRouter />
+        </AppShell>
+        <SitemapWalkthroughModals />
+      </ErpProvider>
+    </AuthGate>
   );
 }
