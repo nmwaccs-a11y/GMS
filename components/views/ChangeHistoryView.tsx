@@ -8,6 +8,7 @@ import { useErp } from '@/lib/erp-store';
 import { supabase } from '@/lib/supabase-browser';
 import type { Tables } from '@/lib/database.types';
 import { cn } from '@/lib/utils';
+import { BusyLabel, ListSkeleton } from '@/components/ui/Loading';
 
 type Change = Tables<'erp_record_history'>;
 type Fields = Record<string, unknown>;
@@ -68,6 +69,7 @@ export function ChangeHistoryView() {
   const [collection, setCollection] = useState('all');
   const [action, setAction] = useState('all');
   const [open, setOpen] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const allowed = sharedLedger && role === 'owner_admin';
 
   const load = useCallback(async (before?: string) => {
@@ -108,7 +110,7 @@ export function ChangeHistoryView() {
       </div>
       <Card className="overflow-hidden">
         {error ? <p role="alert" className="p-5 text-[13px] text-danger">Could not load the history: {error}</p>
-          : !rows ? <p role="status" className="p-5 text-[13px] text-fg-3">Loading history…</p>
+          : !rows ? <ListSkeleton rows={8} label="Loading history…" />
             : !rows.length ? <p className="p-5 text-[13px] text-fg-3">No changes recorded yet.</p>
               : <ul className="divide-y divide-line">
                 {rows.map(change => {
@@ -149,7 +151,9 @@ export function ChangeHistoryView() {
                 })}
               </ul>}
       </Card>
-      {more && rows && <button type="button" className={secondaryBtnClass} onClick={() => load(rows[rows.length - 1].at)}>Show older changes</button>}
+      {more && rows && <button type="button" className={secondaryBtnClass} disabled={loadingMore}
+        onClick={() => { setLoadingMore(true); load(rows[rows.length - 1].at).finally(() => setLoadingMore(false)); }}>
+        <BusyLabel busy={loadingMore} idle="Show older changes" working="Loading…" /></button>}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { callStaffApi, supabase } from '@/lib/supabase-browser';
 import type { Tables } from '@/lib/database.types';
 import type { UserRole } from '@/lib/erp-types';
 import { cn } from '@/lib/utils';
+import { BusyLabel, ListSkeleton } from '@/components/ui/Loading';
 
 type Member = Tables<'staff'>;
 
@@ -88,7 +89,7 @@ export function TeamMembers() {
       </div>
       {notice && <p role="status" className="border-b border-line bg-success-soft px-5 py-2.5 text-[13px] text-success">{notice}</p>}
       {loadError ? <p role="alert" className="px-5 py-6 text-[13px] text-danger">Could not load the team: {loadError}</p>
-        : !members ? <p role="status" className="px-5 py-6 text-[13px] text-fg-3">Loading team…</p>
+        : !members ? <ListSkeleton rows={3} label="Loading team…" />
           : !members.length ? <EmptyState title="No team members yet" description="Add the people who should sign in." />
             : <div className="overflow-x-auto">
               <table className="w-full text-left text-[13px]">
@@ -158,7 +159,7 @@ function AddMemberDialog({ onClose, onDone }: { onClose: () => void; onDone: (me
     <Modal open onClose={onClose} title="Add user" subtitle="They sign in with this email and password. Give them the password yourself."
       footer={<div className="flex justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form="add-member" className={primaryBtnClass} disabled={busy}>{busy ? 'Adding…' : 'Add user'}</button>
+        <button type="submit" form="add-member" className={primaryBtnClass} disabled={busy}><BusyLabel busy={busy} idle="Add user" working="Adding…" /></button>
       </div>}>
       <form id="add-member" onSubmit={submit} className="space-y-3.5">
         <Field label="Full name"><input className={inputClass} value={fullName} onChange={event => setFullName(event.target.value)} required /></Field>
@@ -206,7 +207,7 @@ function EditMemberDialog({ member, isMe, onClose, onDone }: { member: Member; i
     <Modal open onClose={onClose} title={`Edit ${member.full_name}`} subtitle={member.email}
       footer={<div className="flex justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form="edit-member" className={primaryBtnClass} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+        <button type="submit" form="edit-member" className={primaryBtnClass} disabled={busy}><BusyLabel busy={busy} idle="Save changes" working="Saving…" /></button>
       </div>}>
       <form id="edit-member" onSubmit={submit} className="space-y-3.5">
         <Field label="Full name"><input className={inputClass} value={fullName} onChange={event => setFullName(event.target.value)} required /></Field>
@@ -247,7 +248,7 @@ function RemoveMemberDialog({ member, onClose, onDone }: { member: Member; onClo
     <Modal open onClose={onClose} title={`Remove ${member.full_name}?`} subtitle="Their login is deleted. To only block them for now, edit them and turn off Can sign in."
       footer={<div className="flex justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="button" className={cn(primaryBtnClass, 'bg-danger enabled:hover:bg-danger')} disabled={busy} onClick={remove}>{busy ? 'Removing…' : 'Remove user'}</button>
+        <button type="button" className={cn(primaryBtnClass, 'bg-danger enabled:hover:bg-danger')} disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></button>
       </div>}>
       <p className="text-[13px] text-fg-2">{member.email} · {roleLabel(member.role)}</p>
       <FieldError message={error} />

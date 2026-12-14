@@ -4,7 +4,7 @@ import { factoryDate } from '@/lib/procurement';
 import { parchiReminders } from '@/lib/parchi';
 import { REPORTS, reportById } from '@/lib/reports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Users, X } from '@/components/ui/icons';
+import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, LogOut, Search, Users, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION, NAV_HEADINGS } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useAuth } from '@/lib/auth';
+import { Spinner } from '@/components/ui/Loading';
 
 const ROLE_META: Record<UserRole, { name: string; title: string; initials: string }> = {
   owner_admin: { name: 'Tariq Mahmood', title: 'Owner / Admin', initials: 'TM' },
@@ -49,6 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [panel, setPanel] = useState<'alerts' | null>(null);
   const auth = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
   const currentUser = auth.profile
     ? { name: auth.profile.fullName, title: ROLE_META[role].title, initials: initialsOf(auth.profile.fullName) }
     : ROLE_META[role];
@@ -301,6 +303,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Icon className="size-4 shrink-0" weight="regular" aria-hidden="true" /><span className={cn('truncate', fadeLabel(collapsed))}>{label}</span>
             </button>
           ))}
+          {auth.enabled && (
+            <button type="button" title={collapsed ? 'Sign out' : undefined} aria-label="Sign out" disabled={signingOut}
+              onClick={() => { setSigningOut(true); auth.signOut().finally(() => setSigningOut(false)); }}
+              className={cn(navRowClass, 'px-2.5 text-fg-3 hover:bg-danger-soft hover:text-danger disabled:opacity-70')}>
+              {signingOut ? <Spinner /> : <LogOut className="size-4 shrink-0" weight="regular" aria-hidden="true" />}
+              <span className={cn('truncate', fadeLabel(collapsed))}>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -473,7 +483,7 @@ function UserMenu({ name, title, initials, email, onOpen, onSignOut, onManageTea
           </button>}
           <button type="button" role="menuitem" disabled={signingOut} className={itemClass}
             onClick={() => { setSigningOut(true); onSignOut().finally(() => setSigningOut(false)); }}>
-            <ArrowLeft className="size-4 text-fg-3" aria-hidden="true" /> {signingOut ? 'Signing out…' : 'Sign out'}
+            {signingOut ? <Spinner className="text-fg-3" /> : <LogOut className="size-4 text-fg-3" aria-hidden="true" />} {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
       )}
@@ -487,7 +497,9 @@ function SyncBadge({ status }: { status: 'loading' | 'saved' | 'saving' | 'offli
     <span role="status" title={status === 'offline' ? 'Changes are kept and saved when the connection returns.' : 'Saved to the shared database'}
       className={cn('hidden shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs sm:inline-flex',
         status === 'offline' ? 'bg-warning-soft text-warning' : 'text-fg-3')}>
-      <span aria-hidden="true" className={cn('size-1.5 rounded-full', status === 'offline' ? 'bg-warning' : status === 'saved' ? 'bg-success' : 'animate-pulse bg-accent')} />
+      {status === 'saving' || status === 'loading'
+        ? <Spinner className="size-3.5 text-accent" />
+        : <span aria-hidden="true" className={cn('size-1.5 rounded-full', status === 'offline' ? 'bg-warning' : 'bg-success')} />}
       {label}
     </span>
   );

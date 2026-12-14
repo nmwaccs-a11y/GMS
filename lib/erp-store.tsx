@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { ERP_NAVIGATION, sectionForPage } from '@/components/shell/nav-config';
 import { useAuth } from './auth';
 import { LiveLedger, type SyncStatus } from './erp-live';
+import { AppSkeleton } from '@/components/ui/Loading';
 import {
   getRolePermissions,
   formatPKR,
@@ -1032,11 +1033,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!ledgerReady) {
-    return (
-      <div role="status" className="grid min-h-dvh place-items-center px-6 text-center text-[13px] text-fg-3">
-        {syncStatus === 'offline' ? 'Cannot reach the database. Retrying…' : 'Loading the factory ledger…'}
-      </div>
-    );
+    return <AppSkeleton message={syncStatus === 'offline' ? 'Cannot reach the database. Retrying…' : undefined} />;
   }
 
   return (

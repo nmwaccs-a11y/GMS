@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseConfigured } from './supabase-browser';
 import type { UserRole } from './erp-types';
 import { LoginScreen, NoAccessScreen } from '@/components/auth/LoginScreen';
+import { AppSkeleton } from '@/components/ui/Loading';
 
 export type StaffProfile = { userId: string; email: string; fullName: string; role: UserRole; active: boolean };
 
@@ -77,7 +78,7 @@ function SupabaseGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (state.status === 'loading') {
-    return <div role="status" className="grid min-h-dvh place-items-center text-[13px] text-fg-3">Opening GMS Fans ERP…</div>;
+    return <AppSkeleton message="Signing you in…" />;
   }
   if (state.status === 'signed_out') return <LoginScreen />;
   if (state.status === 'no_access') return <NoAccessScreen email={state.email} onSignOut={signOut} />;

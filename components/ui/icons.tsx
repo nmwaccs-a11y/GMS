@@ -57,6 +57,8 @@ import {
   Recycle as PRecycle,
   Scales,
   SidebarSimple,
+  SignOut as PSignOut,
+  CircleNotch as PCircleNotch,
   SlidersHorizontal as PSlidersHorizontal,
   SquaresFour,
   Stack,
@@ -131,6 +133,7 @@ export const Lock = duo(PLock, 'Lock');
 export const Map = duo(MapTrifold, 'Map');
 export const MessageCircle = duo(ChatCircle, 'MessageCircle');
 export const Moon = duo(PMoon, 'Moon');
+export const LogOut = duo(PSignOut, 'LogOut');
 export const Package = duo(PPackage, 'Package');
 export const Printer = duo(PPrinter, 'Printer');
 export const Receipt = duo(PReceipt, 'Receipt');
@@ -149,6 +152,7 @@ export const PanelLeftOpen = duo(SidebarSimple, 'PanelLeftOpen');
 export const Pencil = duo(PencilSimple, 'Pencil');
 
 // Utility glyphs
+export const Loader = glyph(PCircleNotch, 'Loader');
 export const ArrowDownLeft = glyph(PArrowDownLeft, 'ArrowDownLeft');
 export const ArrowDownRight = glyph(PArrowDownRight, 'ArrowDownRight');
 export const ArrowLeft = glyph(PArrowLeft, 'ArrowLeft');

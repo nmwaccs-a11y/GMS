@@ -5,6 +5,7 @@ import { AlertCircle, Fan, Lock } from '@/components/ui/icons';
 import { inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { supabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
+import { Bone, BusyLabel } from '@/components/ui/Loading';
 
 type SetupStatus = { ready: boolean; needsSetup: boolean; error?: string };
 
@@ -99,6 +100,18 @@ export function LoginScreen() {
     }
   }
 
+  if (!setup) {
+    return (
+      <AuthFrame title="Sign in" subtitle="Use the email and password the owner gave you.">
+        <div role="status" className="space-y-3.5">
+          <span className="sr-only">Opening sign-in…</span>
+          {[0, 1].map(index => <div key={index} className="space-y-1.5"><Bone className="h-3.5 w-16" /><Bone className="h-9 w-full rounded-lg" /></div>)}
+          <Bone className="h-9 w-full rounded-lg" />
+        </div>
+      </AuthFrame>
+    );
+  }
+
   if (mode === 'setup') {
     return (
       <AuthFrame title="Create the owner account" subtitle="This is a one-time step. Use the owner email set up for this ERP. You can add the rest of the team from Settings once you are in.">
@@ -114,7 +127,7 @@ export function LoginScreen() {
             <span className="block text-xs text-fg-3">At least 8 characters.</span>
           </Field>
           <ErrorNote message={error} />
-          <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}>{busy ? 'Creating account…' : 'Create owner account'}</button>
+          <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}><BusyLabel busy={busy} idle="Create owner account" working="Creating account…" /></button>
           <button type="button" onClick={() => { setMode('sign_in'); setError(''); }} className={cn(secondaryBtnClass, 'w-full')}>I already have an account</button>
         </form>
       </AuthFrame>
@@ -132,20 +145,23 @@ export function LoginScreen() {
         </Field>
         <ErrorNote message={error} />
         {setup && !setup.ready && setup.error && <p className="text-xs leading-5 text-fg-3">{setup.error}</p>}
-        <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}><BusyLabel busy={busy} idle="Sign in" working="Signing in…" /></button>
         <p className="flex items-center gap-1.5 text-xs text-fg-3"><Lock className="size-3.5" aria-hidden="true" /> Forgot your password? Ask the owner to reset it.</p>
       </form>
     </AuthFrame>
   );
 }
 
-export function NoAccessScreen({ email, message, onSignOut, onRetry }: { email: string; message?: string; onSignOut: () => void; onRetry?: () => void }) {
+export function NoAccessScreen({ email, message, onSignOut, onRetry }: { email: string; message?: string; onSignOut: () => unknown; onRetry?: () => unknown }) {
+  const [busy, setBusy] = useState<'' | 'retry' | 'out'>('');
   return (
     <AuthFrame title={message ? 'Could not open the ERP' : 'No access yet'}
       subtitle={message ?? `${email || 'This account'} is not an active team member. Ask the owner to add you or turn your account back on.`}>
       <div className="flex gap-2">
-        {onRetry && <button type="button" onClick={onRetry} className={primaryBtnClass}>Try again</button>}
-        <button type="button" onClick={onSignOut} className={secondaryBtnClass}>Sign out</button>
+        {onRetry && <button type="button" onClick={() => { setBusy('retry'); Promise.resolve(onRetry()).finally(() => setBusy('')); }} disabled={!!busy} className={primaryBtnClass}>
+          <BusyLabel busy={busy === 'retry'} idle="Try again" working="Trying again…" /></button>}
+        <button type="button" onClick={() => { setBusy('out'); Promise.resolve(onSignOut()).finally(() => setBusy('')); }} disabled={!!busy} className={secondaryBtnClass}>
+          <BusyLabel busy={busy === 'out'} idle="Sign out" working="Signing out…" /></button>
       </div>
     </AuthFrame>
   );
