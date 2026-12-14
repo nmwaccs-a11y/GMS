@@ -4,7 +4,7 @@ import { createBlankLedger, createInitialSeedData } from './erp-seed';
 import { postedProfitAndLoss } from './posted-reports';
 import { applySale } from './sales';
 import { applyCashbookEntry } from './finance-registers';
-import { balanceSheet, monthsBetween, REPORT_CATEGORIES, REPORTS, reportById, reportCsv, runReport, type ReportContext } from './reports';
+import { balanceSheet, balanceSide, partyLedger, monthsBetween, REPORT_CATEGORIES, REPORTS, reportById, reportCsv, runReport, type ReportContext } from './reports';
 
 const today = '2026-12-13';
 const fy = (data = createInitialSeedData()): ReportContext => ({ data, start: '2026-07-01', end: today, today });
@@ -108,4 +108,35 @@ test('months and CSV helpers', () => {
   const csv = reportCsv({ stats: [], columns: [{ key: 'a', label: 'Name' }, { key: 'b', label: 'Amount', format: 'money' }],
     rows: [{ id: '1', values: { a: 'Lahore, "Main"', b: 1200.5 } }], totals: { b: 1200.5 } });
   assert.equal(csv, 'Name,Amount\n"Lahore, ""Main""",1200.5\nTotal,1200.5');
+});
+
+test('party ledger shows customer sales as debits, supplier bills as credits, with a running balance', () => {
+  const data = applySale(createInitialSeedData(), { kind: 'invoice', date: '2026-12-05', dealerId: 'dlr-lahore',
+    lines: [{ itemId: 'item-fan-56d', quantity: 2, unitPrice: 7450 }], discount: 0 }, 'ledger-sale').data;
+  const all = partyLedger(data, { kind: 'customer', id: 'dlr-lahore' }, '2026-07-01', today);
+  assert.ok(all.lines.length >= 2);
+  let running = all.opening;
+  for (const line of all.lines) {
+    running = Math.round((running + line.debit - line.credit) * 100) / 100;
+    close(line.balance, running, line.reference);
+    assert.ok(!(line.debit && line.credit), 'a line is either a debit or a credit');
+  }
+  close(all.closing, all.opening + all.debit - all.credit);
+  const sale = all.lines.find(line => line.date === '2026-12-05')!;
+  assert.equal(sale.debit, 14900);
+  assert.match(sale.details, /Sales invoice · 2 fans/);
+  assert.equal(balanceSide('customer', all.closing), all.closing > 0 ? 'Dr' : all.closing < 0 ? 'Cr' : '');
+
+  // A later period starts from the earlier closing balance.
+  const december = partyLedger(data, { kind: 'customer', id: 'dlr-lahore' }, '2026-12-01', today);
+  close(december.opening, partyLedger(data, { kind: 'customer', id: 'dlr-lahore' }, '2026-07-01', '2026-11-30').closing);
+  close(december.closing, all.closing);
+
+  const supplierId = data.purchaseInvoices[0].supplierId;
+  const supplier = partyLedger(data, { kind: 'supplier', id: supplierId }, '2026-07-01', today);
+  const bill = supplier.lines.find(line => line.id === data.purchaseInvoices[0].id)!;
+  assert.ok(bill.credit > 0 && bill.debit === 0);
+  close(supplier.closing, supplier.opening + supplier.credit - supplier.debit);
+  assert.equal(balanceSide('supplier', 100), 'Cr');
+  assert.equal(balanceSide('supplier', -100), 'Dr');
 });

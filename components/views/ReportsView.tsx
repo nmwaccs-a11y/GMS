@@ -6,10 +6,11 @@ import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate, shiftDate } from '@/lib/procurement';
 import { dashboardRangeLabel, monthRange, type DashboardRange } from '@/lib/dashboard-data';
 import {
-  REPORT_CATEGORIES, REPORTS, reportById, reportCsv, reportsIn, runReport,
+  REPORT_CATEGORIES, REPORTS, balanceSide, partyLedger, reportById, reportCsv, reportsIn, runReport, type LedgerParty,
   type Cell, type CellFormat, type ReportAccess, type ReportCategory, type ReportCategoryId, type ReportColumn, type ReportDef, type ReportResult, type ReportRow, type Tone,
 } from '@/lib/reports';
 import type { SubPageId, UserRole } from '@/lib/erp-types';
+import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import { Card, EmptyState, PageHeader, RegisterSearch, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { DashboardDatePicker } from './DashboardDatePicker';
@@ -195,8 +196,16 @@ const PRESETS: { value: Exclude<PresetId, 'custom'>; label: string }[] = [
 let remembered: { preset: PresetId; range?: DashboardRange; asAt?: string } = { preset: 'fy_to_date' };
 
 function ReportViewer({ report, category }: { report: ReportDef; category: ReportCategory }) {
-  const { data, role, navigate } = useErp();
+  const { data, role, navigate, route } = useErp();
   const today = factoryDate();
+  const ledger = report.id === 'party_ledger';
+  const [party, setParty] = useState<LedgerParty | undefined>(() => {
+    const [kind, id] = (route.filter ?? '').split(':');
+    if ((kind === 'customer' || kind === 'supplier') && id) return { kind, id };
+    return data.dealers[0] ? { kind: 'customer', id: data.dealers[0].id } : undefined;
+  });
+  const partyOptions = (kind: LedgerParty['kind']) => (kind === 'customer' ? data.dealers : data.suppliers)
+    .map(entry => ({ value: entry.id, label: entry.name, detail: entry.code + ' · ' + entry.city }));
   const [preset, setPreset] = useState<PresetId>(remembered.preset);
   const [custom, setCustom] = useState<DashboardRange | undefined>(remembered.range);
   const [asAt, setAsAt] = useState(remembered.asAt ?? today);
@@ -204,7 +213,8 @@ function ReportViewer({ report, category }: { report: ReportDef; category: Repor
   const start = report.range === 'period' ? range.start : '0001-01-01';
   const end = report.range === 'period' ? range.end : report.range === 'as_at' ? asAt : today;
   const allowed = canOpen(report, role);
-  const result = useMemo(() => (allowed ? runReport(report, { data, start, end, today }) : undefined), [allowed, report, data, start, end, today]);
+  const result = useMemo(() => (allowed ? runReport(report, { data, start, end, today, party: ledger ? party : undefined }) : undefined),
+    [allowed, report, data, start, end, today, ledger, party]);
 
   function choosePreset(value: string) {
     const next = value as Exclude<PresetId, 'custom'>;
@@ -228,7 +238,7 @@ function ReportViewer({ report, category }: { report: ReportDef; category: Repor
     const csv = reportCsv(result);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-    link.download = `${report.id}-${report.range === 'period' ? start + '_to_' + end : end}.csv`;
+    link.download = `${report.id}${ledger && party ? '-' + party.id : ''}-${report.range === 'period' ? start + '_to_' + end : end}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
   }
@@ -239,8 +249,22 @@ function ReportViewer({ report, category }: { report: ReportDef; category: Repor
         className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] text-fg-3 transition-colors hover:text-fg print:hidden">
         <ArrowLeft className="size-3.5" aria-hidden="true" /> {category.label} reports
       </button>
-      <PageHeader title={report.title} subtitle={report.summary + '.'}
+      <div className={cn(ledger && 'print:hidden')}><PageHeader title={report.title} subtitle={report.summary + '.'}
         actions={allowed && <div className="flex flex-wrap items-center gap-2 print:hidden">
+          {ledger && <>
+            <div role="group" aria-label="Party type" className="flex h-9 rounded-lg border border-edge bg-surface-2 p-0.5">
+              {(['customer', 'supplier'] as const).map(kind => (
+                <button key={kind} type="button" aria-pressed={party?.kind === kind}
+                  onClick={() => { const first = partyOptions(kind)[0]; setParty(first ? { kind, id: first.value } : undefined); }}
+                  className={cn('rounded-md px-3 text-[13px] font-medium transition-colors', party?.kind === kind ? 'bg-surface text-fg shadow-(--erp-card-shadow)' : 'text-fg-3 hover:text-fg')}>
+                  {kind === 'customer' ? 'Customer' : 'Supplier'}
+                </button>
+              ))}
+            </div>
+            <SearchableDropdown aria-label={party?.kind === 'supplier' ? 'Supplier' : 'Customer'} className="w-60" value={party?.id ?? ''}
+              placeholder={party?.kind === 'supplier' ? 'Choose a supplier' : 'Choose a customer'} searchable
+              options={partyOptions(party?.kind ?? 'customer')} onChange={id => setParty({ kind: party?.kind ?? 'customer', id })} />
+          </>}
           {report.range === 'period' && <>
             <SearchableDropdown aria-label="Report period" className="w-44" value={preset === 'custom' ? '' : preset}
               placeholder="Custom dates" options={PRESETS} onChange={choosePreset} />
@@ -256,11 +280,13 @@ function ReportViewer({ report, category }: { report: ReportDef; category: Repor
           <button type="button" className={secondaryBtnClass} onClick={() => window.print()}>
             <Printer className="size-4" aria-hidden="true" /> Print
           </button>
-        </div>} />
+        </div>} /></div>
 
       {!allowed ? (
         <Card><EmptyState title="This report is restricted" description={`${ACCESS_NOTE[report.access as Exclude<ReportAccess, 'all'>]}. Switch to an owner or accounts role to open it.`} /></Card>
-      ) : result && <ReportBody result={result} periodLabel={periodLabel} />}
+      ) : ledger ? (party ? <PartyLedgerDocument party={party} start={start} end={end} today={today} />
+        : <Card><EmptyState title="No customers or suppliers yet" description="Add one in Master data to see its ledger." /></Card>)
+      : result && <ReportBody result={result} periodLabel={periodLabel} />}
     </div>
   );
 }
@@ -447,5 +473,117 @@ function ReportTable({ result, periodLabel }: { result: ReportResult; periodLabe
         </table>
       </div>
     </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Party ledger document                                                */
+/* ------------------------------------------------------------------ */
+
+const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const docDate = (date: string) => longDate.format(new Date(date + 'T00:00:00Z'));
+
+function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty; start: string; end: string; today: string }) {
+  const { data } = useErp();
+  const company = data.factoryDetails ?? DEFAULT_FACTORY_DETAILS;
+  const record = party.kind === 'customer' ? data.dealers.find(entry => entry.id === party.id) : data.suppliers.find(entry => entry.id === party.id);
+  const ledger = useMemo(() => partyLedger(data, party, start, end), [data, party, start, end]);
+  if (!record) return <Card><EmptyState title="Party not found" description="Choose another customer or supplier." /></Card>;
+  const side = (balance: number) => balanceSide(party.kind, balance);
+  const amount = (value: number) => (value ? money(value) : '');
+  const balanceText = (value: number) => <>{money(Math.abs(value))}<span className="ml-1 inline-block w-5 text-left text-[11px] font-medium text-fg-3">{side(value)}</span></>;
+  const closingSide = side(ledger.closing);
+  const firm = company.name.replace(/\.$/, '');
+  const owes = !closingSide ? 'The account is settled.'
+    : (closingSide === 'Dr') === (party.kind === 'customer')
+      ? party.kind === 'customer' ? `${record.name} owes ${firm}.` : `${firm} owes ${record.name}.`
+      : party.kind === 'customer' ? `${firm} holds an advance from ${record.name}.` : `${firm} has paid ${record.name} in advance.`;
+  const details = (text: string) => text.split(' · ').map((part, index) => <span key={index}>
+    {index > 0 && <span className="text-fg-4"> · </span>}<span className={cn(index > 0 && 'whitespace-nowrap')}>{part}</span>
+  </span>);
+  const th = 'px-3 py-2.5 text-[11.5px] font-medium uppercase tracking-[0.04em] text-fg-3 print:px-2';
+  const td = 'px-3 py-2.5 align-top print:px-2 print:py-2';
+
+  return (
+    <article aria-label={'Ledger of ' + record.name}
+      className="mx-auto max-w-[900px] rounded-xl border border-edge bg-surface px-5 py-7 shadow-(--erp-card-shadow) sm:px-10 sm:py-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-[15px] font-semibold text-fg">{company.name}</p>
+          <p className="mt-0.5 max-w-sm text-[12.5px] leading-5 text-fg-3">{company.address}</p>
+        </div>
+        <div className="sm:text-right">
+          <h2 className="text-[20px] font-semibold tracking-[-0.01em] text-fg">Party ledger</h2>
+          <p className="mt-0.5 text-[12.5px] text-fg-3">{docDate(start)} – {docDate(end)}</p>
+        </div>
+      </header>
+
+      <div className="mt-8 grid gap-6 border-y border-line py-5 sm:grid-cols-[1fr_auto]">
+        <div className="min-w-0">
+          <p className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-fg-3">{party.kind === 'customer' ? 'Customer' : 'Supplier'}</p>
+          <p className="mt-1 text-[16px] font-semibold text-fg">{record.name}</p>
+          <p className="mt-0.5 text-[12.5px] text-fg-3">{[record.code, record.city, record.phone].filter(Boolean).join(' · ')}</p>
+        </div>
+        <dl className="text-[12.5px] sm:min-w-72">
+          {[['Opening balance', balanceText(ledger.opening)], ['Total debit', <>{money(ledger.debit)}<span className="ml-1 inline-block w-5" /></>],
+            ['Total credit', <>{money(ledger.credit)}<span className="ml-1 inline-block w-5" /></>]].map(([label, value]) => (
+            <div key={String(label)} className="flex justify-between gap-8 py-1"><dt className="text-fg-3">{label}</dt><dd className="tabular-nums text-fg">{value}</dd></div>
+          ))}
+          <div className="mt-1 flex justify-between gap-8 border-t border-line pt-2 font-semibold text-fg">
+            <dt>Closing balance</dt><dd className="tabular-nums">{balanceText(ledger.closing)}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="-mx-5 mt-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+        <table className="w-full min-w-[680px] text-[13px] print:min-w-0 print:text-[11px]">
+          <thead>
+            <tr className="border-b border-line-strong text-left">
+              <th scope="col" className={cn(th, 'pl-0')}>Date</th>
+              <th scope="col" className={cn(th)}>Ref no.</th>
+              <th scope="col" className={th}>Details</th>
+              <th scope="col" className={cn(th, 'text-right')}>Debit</th>
+              <th scope="col" className={cn(th, 'text-right')}>Credit</th>
+              <th scope="col" className={cn(th, 'pr-0 text-right')}>Balance</th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            <tr className="border-b border-line">
+              <td className={cn(td, 'pl-0 whitespace-nowrap text-fg-3')}>{docDate(start)}</td>
+              <td className={td} />
+              <td className={cn(td, 'text-fg-3')}>Opening balance</td>
+              <td className={td} /><td className={td} />
+              <td className={cn(td, 'pr-0 text-right whitespace-nowrap text-fg')}>{balanceText(ledger.opening)}</td>
+            </tr>
+            {ledger.lines.map(line => (
+              <tr key={line.id} className="border-b border-line break-inside-avoid">
+                <td className={cn(td, 'pl-0 whitespace-nowrap text-fg-2')}>{docDate(line.date)}</td>
+                <td className={cn(td, 'whitespace-nowrap font-mono text-[12px] text-fg-2')}>{line.reference}</td>
+                <td className={cn(td, 'w-full min-w-52 text-fg print:min-w-0')}>{details(line.details)}</td>
+                <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{amount(line.debit)}</td>
+                <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{amount(line.credit)}</td>
+                <td className={cn(td, 'pr-0 text-right whitespace-nowrap text-fg')}>{balanceText(line.balance)}</td>
+              </tr>
+            ))}
+            {!ledger.lines.length && <tr className="border-b border-line">
+              <td colSpan={6} className="py-8 text-center text-[13px] text-fg-3">No transactions in this period.</td>
+            </tr>}
+          </tbody>
+          <tfoot className="tabular-nums">
+            <tr className="border-b-2 border-line-strong font-semibold text-fg">
+              <td className={cn(td, 'pl-0')} colSpan={3}>Totals</td>
+              <td className={cn(td, 'text-right whitespace-nowrap')}>{money(ledger.debit)}</td>
+              <td className={cn(td, 'text-right whitespace-nowrap')}>{money(ledger.credit)}</td>
+              <td className={cn(td, 'pr-0 text-right whitespace-nowrap')}>{balanceText(ledger.closing)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <footer className="mt-6 flex flex-col gap-2 text-[12px] leading-5 text-fg-3 sm:flex-row sm:justify-between">
+        <p><span className="font-medium text-fg">Closing balance {formatPKR(Math.abs(ledger.closing))}{closingSide ? ' ' + closingSide : ''}.</span> {owes}</p>
+        <p className="shrink-0">Amounts in PKR · Printed {docDate(today)}</p>
+      </footer>
+    </article>
   );
 }

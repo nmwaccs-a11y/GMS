@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { Card, EmptyState, PageHeader, RegisterSearch, RegisterToolbar, StatusLabel, secondaryBtnClass } from '@/components/ui/Primitives';
 import { useErp } from '@/lib/erp-store';
-import { formatPKR } from '@/lib/erp-engine';
+import { formatPKR, getRolePermissions } from '@/lib/erp-engine';
+import { IconAction } from '@/components/ui/IconAction';
+import { FileText } from '@/components/ui/icons';
 import { factoryDate } from '@/lib/procurement';
 import { agedBalances, partyActivity } from '@/lib/party-ledger';
 import { CUSTOMER_TYPES, partyOpening, type PartyKind } from '@/lib/party-master';
@@ -27,6 +29,8 @@ export function PartyRegister({ kind }: { kind: PartyKind }) {
   const activity = partyActivity(data, side);
   const today = factoryDate();
   const canEdit = canManageParties(role);
+  const canLedger = getRolePermissions(role).canViewAccountsCogs;
+  const actions = canEdit || canLedger;
   const noun = customer ? 'customer' : 'supplier';
 
   return <div className="space-y-4">
@@ -53,7 +57,7 @@ export function PartyRegister({ kind }: { kind: PartyKind }) {
               <th scope="col" className={th + ' text-right'}>{customer ? 'Balance due' : 'We owe'}</th>
               {customer && <th scope="col" className={th + ' text-right'}>Overdue</th>}
               <th scope="col" className={th}>Status</th>
-              {canEdit && <th scope="col" className={th + ' relative w-12 text-right'}><span className="sr-only">Actions</span></th>}
+              {actions && <th scope="col" className={th + ' relative w-20 text-right'}><span className="sr-only">Actions</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -80,7 +84,11 @@ export function PartyRegister({ kind }: { kind: PartyKind }) {
                   {overdue > 0 ? <span className="font-semibold text-[var(--erp-danger)]">{formatPKR(overdue)}</span> : <span className="text-[var(--erp-success)]">Current</span>}
                 </td>}
                 <td className={td}><StatusLabel status={party.status ?? 'active'} /></td>
-                {canEdit && <td className={td + ' text-right'}><EditPartyButton party={party} onEdit={() => setEditingId(party.id)} /></td>}
+                {actions && <td className={td + ' whitespace-nowrap text-right'}>
+                  {canLedger && <IconAction icon={FileText} label={'Ledger of ' + party.name} hint="Ledger"
+                    onClick={() => navigate('reports', 'party_reports', { selectedId: 'party_ledger', filter: kind + ':' + party.id })} />}
+                  {canEdit && <EditPartyButton party={party} onEdit={() => setEditingId(party.id)} />}
+                </td>}
               </tr>;
             })}
           </tbody>

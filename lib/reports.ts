@@ -3,7 +3,7 @@ import type { AccountHead, CatalogItem, SubPageId } from './erp-types';
 import { controlBalanceAt, financialAccountType, stockReconciliation } from './posted-reports';
 import { invoiceBalance, invoicePriceTerms, orderInvoiced, salesOrderLines } from './sales';
 import { orderProgress, receiptAmount, shiftDate } from './procurement';
-import { partyActivity } from './party-ledger';
+import { partyActivity, partyStatement } from './party-ledger';
 import { cashbookKind } from './finance-registers';
 import { inventoryValue } from './inventory-cost';
 import { availableStock, roundQuantity } from './item-master';
@@ -34,7 +34,11 @@ export interface ReportContext {
   start: string;
   end: string;
   today: string;
+  /** For the party ledger: which customer or supplier. */
+  party?: LedgerParty;
 }
+
+export type LedgerParty = { kind: 'customer' | 'supplier'; id: string };
 
 export type Cell = string | number | null;
 export type Tone = 'danger' | 'warning' | 'success';
@@ -1503,6 +1507,84 @@ function headcount(ctx: ReportContext): ReportResult {
   };
 }
 
+/* ---------- Party ledger ---------- */
+
+export interface LedgerLine {
+  id: string;
+  date: string;
+  reference: string;
+  details: string;
+  debit: number;
+  credit: number;
+  /** Signed: positive is the party's normal side (customer owes us, we owe the supplier). */
+  balance: number;
+}
+
+/** Dr/Cr label for a signed party balance. Customers are debit-normal, suppliers credit-normal. */
+export function balanceSide(kind: LedgerParty['kind'], balance: number) {
+  if (Math.abs(balance) < 0.005) return '';
+  return (balance > 0) === (kind === 'customer') ? 'Dr' : 'Cr';
+}
+
+export function partyLedger(data: ErpSeedData, party: LedgerParty, start: string, end: string) {
+  const customer = party.kind === 'customer';
+  const activity = partyActivity(data, customer ? 'ar' : 'ap').get(party.id) ?? [];
+  const statement = partyStatement(activity, start, end);
+  const documents = new Map<string, string>([
+    ...data.salesInvoices.map(invoice => [invoice.id, invoice.invoiceNumber] as const),
+    ...data.purchaseInvoices.map(invoice => [invoice.id, invoice.invoiceNumber] as const),
+    ...(data.partyOpenings ?? []).map(opening => [opening.id, opening.number] as const),
+  ]);
+  const lines: LedgerLine[] = statement.lines.map(line => {
+    let details = line.description;
+    const sale = customer ? data.salesInvoices.find(invoice => invoice.id === line.id) : undefined;
+    const bill = !customer ? data.purchaseInvoices.find(invoice => invoice.id === line.id) : undefined;
+    if (sale && line.description === 'Invoice') {
+      const fans = sale.lines.reduce((total, row) => total + row.qty, 0);
+      details = 'Sales invoice · ' + fans.toLocaleString('en-PK') + (fans === 1 ? ' fan' : ' fans');
+    } else if (bill && line.description === 'Invoice') {
+      details = 'Supplier bill' + (bill.supplierReference ? ' · their ref ' + bill.supplierReference : '');
+    } else {
+      const against = line.invoiceId ? documents.get(line.invoiceId) : undefined;
+      if (against && against !== line.reference) details += ' · against ' + against;
+    }
+    const increase = line.amount > 0;
+    const amount = r2(Math.abs(line.amount));
+    // A customer's balance rises with debits; a supplier's with credits.
+    return { id: line.id, date: line.date, reference: line.reference, details,
+      debit: increase === customer ? amount : 0, credit: increase === customer ? 0 : amount, balance: r2(line.balance) };
+  });
+  return {
+    opening: r2(statement.opening), closing: r2(statement.closing), lines,
+    debit: sum(lines.map(line => line.debit)), credit: sum(lines.map(line => line.credit)),
+  };
+}
+
+function partyLedgerReport(ctx: ReportContext): ReportResult {
+  const columns: ReportColumn[] = [
+    { key: 'date', label: 'Date', format: 'date' }, { key: 'reference', label: 'Ref no.' }, { key: 'details', label: 'Details' },
+    { key: 'debit', label: 'Debit', format: 'money' }, { key: 'credit', label: 'Credit', format: 'money' },
+    { key: 'balance', label: 'Balance', format: 'money' }, { key: 'side', label: 'Dr/Cr' },
+  ];
+  if (!ctx.party) return { stats: [], columns, rows: [], empty: 'Choose a customer or supplier.' };
+  const { kind } = ctx.party;
+  const ledger = partyLedger(ctx.data, ctx.party, ctx.start, ctx.end);
+  const row = (id: string, values: Omit<LedgerLine, 'id'>): ReportRow => ({ id, values: { ...values,
+    debit: values.debit || null, credit: values.credit || null, balance: Math.abs(values.balance), side: balanceSide(kind, values.balance) } });
+  return {
+    stats: [
+      { label: 'Opening balance', value: ledger.opening, format: 'money' },
+      { label: 'Debits', value: ledger.debit, format: 'money' },
+      { label: 'Credits', value: ledger.credit, format: 'money' },
+      { label: 'Closing balance', value: ledger.closing, format: 'money' },
+    ],
+    columns,
+    rows: [row('opening', { date: ctx.start, reference: '', details: 'Opening balance', debit: 0, credit: 0, balance: ledger.opening }),
+      ...ledger.lines.map(line => row(line.id, line))],
+    totals: { debit: ledger.debit, credit: ledger.credit, balance: Math.abs(ledger.closing), side: balanceSide(kind, ledger.closing) },
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Report list                                                          */
 /* ------------------------------------------------------------------ */
@@ -1537,6 +1619,7 @@ export const REPORTS: ReportDef[] = [
   { id: 'expense_register', category: 'expense_reports', title: 'Expense register', summary: 'Every expense entry with head, details and how it was paid', access: 'accounts', range: 'period', build: expenseRegister },
   { id: 'payment_vouchers', category: 'expense_reports', title: 'Payment vouchers', summary: 'All payments made, by payee and method, with bank check', access: 'accounts', range: 'period', build: paymentVouchers },
   // Receivables & payables
+  { id: 'party_ledger', category: 'party_reports', title: 'Party ledger', summary: 'Statement of account for one customer or supplier, with every debit, credit and running balance', access: 'accounts', range: 'period', build: partyLedgerReport },
   { id: 'receivables_payables', category: 'party_reports', title: 'Customer & supplier aging', summary: 'Outstanding balances split by how long they have been due', access: 'accounts', range: 'period', page: 'receivables_payables' },
   { id: 'customer_balances', category: 'party_reports', title: 'Customer balances & credit', summary: 'Balance, credit limit used, overdue amount and last payment', access: 'accounts', range: 'none', build: customerBalances },
   { id: 'supplier_balances', category: 'party_reports', title: 'Supplier balances', summary: 'What is owed to each supplier, overdue bills and next due date', access: 'accounts', range: 'none', build: supplierBalances },
