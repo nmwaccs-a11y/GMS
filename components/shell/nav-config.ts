@@ -165,6 +165,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'users_roles', label: 'Users & permissions', description: 'What each role can view and approve' },
       { id: 'approval_rules', label: 'Approval rules', description: 'Production sign-off and Thursday payroll gates' },
       { id: 'accounting_periods', label: 'Accounting periods', description: 'Fiscal months and closing controls' },
+      { id: 'change_history', label: 'Change history', description: 'Every entry, edit and deletion, with who made it' },
     ],
   },
 ];

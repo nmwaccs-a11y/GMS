@@ -35,7 +35,7 @@ const navigation = ERP_NAVIGATION;
 const salesTabs = new Set<SubPageId>(['sales_orders', 'sales_invoices', 'sales_returns', 'finished_goods_to_customers']);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { data, liveThekaLines, route, navigate, role, setRole, darkMode, toggleDarkMode, setWalkthroughOpen, setSitemapOpen, toast, dismissToast } = useErp();
+  const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, sharedLedger, darkMode, toggleDarkMode, setWalkthroughOpen, setSitemapOpen, toast, dismissToast } = useErp();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsedGroup, setCollapsedGroup] = useState<NavSectionId | null>(null);
@@ -391,6 +391,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </div>
+          {sharedLedger && <SyncBadge status={syncStatus} />}
           {auth.enabled ? <UserMenu name={currentUser.name} title={currentUser.title} initials={currentUser.initials}
             email={auth.profile?.email ?? ''} onOpen={() => setPanel(null)} onSignOut={auth.signOut}
             onManageTeam={role === 'owner_admin' ? () => openPage('settings', 'users_roles') : undefined} />
@@ -477,5 +478,17 @@ function UserMenu({ name, title, initials, email, onOpen, onSignOut, onManageTea
         </div>
       )}
     </div>
+  );
+}
+
+function SyncBadge({ status }: { status: 'loading' | 'saved' | 'saving' | 'offline' }) {
+  const label = status === 'offline' ? 'Offline, retrying' : status === 'saving' || status === 'loading' ? 'Saving…' : 'All changes saved';
+  return (
+    <span role="status" title={status === 'offline' ? 'Changes are kept and saved when the connection returns.' : 'Saved to the shared database'}
+      className={cn('hidden shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs sm:inline-flex',
+        status === 'offline' ? 'bg-warning-soft text-warning' : 'text-fg-3')}>
+      <span aria-hidden="true" className={cn('size-1.5 rounded-full', status === 'offline' ? 'bg-warning' : status === 'saved' ? 'bg-success' : 'animate-pulse bg-accent')} />
+      {label}
+    </span>
   );
 }

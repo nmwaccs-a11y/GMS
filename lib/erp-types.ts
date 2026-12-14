@@ -71,6 +71,7 @@ export type SubPageId =
   | 'users_roles'
   | 'approval_rules'
   | 'accounting_periods'
+  | 'change_history'
   // Parchi
   | 'parchi'
   | 'parchi_report'

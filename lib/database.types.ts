@@ -786,6 +786,30 @@ export type Database = {
         }
         Relationships: []
       }
+      erp_record_history: {
+        Row: {
+          action: string
+          after: Json | null
+          at: string
+          before: Json | null
+          collection: string
+          id: string
+          record_key: string
+          revision: number
+          user_email: string | null
+          user_id: string | null
+          user_role: Database["public"]["Enums"]["app_role"] | null
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      erp_revision: {
+        Row: { id: number; revision: number; updated_at: string; updated_by: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       employee_private: {
         Row: {
           bank_account: string | null
@@ -3389,6 +3413,14 @@ export type Database = {
       }
     }
     Functions: {
+      commit_erp_changes: {
+        Args: { p_base: number; p_changes: Json }
+        Returns: number
+      }
+      erp_snapshot: {
+        Args: { p_since?: number }
+        Returns: Json
+      }
       next_document_number: {
         Args: { p_date?: string; p_prefix: string }
         Returns: string

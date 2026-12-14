@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ERP_NAVIGATION, sectionForPage } from '@/components/shell/nav-config';
 import { useAuth } from './auth';
+import { LiveLedger, type SyncStatus } from './erp-live';
 import {
   getRolePermissions,
   formatPKR,
@@ -109,6 +110,13 @@ interface ErpContextValue {
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
   hasClearedLedgerBackup: boolean;
+  /** 'saved' once every change is in Supabase; always 'saved' in local demo mode. */
+  syncStatus: SyncStatus;
+  /** True when the ledger is shared through Supabase rather than kept in this browser. */
+  sharedLedger: boolean;
+  /** Owner only: copies the ledger kept in this browser (before sign-in existed) into Supabase. */
+  importBrowserLedger: () => string | undefined;
+  browserLedgerAvailable: boolean;
   saveFactoryDetails: (details: NonNullable<ErpSeedData['factoryDetails']>) => void;
 
   // Actions
@@ -152,6 +160,8 @@ const ErpContext = createContext<ErpContextValue | null>(null);
 
 const STORAGE_KEY = 'gms_fans_erp_state_v1';
 const WALKTHROUGH_KEY = 'gms_fans_erp_walkthrough';
+/** With Supabase, an archived (cleared) ledger is kept on the owner's browser only. */
+const BACKUP_KEY = 'gms_fans_erp_backup_v1';
 type LedgerSnapshot = { data: ErpSeedData; backup?: ErpSeedData; walkthrough?: WalkthroughStatus };
 
 
@@ -162,7 +172,27 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const hydratedRef = React.useRef(false);
   const holdsWriterLock = React.useRef(false);
   const [hasClearedLedgerBackup, setHasClearedLedgerBackup] = useState(false);
+  const auth = useAuth();
+  const live = useRef<LiveLedger | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(auth.enabled ? 'loading' : 'saved');
+  const [ledgerReady, setLedgerReady] = useState(!auth.enabled);
   const setData = useCallback((update: React.SetStateAction<ErpSeedData>, archive?: 'save' | 'restore') => {
+    if (live.current) {
+      if (!live.current.ready) throw new Error('The ledger is still loading. Try again once it opens.');
+      const next = typeof update === 'function' ? update(currentData.current) : update;
+      if (next === currentData.current) return;
+      if (archive) {
+        const backup = archive === 'save' ? currentData.current : undefined;
+        const serialized = JSON.stringify({ backup });
+        if (backup) window.localStorage.setItem(BACKUP_KEY, serialized); else window.localStorage.removeItem(BACKUP_KEY);
+        storedSnapshot.current = serialized;
+        setHasClearedLedgerBackup(Boolean(backup));
+      }
+      live.current.commit(next);
+      currentData.current = next;
+      renderData(next);
+      return;
+    }
     if (!hydratedRef.current) throw new Error('The ledger is still loading. Try again once it opens.');
     if (!holdsWriterLock.current) throw new Error('This tab is read-only. Close the other GMS tab to post here, or use a browser with Web Locks support.');
     const latest = window.localStorage.getItem(STORAGE_KEY);
@@ -207,7 +237,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     const url = window.location.pathname + window.location.search + hash;
     window.history.pushState(null, '', url);
   }, [route]);
-  const auth = useAuth();
   const [demoRole, setDemoRole] = useState<UserRole>('owner_admin');
   // A signed-in staff member always works as the role the owner gave them; the switcher is demo-only.
   const role = auth.profile?.role ?? demoRole;
@@ -229,7 +258,41 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     pnlReviewed: false,
   });
 
+  // Signed in through Supabase: the ledger lives in the database and is shared by the whole team.
   useEffect(() => {
+    if (!auth.enabled) return;
+    const ledger = new LiveLedger({
+      render: next => {
+        currentData.current = next;
+        hydratedRef.current = true;
+        holdsWriterLock.current = true;
+        renderData(next);
+        setLedgerReady(true);
+      },
+      status: setSyncStatus,
+      warn: (title, detail) => setToast({ id: `sync-${Date.now()}`, title, detail, tone: 'warning' }),
+    });
+    live.current = ledger;
+    try {
+      storedSnapshot.current = window.localStorage.getItem(BACKUP_KEY);
+      queueMicrotask(() => setHasClearedLedgerBackup(Boolean(storedSnapshot.current)));
+      const savedWalkthrough = window.localStorage.getItem(WALKTHROUGH_KEY);
+      if (savedWalkthrough) queueMicrotask(() => setWalkthrough(JSON.parse(savedWalkthrough)));
+    } catch { /* Optional browser-only extras. */ }
+    void ledger.start();
+    function warnUnsaved(event: BeforeUnloadEvent) {
+      if (ledger.pending) event.preventDefault();
+    }
+    window.addEventListener('beforeunload', warnUnsaved);
+    return () => {
+      ledger.stop();
+      live.current = null;
+      window.removeEventListener('beforeunload', warnUnsaved);
+    };
+  }, [auth.enabled]);
+
+  useEffect(() => {
+    if (auth.enabled) return;
     function readSnapshot(saved: string | null) {
       if (!saved) return;
       const parsed = JSON.parse(saved) as LedgerSnapshot;
@@ -278,7 +341,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       abort.abort();
       window.removeEventListener('storage', refresh);
     };
-  }, []);
+  }, [auth.enabled]);
 
   useEffect(() => {
     if (!hydratedRef.current) return;
@@ -318,6 +381,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resetDemoData = useCallback(() => {
+    if (live.current) {
+      setToast({ id: `reset-${Date.now()}`, title: 'Sample data is off on the shared ledger', detail: 'Clear the ledger instead to start again.', tone: 'warning' });
+      return;
+    }
     setData(createInitialSeedData());
     setWalkthrough({
       itemCreated: false,
@@ -449,6 +516,26 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       showToast('Active ledger cleared', 'The previous ledger can be restored in Factory Setup.');
     } catch (error) {
       return error instanceof Error ? error.message : 'The ledger could not be cleared.';
+    }
+  }
+
+  const [browserLedgerAvailable, setBrowserLedgerAvailable] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try { return Boolean(window.localStorage.getItem(STORAGE_KEY)); } catch { return false; }
+  });
+
+  function importBrowserLedger() {
+    if (!live.current) return 'Sign in first: the browser ledger is already the active one.';
+    if (role !== 'owner_admin') return 'Only the owner can import records.';
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const ledger = saved ? (JSON.parse(saved) as LedgerSnapshot).data : undefined;
+      if (!ledger || !Array.isArray(ledger.items)) return 'This browser has no saved ledger to import.';
+      setData(ledger);
+      setBrowserLedgerAvailable(false);
+      showToast('Browser records imported', 'Everyone on the team now sees them.');
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The browser records could not be imported.';
     }
   }
 
@@ -944,6 +1031,14 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setWalkthrough((w) => ({ ...w, pnlReviewed: true }));
   }, []);
 
+  if (!ledgerReady) {
+    return (
+      <div role="status" className="grid min-h-dvh place-items-center px-6 text-center text-[13px] text-fg-3">
+        {syncStatus === 'offline' ? 'Cannot reach the database. Retrying…' : 'Loading the factory ledger…'}
+      </div>
+    );
+  }
+
   return (
     <ErpContext.Provider
       value={{
@@ -967,6 +1062,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         toast,
         dismissToast: () => setToast(null),
         resetDemoData,
+        syncStatus,
+        sharedLedger: auth.enabled,
+        importBrowserLedger,
+        browserLedgerAvailable,
         createParty,
         updateParty,
         issueParchi,

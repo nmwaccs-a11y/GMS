@@ -9,6 +9,9 @@ import { useEffect } from 'react';
  * open page and in the open dialog to sessionStorage (this tab only), remembers
  * which button opened the dialog, and on reload reopens it and puts the values back.
  * A draft is dropped when its dialog closes (saved or cancelled).
+ *
+ * Only fields the person typed in are kept: a field they never touched shows whatever the ledger holds
+ * after the reload, which may include a colleague's newer change.
  */
 
 const DIALOG_KEY = 'erp-draft:dialog';
@@ -50,8 +53,10 @@ function fieldsIn(root: Element) {
   return out;
 }
 
+const edited = new WeakSet<EventTarget>();
+
 function snapshot(root: Element): Field[] {
-  return fieldsIn(root).map(({ el, key }) => {
+  return fieldsIn(root).filter(({ el }) => el instanceof HTMLButtonElement || edited.has(el)).map(({ el, key }) => {
     if (el instanceof HTMLButtonElement) return { key, kind: 'choice', value: text(el.textContent) };
     if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) return { key, kind: 'checked', value: String(el.checked) };
     return { key, kind: 'value', value: (el as HTMLInputElement).value };
@@ -141,7 +146,8 @@ export function FormDraftKeeper() {
       if (page) write(pageKey(window.location.hash), snapshot(page));
     }
 
-    function scheduleSave() {
+    function scheduleSave(event?: Event) {
+      if (event?.target) edited.add(event.target);
       window.clearTimeout(timer);
       timer = window.setTimeout(save, 250);
     }

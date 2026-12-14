@@ -5,6 +5,7 @@ import { CheckCircle2, Lock, RotateCcw } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { useAuth } from '@/lib/auth';
 import { TeamMembers } from './TeamMembers';
+import { ChangeHistoryView } from './ChangeHistoryView';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import type { UserRole } from '@/lib/erp-types';
 import {
@@ -19,7 +20,8 @@ import {
 
 export function SettingsView() {
   const { data, route, role, setRole, resetDemoData, saveFactoryDetails, closeAccountingThrough,
-    clearLedger, restoreClearedLedger, hasClearedLedgerBackup } = useErp();
+    clearLedger, restoreClearedLedger, hasClearedLedgerBackup, sharedLedger, importBrowserLedger, browserLedgerAvailable } = useErp();
+  const [importOpen, setImportOpen] = useState(false);
   const auth = useAuth();
   const details = data.factoryDetails ?? DEFAULT_FACTORY_DETAILS;
 
@@ -136,6 +138,8 @@ export function SettingsView() {
     );
   }
 
+  if (route.subpage === 'change_history') return <ChangeHistoryView />;
+
   if (route.subpage === 'approval_rules') {
     const rules = [
       {
@@ -203,8 +207,8 @@ export function SettingsView() {
     <div className="space-y-5">
       <PageHeader
         title="Factory setup"
-        subtitle="Review factory details, Thursday payroll settings, and sample data."
-        actions={
+        subtitle={sharedLedger ? 'Review factory details and Thursday payroll settings.' : 'Review factory details, Thursday payroll settings, and sample data.'}
+        actions={sharedLedger ? undefined :
           <button type="button" onClick={() => setResetOpen(true)} className={secondaryBtnClass}>
             <RotateCcw className="w-4 h-4" />
             <span>Reset demo data</span>
@@ -217,8 +221,24 @@ export function SettingsView() {
         {hasClearedLedgerBackup
           ? <button type="button" className={secondaryBtnClass} onClick={() => setLedgerError(restoreClearedLedger() ?? '')}>Restore previous ledger</button>
           : <button type="button" className={secondaryBtnClass} onClick={() => { setLedgerError(''); setClearOpen(true); }}>Start with an empty ledger</button>}
-        {!clearOpen && ledgerError && <p role="alert">{ledgerError}</p>}
+        {sharedLedger && browserLedgerAvailable && <div className="border-t border-line pt-3">
+          <p className="mb-2 text-[13px] text-fg-3">This browser still has records saved before sign-in was set up. Copy them into the shared ledger to keep them.</p>
+          <button type="button" className={secondaryBtnClass} onClick={() => { setLedgerError(''); setImportOpen(true); }}>Import records from this browser</button>
+        </div>}
+        {!clearOpen && !importOpen && ledgerError && <p role="alert">{ledgerError}</p>}
       </Card>}
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import this browser's records?"
+        subtitle="The shared ledger is replaced by the records saved in this browser. Everyone on the team will see them, and every change is kept in the change history.">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={secondaryBtnClass} onClick={() => setImportOpen(false)}>Cancel</button>
+          <button type="button" className={primaryBtnClass} onClick={() => {
+            const error = importBrowserLedger();
+            if (error) { setLedgerError(error); return; }
+            setImportOpen(false);
+          }}>Import records</button>
+        </div>
+        {ledgerError && <p role="alert" className="mt-2 text-[13px] text-danger">{ledgerError}</p>}
+      </Modal>
 
       <Card className="p-6 max-w-2xl space-y-4">
         <div>
@@ -284,7 +304,7 @@ export function SettingsView() {
         <div className="flex items-center justify-between pt-2">
           {savedNotice ? (
             <span role="status" className="text-sm text-[var(--erp-success)] flex items-center gap-1 font-medium">
-              <CheckCircle2 className="w-4 h-4" /> Saved on this browser
+              <CheckCircle2 className="w-4 h-4" /> {sharedLedger ? 'Saved' : 'Saved on this browser'}
             </span>
           ) : (
             <span />

@@ -112,7 +112,29 @@ The app signs people in with Supabase Auth, and the owner manages the team insid
 Vercel variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
 `SUPABASE_SECRET_KEY` (server-only, never `NEXT_PUBLIC_`), `ERP_OWNER_EMAIL`.
 
-## Moving the app's records onto the database (not done yet)
+## Live ledger (connected)
+
+Every record the ERP keeps is now stored in Supabase and shared by all signed-in users
+(migration `..._001000_erp_live_records`).
+
+- `erp_records` holds one row per record: `(collection, record_key)` with the record as `jsonb`
+  and a `position` so lists keep their order. Plain values (factory details, closing dates) are rows in
+  the `_settings` collection. Deleted records stay as tombstones so other browsers learn of the delete.
+- `commit_erp_changes(base, changes)` is the only way to write. It applies one business action's
+  changes atomically and only if `base` is still the latest revision (`erp_revision`), so two users
+  cannot overwrite each other's balances: the later save is refused and that browser reloads.
+- `erp_record_history` gets a row for every insert, update and delete, with the user, role, time and
+  the record before and after. It is append-only; the owner reads it in Settings → Change history.
+- `erp_snapshot(since)` returns the records changed after a revision. Browsers hear about new
+  revisions through Realtime on `erp_revision` (and poll every 20 seconds as a fallback).
+- App side: `lib/erp-sync.ts` turns the ledger into row changes and back; `lib/erp-live.ts` saves,
+  retries while offline and pulls other users' changes.
+
+The normalized tables from the first migrations are not used by the app yet. The business rules still
+run in the app, so any active staff member can write any record through the API; the role checks are
+the ones the screens apply.
+
+## Moving to the normalized tables (later)
 
 1. Add `@supabase/supabase-js`, a sign-in screen, and read the role from `staff` instead of the role switcher.
 2. Move each posting engine in `lib/` (sales, receipts, GRN, production, payroll…) into a Postgres function. Each would write its document, stock movements and journal in one transaction, as `post_journal_entry()` does for journals. Roles such as the dispatch clerk can post but not read the ledger, so they must post through these functions.
