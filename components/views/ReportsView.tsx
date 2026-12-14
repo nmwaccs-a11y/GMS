@@ -501,8 +501,8 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
   const details = (text: string) => text.split(' · ').map((part, index) => <span key={index}>
     {index > 0 && <span className="text-fg-4"> · </span>}<span className={cn(index > 0 && 'whitespace-nowrap')}>{part}</span>
   </span>);
-  const th = 'px-3 py-2.5 text-[11.5px] font-medium uppercase tracking-[0.04em] text-fg-3 print:px-2';
-  const td = 'px-3 py-2.5 align-top print:px-2 print:py-2';
+  const th = 'border border-line-strong px-3 py-2.5 text-[11.5px] font-medium uppercase tracking-[0.04em] text-fg-3 print:border-[#9ca3af] print:px-2';
+  const td = 'border border-line-strong px-3 py-2.5 align-top print:border-[#9ca3af] print:px-2 print:py-2';
 
   return (
     <article aria-label={'Ledger of ' + record.name}
@@ -535,46 +535,46 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
         </dl>
       </div>
 
-      <div className="-mx-5 mt-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-        <table className="w-full min-w-[680px] text-[13px] print:min-w-0 print:text-[11px]">
+      <div className="-mx-5 mt-6 overflow-x-auto px-5 pb-px sm:mx-0 sm:px-0">
+        <table className="w-full min-w-[680px] border-collapse border border-line-strong text-[13px] print:min-w-0 print:text-[11px]">
           <thead>
-            <tr className="border-b border-line-strong text-left">
-              <th scope="col" className={cn(th, 'pl-0')}>Date</th>
+            <tr className="bg-surface-2 text-left print:bg-[#f3f4f6]">
+              <th scope="col" className={cn(th, '')}>Date</th>
               <th scope="col" className={cn(th)}>Ref no.</th>
               <th scope="col" className={th}>Details</th>
               <th scope="col" className={cn(th, 'text-right')}>Debit</th>
               <th scope="col" className={cn(th, 'text-right')}>Credit</th>
-              <th scope="col" className={cn(th, 'pr-0 text-right')}>Balance</th>
+              <th scope="col" className={cn(th, 'text-right')}>Balance</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
-            <tr className="border-b border-line">
-              <td className={cn(td, 'pl-0 whitespace-nowrap text-fg-3')}>{docDate(start)}</td>
+            <tr>
+              <td className={cn(td, 'whitespace-nowrap text-fg-3')}>{docDate(start)}</td>
               <td className={td} />
               <td className={cn(td, 'text-fg-3')}>Opening balance</td>
               <td className={td} /><td className={td} />
-              <td className={cn(td, 'pr-0 text-right whitespace-nowrap text-fg')}>{balanceText(ledger.opening)}</td>
+              <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{balanceText(ledger.opening)}</td>
             </tr>
             {ledger.lines.map(line => (
-              <tr key={line.id} className="border-b border-line break-inside-avoid">
-                <td className={cn(td, 'pl-0 whitespace-nowrap text-fg-2')}>{docDate(line.date)}</td>
+              <tr key={line.id} className="break-inside-avoid">
+                <td className={cn(td, 'whitespace-nowrap text-fg-2')}>{docDate(line.date)}</td>
                 <td className={cn(td, 'whitespace-nowrap font-mono text-[12px] text-fg-2')}>{line.reference}</td>
                 <td className={cn(td, 'w-full min-w-52 text-fg print:min-w-0')}>{details(line.details)}</td>
                 <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{amount(line.debit)}</td>
                 <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{amount(line.credit)}</td>
-                <td className={cn(td, 'pr-0 text-right whitespace-nowrap text-fg')}>{balanceText(line.balance)}</td>
+                <td className={cn(td, 'text-right whitespace-nowrap text-fg')}>{balanceText(line.balance)}</td>
               </tr>
             ))}
-            {!ledger.lines.length && <tr className="border-b border-line">
-              <td colSpan={6} className="py-8 text-center text-[13px] text-fg-3">No transactions in this period.</td>
+            {!ledger.lines.length && <tr>
+              <td colSpan={6} className="border border-line-strong py-8 text-center text-[13px] text-fg-3">No transactions in this period.</td>
             </tr>}
           </tbody>
           <tfoot className="tabular-nums">
-            <tr className="border-b-2 border-line-strong font-semibold text-fg">
-              <td className={cn(td, 'pl-0')} colSpan={3}>Totals</td>
+            <tr className="bg-surface-2 font-semibold text-fg print:bg-[#f3f4f6]">
+              <td className={cn(td, '')} colSpan={3}>Totals</td>
               <td className={cn(td, 'text-right whitespace-nowrap')}>{money(ledger.debit)}</td>
               <td className={cn(td, 'text-right whitespace-nowrap')}>{money(ledger.credit)}</td>
-              <td className={cn(td, 'pr-0 text-right whitespace-nowrap')}>{balanceText(ledger.closing)}</td>
+              <td className={cn(td, 'text-right whitespace-nowrap')}>{balanceText(ledger.closing)}</td>
             </tr>
           </tfoot>
         </table>
