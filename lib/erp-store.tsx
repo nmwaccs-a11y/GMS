@@ -1033,7 +1033,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!ledgerReady) {
-    return <AppSkeleton message={syncStatus === 'offline' ? 'Cannot reach the database. Retrying…' : undefined} />;
+    return <AppSkeleton offline={syncStatus === 'offline'} message={syncStatus === 'offline' ? 'Cannot reach the database. Retrying…' : undefined} />;
   }
 
   return (

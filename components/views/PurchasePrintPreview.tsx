@@ -1,5 +1,6 @@
 'use client';
 
+import { Bone, Spinner } from '@/components/ui/Loading';
 import { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Printer } from '@/components/ui/icons';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
@@ -82,14 +83,24 @@ export function PurchasePrintPreview({ record, company, onClose }: {
     headerActions={<>
       <button type="button" onClick={sharePdf} disabled={sharing || !ready}
         className={cn(secondaryBtnClass, 'border-emerald-200 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950')}>
-        <MessageCircle className="size-4" aria-hidden="true" /> {sharing ? 'Preparing PDF…' : 'WhatsApp PDF'}
+        {sharing ? <Spinner label="Preparing PDF" /> : <MessageCircle className="size-4" aria-hidden="true" />} WhatsApp PDF
       </button>
       <button type="button" onClick={print} disabled={!ready} className={primaryBtnClass}>
         <Printer className="size-4" aria-hidden="true" /> Print
       </button>
     </>}>
     {feedback && <p role="status" className="mb-3 text-sm text-fg-2 dark:text-fg-2">{feedback}</p>}
-    <iframe ref={frameRef} srcDoc={purchasePaperHtml(record, company)} onLoad={() => setReady(true)}
-      title={record.title + ' ' + record.reference + ' document'} className="block min-h-28 w-full rounded-lg border border-line bg-white" />
+    <div className="relative">
+      {!ready && (
+        <div role="status" className="absolute inset-0 z-10 space-y-4 rounded-lg border border-line bg-white p-6">
+          <span className="sr-only">Preparing the document</span>
+          <div className="flex justify-between gap-6"><div className="space-y-2"><Bone className="h-5 w-40" /><Bone className="h-3 w-56" /></div><Bone className="h-10 w-28" /></div>
+          <Bone className="h-3 w-full" /><Bone className="h-3 w-4/5" />
+          {Array.from({ length: 4 }, (_, index) => <Bone key={index} className="h-7 w-full" />)}
+        </div>
+      )}
+      <iframe ref={frameRef} srcDoc={purchasePaperHtml(record, company)} onLoad={() => setReady(true)}
+        title={record.title + ' ' + record.reference + ' document'} className={cn('block w-full rounded-lg border border-line bg-white', ready ? 'min-h-28' : 'min-h-72')} />
+    </div>
   </Modal>;
 }

@@ -497,9 +497,9 @@ function SyncBadge({ status }: { status: 'loading' | 'saved' | 'saving' | 'offli
     <span role="status" title={status === 'offline' ? 'Changes are kept and saved when the connection returns.' : 'Saved to the shared database'}
       className={cn('hidden shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs sm:inline-flex',
         status === 'offline' ? 'bg-warning-soft text-warning' : 'text-fg-3')}>
-      {status === 'saving' || status === 'loading'
-        ? <Spinner className="size-3.5 text-accent" />
-        : <span aria-hidden="true" className={cn('size-1.5 rounded-full', status === 'offline' ? 'bg-warning' : 'bg-success')} />}
+      {status === 'saved'
+        ? <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+        : <Spinner className={cn('size-3.5', status === 'offline' ? 'text-warning' : 'text-accent')} />}
       {label}
     </span>
   );

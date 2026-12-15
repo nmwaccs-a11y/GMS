@@ -41,7 +41,7 @@ export function ListSkeleton({ rows = 5, label = 'Loading…' }: { rows?: number
 }
 
 /** The ERP's frame (sidebar, header, a page of cards) drawn in grey while the ledger loads. */
-export function AppSkeleton({ message }: { message?: string }) {
+export function AppSkeleton({ message, offline = false }: { message?: string; offline?: boolean }) {
   return (
     <div role="status" className="min-h-dvh bg-chrome md:flex">
       <span className="sr-only">{message ?? 'Loading the factory ledger…'}</span>
@@ -81,7 +81,13 @@ export function AppSkeleton({ message }: { message?: string }) {
               </div>
             </div>
           </div>
-          {message && <p className="pb-6 text-center text-xs text-fg-3">{message}</p>}
+          {offline && (
+            <div className="fixed inset-x-0 bottom-5 flex justify-center px-4">
+              <span className="inline-flex items-center gap-2 rounded-full bg-inverse px-3.5 py-2 text-xs font-medium text-white shadow-(--overlay-shadow)">
+                <Spinner className="size-3.5" /> Reconnecting to the database
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>
