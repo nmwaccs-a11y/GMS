@@ -4,7 +4,7 @@ import { factoryDate } from '@/lib/procurement';
 import { parchiReminders } from '@/lib/parchi';
 import { REPORTS, reportById } from '@/lib/reports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Map, Menu, Moon, PanelLeftClose, PanelLeftOpen, LogOut, Search, Users, X } from '@/components/ui/icons';
+import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Menu, Moon, PanelLeftClose, PanelLeftOpen, LogOut, Search, Users, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION, NAV_HEADINGS } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
@@ -36,7 +36,7 @@ const navigation = ERP_NAVIGATION;
 const salesTabs = new Set<SubPageId>(['sales_orders', 'sales_invoices', 'sales_returns', 'finished_goods_to_customers']);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, sharedLedger, darkMode, toggleDarkMode, setWalkthroughOpen, setSitemapOpen, toast, dismissToast } = useErp();
+  const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, sharedLedger, darkMode, toggleDarkMode, setWalkthroughOpen, toast, dismissToast } = useErp();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsedGroup, setCollapsedGroup] = useState<NavSectionId | null>(null);
@@ -293,7 +293,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="space-y-px px-3 pb-3 pt-2">
           {[
             { label: 'Getting started', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
-            { label: 'Find a page', icon: Map, action: () => setSitemapOpen(true) },
             { label: darkMode ? 'Use light mode' : 'Use dark mode', icon: Moon, action: toggleDarkMode },
           ].map(({ label, icon: Icon, action }) => (
             <button key={label} type="button" title={collapsed ? label : undefined} aria-label={label} onClick={() => {

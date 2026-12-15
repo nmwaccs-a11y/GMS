@@ -95,8 +95,6 @@ interface ErpContextValue {
   walkthrough: WalkthroughStatus;
   walkthroughOpen: boolean;
   setWalkthroughOpen: (v: boolean) => void;
-  sitemapOpen: boolean;
-  setSitemapOpen: (v: boolean) => void;
   toast: ToastNotice | null;
   dismissToast: () => void;
   resetDemoData: () => void;
@@ -246,7 +244,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>(REPORT_PERIODS.nov_2026);
   const [darkMode, setDarkMode] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
-  const [sitemapOpen, setSitemapOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const [walkthrough, setWalkthrough] = useState<WalkthroughStatus>({
     itemCreated: false,
@@ -1054,8 +1051,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         walkthrough,
         walkthroughOpen,
         setWalkthroughOpen,
-        sitemapOpen,
-        setSitemapOpen,
         toast,
         dismissToast: () => setToast(null),
         resetDemoData,

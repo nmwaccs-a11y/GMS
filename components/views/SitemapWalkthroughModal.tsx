@@ -1,9 +1,8 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, CheckCircle2, Circle, Compass } from '@/components/ui/icons';
+import { ArrowRight, CheckCircle2, Circle } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
-import { ERP_NAVIGATION } from '@/components/shell/nav-config';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import type { NavSectionId, SubPageId } from '@/lib/erp-types';
 
@@ -95,8 +94,6 @@ export function SitemapWalkthroughModals() {
     walkthrough,
     walkthroughOpen,
     setWalkthroughOpen,
-    sitemapOpen,
-    setSitemapOpen,
     navigate,
   } = useErp();
 
@@ -152,69 +149,6 @@ export function SitemapWalkthroughModals() {
         </div>
       </Modal>
 
-      {/* Complete 8-Module Sitemap Modal */}
-      <Modal
-        open={sitemapOpen}
-        onClose={() => setSitemapOpen(false)}
-        title="Find a page"
-        subtitle="Choose where you want to go."
-        maxWidth="max-w-4xl"
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ERP_NAVIGATION.map((group) => {
-            const Icon = group.icon;
-            return (
-              <div
-                key={group.id}
-                className="rounded-xl border border-line dark:border-line p-3.5 bg-surface-2 dark:bg-surface flex flex-col"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSitemapOpen(false);
-                    navigate(group.id, group.defaultSubpage);
-                  }}
-                  className="flex items-center gap-2 text-left font-semibold text-sm text-fg dark:text-white hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
-                >
-                  <Icon className="w-4 h-4 shrink-0 text-[var(--accent-ink)]" />
-                  <span>
-                    {group.label}
-                  </span>
-                </button>
-                {group.children.length > 0 && <div className="mt-2 space-y-1">
-                  {group.children.filter((child) => !child.hidden).map((child) => (
-                      <button
-                        key={child.id}
-                        type="button"
-                        onClick={() => {
-                          setSitemapOpen(false);
-                          navigate(group.id, child.id);
-                        }}
-                        className="flex w-full cursor-pointer items-center justify-between gap-1 rounded py-1.5 text-left text-sm text-fg-2 hover:text-fg dark:text-fg-3 dark:hover:text-white"
-                      >
-                        <span>{child.label}</span>
-                        <ArrowRight className="w-3 h-3 opacity-50 shrink-0" />
-                      </button>
-                  ))}
-                </div>}
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-5 flex justify-end border-t border-line pt-4 dark:border-line">
-          <button
-            type="button"
-            onClick={() => {
-              setSitemapOpen(false);
-              setWalkthroughOpen(true);
-            }}
-            className={primaryBtnClass}
-          >
-            <Compass className="w-4 h-4" />
-            <span>Open getting started guide</span>
-          </button>
-        </div>
-      </Modal>
     </>
   );
 }
