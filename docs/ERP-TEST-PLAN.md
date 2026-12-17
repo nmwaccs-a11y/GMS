@@ -217,6 +217,32 @@ Live UI run, against a local copy of the database:
 | Ledger after setting the old name "Fan Wholesale Sales Revenue" in the database | Shows "Wholesale Sales Revenue"; the stored name stays as it was |
 | Regression: the 4a fan run, report and profit and loss scripts | Same balances as before |
 
+## 4f. Multi-product phase 4 (full month: washing machine, heater, madhani)
+
+Engine test: `lib/multi-product-acceptance.test.ts` runs categories, departments, operations, items, recipes, opening
+stock, purchases (direct bill and PO → receipt → bill, including a bought washer motor held in 1220), sub-assembly,
+final assembly, Thursday theka, sales, a return, a receipt and the reports, with the books-integrity checks
+(`lib/books-integrity.ts`) after every posting.
+
+Live UI run, against a local copy of the database, from a blank ledger:
+
+| Step | Result |
+|---|---|
+| Categories WM, HTR, MDN; 10 items and 3 products | Codes WM-000001, HTR-000001, MDN-000001, MTR-000001 (drum unit), MTR-000002 (madhani motor) |
+| Supplier bill HC-900 for six parts | Posted, 163,000 |
+| Madhani motor recipe without wire; washing machine and madhani recipes without a sub-assembly | All refused; activated once the wire, drum unit and madhani motor were added. The heater activated with no motor |
+| Batches: drum 20, madhani motor 30 (6 kg wire net), washer 15, heater 20, madhani 25 | Unit costs 1,640 / 880 / 3,510 / 1,710 / 1,760, each matching the hand calculation |
+| Raw material stock 1210 | 69,300 = 41,000 opening + 163,000 bill − 134,700 used |
+| Sales: 10 washers at 9,000, 12 heaters at 2,500, 20 madhanis at 2,800 less 2,000 | Posted; a sixth washer over stock refused |
+| Dispatch and delivery of all three invoices; return of 2 madhanis | Credit 5,400 at the discounted 2,700 |
+| Receipt of 90,000 | Receivables 108,600 = 30,000 opening + 174,000 − 5,400 − 90,000 |
+| Thursday theka | Appliance line 7,050, drum crew 800, winding crew 900 = 8,750; approved and paid |
+| Sales by product category | Washing machine 90,000 / 35,100 cost; Madhani 48,600 / 31,680; Room heater 30,000 / 20,520; total 168,600 / 87,300 |
+| Stock summary and trial balance | Finished goods 43,550 = 5 × 3,510 + 8 × 1,710 + 7 × 1,760; debits equal credits |
+
+Observation (not new): no payment checks the cash or bank balance first, so the theka payout in this run, with no
+cash put in, left Cash in Hand at −8,750. Supplier payments and expenses behave the same way.
+
 ## 5. Manual checks before going live (on the real site)
 
 Automated tests run the engine. These checks cover the screens, sign-in and the database:
