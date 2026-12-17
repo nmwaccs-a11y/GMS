@@ -8,7 +8,7 @@ import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee, formatPayRate } from '@/lib/employee-records';
 import type { PieceRateRule } from '@/lib/erp-types';
-import { PIECE_OPERATIONS } from '@/lib/piece-rates';
+import { operationList } from '@/lib/work-lists';
 import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
 import { factoryDate } from '@/lib/procurement';
 
@@ -25,7 +25,7 @@ export function PieceRatesView() {
         <Plus className="size-4" aria-hidden="true" /> Add piece rate
       </button>} />
     <SearchableDropdown aria-label="Filter by operation" value={operation} onChange={setOperation} className="w-full sm:w-64"
-      options={[{ value: '', label: 'All operations' }, ...PIECE_OPERATIONS.map(label => ({ value: label, label }))]} />
+      options={[{ value: '', label: 'All operations' }, ...operationList(data).map(entry => ({ value: entry.name, label: entry.name }))]} />
     <Card className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-[var(--field-surface-muted)] text-[var(--erp-chart-caption)]">
@@ -63,9 +63,11 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
   const [rate, setRate] = useState(rule?.ratePerGoodUnit ? String(rule.ratePerGoodUnit) : '');
   const [effectiveFrom, setEffectiveFrom] = useState(rule?.effectiveFrom ?? factoryDate());
   const [error, setError] = useState('');
+  const operations = operationList(data);
+  const stage = operations.find(entry => entry.name === operation)?.stage;
   const options = data.items.filter(item => item.sku === rule?.modelCode || (item.status === 'active' &&
-    (operation === 'Motor Winding' ? item.role === 'subassembly' : operation === 'Stator Varnishing'
-      ? item.role === 'subassembly' || item.role === 'raw_material' : item.role === 'finished_good')))
+    (stage === 'winding' ? item.role === 'subassembly' : stage === 'assembly' ? item.role === 'finished_good'
+      : item.role === 'subassembly' || item.role === 'finished_good' || item.role === 'raw_material')))
     .map(item => ({ value: item.sku, label: item.name, detail: item.sku }));
   if (rule && !options.some(option => option.value === rule.modelCode)) {
     options.push({ value: rule.modelCode, label: rule.modelName, detail: rule.modelCode });
@@ -108,7 +110,7 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
         {next && <PayrollPreviewRow label="Next rate starts">{next.effectiveFrom}</PayrollPreviewRow>}
       </dl>
       {operation && <p className="mt-3 border-t border-[var(--erp-card-border)] pt-3 text-xs leading-relaxed text-[var(--erp-chart-caption)]">
-        {operation === 'Motor Winding' || operation === 'Fan Assembly'
+        {stage === 'winding' || stage === 'assembly'
           ? 'This rate applies to new matching batches based on the batch date. Posted batches keep their recorded rate.'
           : 'This rate is available for this operation in the Piece Rates register.'}
       </p>}
@@ -118,7 +120,7 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
         <label htmlFor="piece-rate-operation">Operation</label>
         <SearchableDropdown id="piece-rate-operation" value={operation} placeholder="Choose an operation"
           onChange={value => { setOperation(value as PieceRateRule['operation']); setModelCode(''); }}
-          options={PIECE_OPERATIONS.map(label => ({ value: label, label }))} />
+          options={operations.filter(entry => entry.status === 'active' || entry.name === rule?.operation).map(entry => ({ value: entry.name, label: entry.name }))} />
       </div>
       <div className="space-y-1 text-sm font-medium">
         <label htmlFor="piece-rate-model">Model</label>

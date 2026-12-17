@@ -27,6 +27,7 @@ import {
 import type { CatalogItem, ProductionConsumptionLine, ProductionRun } from '@/lib/erp-types';
 import { availableStock, itemKind, quantityStep, roundQuantity } from '@/lib/item-master';
 import { itemCategory, productCategories } from '@/lib/product-categories';
+import { departmentList } from '@/lib/work-lists';
 import { bomReleaseIssue, buildConsumption, canBuildItem, effectiveBom, type MaterialEntry } from '@/lib/manufacturing-boms';
 import { batchPieceRate } from '@/lib/piece-rates';
 import { productionCrews } from '@/lib/employee-records';
@@ -204,7 +205,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
   const copper = lines.filter(line => items[line.itemId] && itemKind(items[line.itemId]) === 'wire');
   const wirePlanned = roundQuantity(copper.reduce((sum, line) => sum + line.proposedQty, 0), 'kg');
   const wireNet = roundQuantity(copper.reduce((sum, line) => sum + line.actualQty, 0), 'kg');
-  const crews = productionCrews(data.employees, isWinding ? 'winding' : 'assembly');
+  const crews = productionCrews(data.employees, isWinding ? 'winding' : 'assembly', departmentList(data));
   const crew = crews.find(candidate => candidate.id === crewId) ?? (editing?.crewId === crewId
     ? { id: editing.crewId, name: editing.crewName } : undefined);
   const crewOptions = crew && !crews.some(candidate => candidate.id === crew.id) ? [...crews, crew] : crews;

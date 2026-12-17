@@ -3,7 +3,8 @@
 import { Search } from '@/components/ui/icons';
 import { inputClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
-import { EMPLOYEE_DEPARTMENTS } from '@/lib/employee-records';
+import { useErp } from '@/lib/erp-store';
+import { departmentList } from '@/lib/work-lists';
 import type { Employee } from '@/lib/erp-types';
 
 export function matchesEmployee(employee: Employee, query: string, department: string) {
@@ -19,6 +20,7 @@ export function EmployeeDirectoryFilters({ query, department, setQuery, setDepar
   setDepartment: (department: string) => void;
   children?: React.ReactNode;
 }) {
+  const { data } = useErp();
   return (
     <div className="flex flex-wrap items-center gap-3">
       <label className="relative min-w-48 flex-1">
@@ -27,7 +29,7 @@ export function EmployeeDirectoryFilters({ query, department, setQuery, setDepar
           className={inputClass + ' pl-9'} value={query} onChange={event => setQuery(event.target.value)} />
       </label>
       <SearchableDropdown aria-label="Filter by department" className="w-full sm:w-52" value={department} onChange={setDepartment}
-        options={[{ value: '', label: 'All departments' }, ...EMPLOYEE_DEPARTMENTS.map(label => ({ value: label, label }))]} />
+        options={[{ value: '', label: 'All departments' }, ...departmentList(data).map(entry => ({ value: entry.name, label: entry.name }))]} />
       {children}
     </div>
   );

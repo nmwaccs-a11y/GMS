@@ -1,6 +1,7 @@
 'use client';
 
 import { useErp } from '@/lib/erp-store';
+import { WorkListsView } from './WorkListsView';
 import { AttendanceView } from './AttendanceView';
 import { EmployeesView } from './EmployeesView';
 import { PayAgreementsView } from './PayAgreementsView';
@@ -11,6 +12,7 @@ import { ThursdayThekaView } from './ThursdayThekaView';
 export function HrPayrollView() {
   const { route } = useErp();
   if (route.subpage === 'employees') return <EmployeesView />;
+  if (route.subpage === 'departments_operations') return <WorkListsView />;
   if (route.subpage === 'attendance') return <AttendanceView />;
   if (route.subpage === 'shifts_leave') return <ShiftsView />;
   if (route.subpage === 'pay_agreements') return <PayAgreementsView key="agreements" />;

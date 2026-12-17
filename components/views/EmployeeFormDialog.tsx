@@ -4,7 +4,8 @@ import { useId, useState, type FormEvent } from 'react';
 import { Banknote, Landmark, UserRound } from '@/components/ui/icons';
 import { Card, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
-import { EARNING_LABELS, EMPLOYEE_DEPARTMENTS, SCHEDULE_LABELS, productionCrews } from '@/lib/employee-records';
+import { EARNING_LABELS, SCHEDULE_LABELS, productionCrews } from '@/lib/employee-records';
+import { departmentList } from '@/lib/work-lists';
 import { useErp } from '@/lib/erp-store';
 import type { EarningMethod, Employee, PaymentSchedule } from '@/lib/erp-types';
 import { resolveShift, shiftHoursLabel, workShifts } from '@/lib/work-shifts';
@@ -92,7 +93,7 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
                   <label htmlFor="new-employee-department">Department</label>
                   <SearchableDropdown id="new-employee-department" value={department} placeholder="Choose a department"
                     onChange={value => setDepartment(value as Employee['department'])}
-                    options={EMPLOYEE_DEPARTMENTS.map(label => ({ value: label, label }))} />
+                    options={departmentList(data).filter(entry => entry.status === 'active' || entry.name === employee?.department).map(entry => ({ value: entry.name, label: entry.name }))} />
                 </div>
                 <label className="block space-y-1 text-sm font-medium">
                   <span>Start date</span>

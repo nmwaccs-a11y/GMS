@@ -150,9 +150,10 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'suppliers', label: 'Suppliers', description: 'Add and edit suppliers, codes, payment terms, bank details and opening balances' },
       { id: 'items', label: 'Items', description: 'Materials, parts, sub-assemblies, finished products and scrap, with item codes and opening stock' },
       { id: 'product_categories', label: 'Product categories', description: 'Fans, washing machines, heaters and other products: their details and code prefixes' },
-      { id: 'boms', label: 'Product recipes', description: 'Bill of materials (BOM) for winding motors and assembling fans' },
+      { id: 'boms', label: 'Product recipes', description: 'Bill of materials (BOM) for sub-assemblies and finished products' },
       { id: 'units_categories', label: 'Units & categories', description: 'kg, pcs, unit, set definitions and item groups' },
       { id: 'employees', label: 'Employees', description: 'Worker directory and role-protected profiles' },
+      { id: 'departments_operations', label: 'Departments & operations', description: 'Departments, piece-rate operations and the production stage each one belongs to' },
       { id: 'accounts', label: 'Chart of accounts', description: 'Account codes and live ledger balances' },
     ],
   },
@@ -184,7 +185,7 @@ export function sectionForPage(section: NavSectionId, subpage: SubPageId): NavSe
 
 /** Which module screen draws a page that was moved into Master data or Reports. */
 export const PAGE_VIEW: Partial<Record<SubPageId, Exclude<NavSectionId, 'dashboard' | 'master_data'>>> = {
-  customers_dealers: 'sales', suppliers: 'purchasing', items: 'catalog', boms: 'catalog', units_categories: 'catalog',
-  employees: 'hr_payroll', accounts: 'finance',
+  customers_dealers: 'sales', suppliers: 'purchasing', items: 'catalog', product_categories: 'catalog', boms: 'catalog', units_categories: 'catalog',
+  employees: 'hr_payroll', departments_operations: 'hr_payroll', accounts: 'finance',
   profit_loss: 'finance', receivables_payables: 'finance', inventory_valuation: 'finance', cogs: 'finance', parchi_report: 'finance',
 };

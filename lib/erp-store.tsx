@@ -31,6 +31,7 @@ import { REPORT_PERIODS } from './erp-periods';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
+import { departmentList, saveDepartment as saveDepartmentRecord, saveWorkOperation as saveOperationRecord, type WorkListInput } from './work-lists';
 import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
 import { postProduction, reverseProduction } from './production-ledger';
 import type {
@@ -123,6 +124,7 @@ interface ErpContextValue {
   // Actions
   createItem: (input: NewItemInput, opening?: { quantity: number; rate: number; date: string }) => CatalogItem | { error: string };
   saveProductCategory: (input: ProductCategoryInput, categoryId?: string) => ProductCategory | { error: string };
+  saveWorkListEntry: (list: 'departments' | 'workOperations', input: WorkListInput, entryId?: string) => { error: string } | undefined;
   createBom: (outputId: string, level: BomRevision['level']) => BomRevision | { error: string };
   saveBomLine: (bomId: string, line: BomLine) => string | undefined;
   removeBomComponent: (bomId: string, lineId: string) => void;
@@ -576,6 +578,21 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const saveWorkListEntry: ErpContextValue['saveWorkListEntry'] = (list, input, entryId) => {
+    const noun = list === 'departments' ? 'department' : 'operation';
+    try {
+      if (!canAddEmployee(role)) throw new Error('Only the owner or an accounts officer can manage ' + noun + 's.');
+      const id = entryId ?? (list === 'departments' ? 'dept-' : 'op-') + crypto.randomUUID();
+      const previous = currentData.current;
+      const next = list === 'departments' ? saveDepartmentRecord(previous, input, id) : saveOperationRecord(previous, input, id);
+      setData({ ...previous, [list]: next });
+      showToast(entryId ? 'Saved' : (list === 'departments' ? 'Department' : 'Operation') + ' added', next.find(entry => entry.id === id)!.name);
+      return undefined;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not save this ' + noun + '.' };
+    }
+  };
+
   const createItem: ErpContextValue['createItem'] = (input, opening) => {
     try {
       const id = crypto.randomUUID();
@@ -832,7 +849,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           throw new Error('The start date must be on or before the employee’s first recorded attendance.');
         }
       }
-      const employee = buildEmployee(previous.employees, input, id, existing, previous.workShifts);
+      const employee = buildEmployee(previous.employees, input, id, existing, previous.workShifts, departmentList(previous));
       const employees = existing ? previous.employees.map(record => record.id === id ? employee : record)
         : [...previous.employees, employee];
       if (!existing) return { employee, next: { ...previous, employees } };
@@ -1089,6 +1106,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         saveFactoryDetails: (factoryDetails) => setData((previous) => ({ ...previous, factoryDetails })),
         createItem,
         saveProductCategory,
+        saveWorkListEntry,
         createBom: createBomDraft,
         saveBomLine,
         saveBomDetails,

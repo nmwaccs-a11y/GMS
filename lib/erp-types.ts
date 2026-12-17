@@ -26,6 +26,7 @@ export type SubPageId =
   | 'items'
   | 'units_categories'
   | 'product_categories'
+  | 'departments_operations'
   | 'boms'
   // Purchasing & Inventory
   | 'suppliers'
@@ -399,7 +400,7 @@ export interface Employee {
   id: string;
   code: string;
   name: string;
-  department: 'Motor Winding' | 'Fan Assembly' | 'Quality & Packing' | 'Store & Dispatch' | 'Accounts & Admin';
+  department: string; // a name from the departments list
   designation: string;
   crewId?: string;
   crewName?: string;
@@ -440,9 +441,15 @@ export interface LeaveRequest {
   status: 'pending' | 'approved' | 'rejected';
 }
 
+/** Production stage a department or piece-rate operation belongs to. */
+export type WorkStage = 'winding' | 'assembly' | 'none';
+
+export interface Department { id: string; name: string; stage: WorkStage; status: 'active' | 'inactive'; }
+export interface WorkOperation { id: string; name: string; stage: WorkStage; status: 'active' | 'inactive'; }
+
 export interface PieceRateRule {
   id: string;
-  operation: 'Motor Winding' | 'Fan Assembly' | 'Stator Varnishing' | 'Blade Balancing' | 'Final Packing';
+  operation: string; // a name from the operations list
   modelCode: string;
   modelName: string;
   ratePerGoodUnit: number;
@@ -477,7 +484,7 @@ export interface ThekaPayrollLine {
   crewId: string;
   crewName: string;
   department: string;
-  operation: 'Motor Winding' | 'Fan Assembly' | 'Final Packing';
+  operation: string;
   approvedUnits: number;
   rate: number;
   grossEarnings: number;

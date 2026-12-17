@@ -3,6 +3,7 @@ import { appendJournal, requireOpenDate } from './accounting-controls';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, CrewSplitAllocation, Employee, JournalEntry, JournalLine, ProductionRun, ThekaPayrollLine, UserRole } from './erp-types';
 import { checkDate, documentNumber, shiftDate } from './procurement';
+import { operationList } from './work-lists';
 
 const legacyPayDate = '2026-11-26';
 const payable = { accountCode: '2110', accountName: 'Thursday Theka Payroll Payable' };
@@ -61,7 +62,8 @@ export function weeklyThekaLines(data: ErpSeedData, payDate?: string) {
     if (existing && isLocked(existing)) continue;
     const first = runs[0];
     const date = batchPayDate(first.date);
-    const operation = first.stage === 'winding' ? 'Motor Winding' : 'Fan Assembly';
+    const operation = operationList(data).find(entry => entry.stage === first.stage && entry.status === 'active')?.name
+      ?? (first.stage === 'winding' ? 'Motor Winding' : 'Fan Assembly');
     const crew = data.employees.find(employee => employee.crewId === first.crewId);
     const grossEarnings = money(runs.reduce((total, batch) => total + batchLaborCost(data, batch).total, 0));
     const approvedUnits = runs.reduce((total, batch) => total + batch.goodQty, 0);

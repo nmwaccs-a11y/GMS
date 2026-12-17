@@ -2,10 +2,9 @@ import type { EarningMethod, Employee, PaymentSchedule, UserRole, WorkShift } fr
 import { formatPKR } from './erp-engine';
 import { resolveShift } from './work-shifts';
 import { checkDate } from './procurement';
+import { DEFAULT_DEPARTMENTS, stageOf } from './work-lists';
+import type { Department } from './erp-types';
 
-export const EMPLOYEE_DEPARTMENTS = [
-  'Motor Winding', 'Fan Assembly', 'Quality & Packing', 'Store & Dispatch', 'Accounts & Admin',
-] as const satisfies readonly Employee['department'][];
 export const EMPLOYEE_STATUSES = ['active', 'on_leave'] as const satisfies readonly Employee['status'][];
 export const EARNING_METHODS = ['monthly_salary', 'daily_wage', 'fixed_weekly', 'theka_piece_rate'] as const;
 export const PAYMENT_SCHEDULES = ['monthly', 'weekly_thursday', 'bi_weekly'] as const;
@@ -41,9 +40,9 @@ export type ProductionCrew = { id: string; name: string; members: Employee[] };
 
 /**
  * Crews that production batches can be posted against: piece-rate employees grouped by crew.
- * Winding crews have a Motor Winding member; assembly crews have a member from another department.
+ * A crew works a stage when one of its members is in a department of that stage.
  */
-export function productionCrews(employees: Employee[], stage?: 'winding' | 'assembly'): ProductionCrew[] {
+export function productionCrews(employees: Employee[], stage?: 'winding' | 'assembly', departments: Department[] = DEFAULT_DEPARTMENTS): ProductionCrew[] {
   const crews = new Map<string, ProductionCrew>();
   for (const employee of employees) {
     if (!employee.crewId) continue;
@@ -52,7 +51,7 @@ export function productionCrews(employees: Employee[], stage?: 'winding' | 'asse
     crews.set(employee.crewId, crew);
   }
   return [...crews.values()]
-    .filter(crew => !stage || crew.members.some(member => (member.department === 'Motor Winding') === (stage === 'winding')))
+    .filter(crew => !stage || crew.members.some(member => stageOf(departments, member.department) === stage))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -60,7 +59,7 @@ export function canAddEmployee(role: UserRole) {
   return role === 'owner_admin' || role === 'accounts_officer';
 }
 
-export function buildEmployee(employees: Employee[], input: NewEmployee, id: string, existing?: Employee, shifts?: WorkShift[]): Employee {
+export function buildEmployee(employees: Employee[], input: NewEmployee, id: string, existing?: Employee, shifts?: WorkShift[], departments?: Department[]): Employee {
   const name = input.name.trim();
   const designation = input.designation.trim();
   const phone = input.phone.trim();
@@ -68,7 +67,8 @@ export function buildEmployee(employees: Employee[], input: NewEmployee, id: str
   const bankName = input.bankName.trim();
   const bankAccount = input.bankAccount.trim();
   if (!name || !designation) throw new Error('Enter the employee’s full name and job title.');
-  if (!EMPLOYEE_DEPARTMENTS.includes(input.department) || !EMPLOYEE_STATUSES.includes(input.status)) {
+  const department = (departments ?? DEFAULT_DEPARTMENTS).find(entry => entry.name === input.department);
+  if (!department || (department.status !== 'active' && existing?.department !== input.department) || !EMPLOYEE_STATUSES.includes(input.status)) {
     throw new Error('Choose a department and employment status.');
   }
   const shift = resolveShift(shifts, input.shift);
