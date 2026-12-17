@@ -102,7 +102,11 @@ export function thekaCrewSplit(line: ThekaPayrollLine, employees: Employee[]): C
   if (line.crewSplits) return line.crewSplits;
   const crew = employees.filter(employee => employee.crewId === line.crewId);
   if (!crew.length) return [];
-  const weights = crew.map(employee => Math.max(0, employee.crewSplitPct ?? 0));
+  // Members without a set share divide what the set shares leave of 100% equally.
+  const set = crew.reduce((sum, employee) => sum + Math.max(0, employee.crewSplitPct ?? 0), 0);
+  const unset = crew.filter(employee => employee.crewSplitPct === undefined).length;
+  const weights = crew.map(employee => employee.crewSplitPct === undefined
+    ? Math.max(0, 100 - set) / unset : Math.max(0, employee.crewSplitPct));
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   const shares = weights.map(weight => total ? weight / total : 1 / crew.length);
   function split(amount: number) {

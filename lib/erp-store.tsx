@@ -819,7 +819,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         : [...previous.employees, employee];
       if (!existing) return { employee, next: { ...previous, employees } };
       const visibleFields = ['name', 'designation', 'department', 'shift', 'status',
-        'startDate', 'earningMethod', 'paymentSchedule', 'baseRate'] as const;
+        'startDate', 'earningMethod', 'paymentSchedule', 'baseRate', 'crewName', 'crewSplitPct'] as const;
       const changed = visibleFields.filter(field => employee[field] !== existing[field]);
       const sensitiveChanged = employee.phone !== existing.phone || employee.cnic !== existing.cnic ||
         employee.bankName !== existing.bankName || employee.bankAccount !== existing.bankAccount;

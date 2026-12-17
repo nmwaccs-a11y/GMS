@@ -85,7 +85,51 @@ The integrity invariants are re-checked at five cut-off dates (2, 4, 10 and 16 N
 | 4 | Costing | Recovered scrap is valued at the scrap item's average cost. A new scrap item with no opening rate stays at 0, so scrap gives no credit to the batch. | Behaviour to confirm. Conservative and allowed, but set a scrap rate if you want the credit |
 | 5 | Purchases | After a purchase return, the PO shows the returned quantity as still to receive (a replacement is expected). | Behaviour to confirm |
 | 6 | Purchases | The bill register counts a return credit under "Paid". | Wording only; totals are correct |
+| 8 | Production → crews | **Critical.** Production crews were the four demo crews built into the code, and no screen could put an employee in a crew. On a fresh live ledger, theka showed "This crew has no members assigned" and **Approve ready crews** stayed disabled, so piece-rate pay could never be approved or paid. | **Fixed:** the Employee form now has *Production crew* and *Share of crew pay (%)* for piece-rate workers. Production lists the crews that exist (winding crews for Motor Winding staff, assembly crews for the rest). Blank shares split the rest of 100% equally |
+| 9 | Employees | Editing only an employee's crew fields was not saved: the store's change list left those fields out. | **Fixed** |
 | 7 | Seed / demo data | Found earlier: the demo data's trial balance is off and some balances don't match their journals (see `supabase/README.md`). The live ledger starts empty, so this does not affect real data. | Do not use demo data for figures |
+
+## 4a. Live UI run (every workflow through the screens)
+
+The same scenario was then done by clicking through the real app: a production build, driven by Playwright. Every save went through the real Supabase functions (`commit_erp_changes`, `erp_snapshot`) on a local Postgres 16 that has this repo's migrations. Only the sign-in was stubbed. The real database was not touched. The run started from an empty ledger and was repeated from scratch after fix #8.
+
+| Workflow (screen) | Result |
+|---|---|
+| Customers, suppliers with openings | DLR-001/002, SUP-001/002 created. Receivable 30,000 and payable 20,000 posted. Duplicate name refused |
+| Items, opening stock | 8 items with correct codes. Opening stock 200,000 to 1210 / 3090 |
+| BOMs | Motor recipe without wire refused; with 0.5 kg wire (2% allowance) activated. Fan recipe activated |
+| PO → GRN → bill | PO-2026-001, GRN with 400 freight, capacitor cost 122, PINV-2026-001 |
+| Direct bill | PINV-2026-002. Wire average cost 3,200 |
+| Purchase return | DN-2026-001 for 20 blade sets (6,000). Returning more than received refused |
+| Owner capital, supplier payment | 550,000 bank + 50,000 cash. Paying 400,000 refused (max 369,000); 100,000 paid (SPV-2026-001) |
+| Employees, piece rates, crews | 2 theka workers in two crews, 1 salaried. Rates 150 (winding) and 100 (assembly) |
+| Winding | WDG-2026-001: 100 motors at **2,166**; payable 15,000 |
+| Assembly | 150 fans refused (not enough motors). ASM-2026-001: 80 fans at **2,738**; payable 23,000 |
+| Reverse a batch | ASM-2026-002 reversed; stock and books returned exactly |
+| Stock adjustments | Count loss of 2 blade sets → 5140 = 600. Hold of 3 fans. Removing more than on hand blocked |
+| Sales invoice, void | Selling 78 refused (77 available). INV-2026-001: 295,000, COGS 136,900. INV-2026-002 voided (SCR-2026-001) |
+| Dispatch | Ready → dispatched → delivered. A shipped invoice can't be voided |
+| Sales return | Returning 51 of 50 blocked. 5 fans at 5,900 = 29,500 (SR-2026-001) |
+| Customer receipts | RCP-001 200,000. Over-receipt blocked (max 65,500). RCP-002 30,000 cash against opening. RCP-001 reversed (REV-2026-001) |
+| Expenses | Electricity 18,000 (bank), rent 25,000 (cash). A future date can't be picked |
+| Attendance | Present / absent / present saved for the day |
+| Theka approve and pay | Week to payday 24 Dec: 23,000 approved and paid in two crew payouts (8,000 and 15,000 cash). 2110 back to 0 |
+| All 44 reports | Opened on payday. Every tie-out held (see below) |
+
+Report figures at the end of the run:
+
+- Trial balance: 1,388,900 debits = 1,388,900 credits.
+- Balance sheet: assets 1,222,090 = liabilities 313,400 + equity 908,690. "Books balance: Yes".
+- P&L for Oct–Dec: sales 265,500, COGS 123,810, gross profit 141,690, expenses 43,000, net profit **98,690**. That equals the growth in equity (908,690 − 600,000 − 200,000 − 10,000).
+- Stock summary closing value 492,590 = 1210 + 1220 + 1230.
+- Cash flow closing 464,000 = cash 32,000 + bank 432,000.
+- Customer balances 265,500 = 1100. Supplier balances 313,400 = 2010.
+- Piecework: earned 23,000, paid 23,000, unpaid 0. Dispatch status: 1 delivered, and the voided invoice is not listed.
+
+Notes from the UI run:
+
+- P&L, COGS, aging and stock value open on the last closed month. Pick the current period to see this month's figures.
+- The "Paid" label in the bill register (finding #6) shows as Paid 106,000 = 100,000 payment + 6,000 return credit.
 
 ## 5. Manual checks before going live (on the real site)
 

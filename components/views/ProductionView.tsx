@@ -28,6 +28,7 @@ import type { CatalogItem, FanFamily, ProductionConsumptionLine, ProductionRun }
 import { FAN_FAMILIES, availableStock, fanFamily, itemKind, quantityStep, roundQuantity } from '@/lib/item-master';
 import { bomReleaseIssue, buildConsumption, canBuildItem, effectiveBom, type MaterialEntry } from '@/lib/manufacturing-boms';
 import { batchPieceRate } from '@/lib/piece-rates';
+import { productionCrews } from '@/lib/employee-records';
 import { factoryDate } from '@/lib/procurement';
 import { batchScrapLines, canEditProduction, nextProductionNumber, productionScrapValue, type ProductionInput } from '@/lib/production-records';
 import {
@@ -200,9 +201,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
   const copper = lines.filter(line => items[line.itemId] && itemKind(items[line.itemId]) === 'wire');
   const wirePlanned = roundQuantity(copper.reduce((sum, line) => sum + line.proposedQty, 0), 'kg');
   const wireNet = roundQuantity(copper.reduce((sum, line) => sum + line.actualQty, 0), 'kg');
-  const crews = isWinding ? [
-    { id: 'crew-rasheed', name: 'Ustad Rasheed Winding Crew' }, { id: 'crew-nadeem', name: 'Nadeem Winding Crew B' },
-  ] : [{ id: 'crew-imran', name: 'Imran Assembly Line B' }, { id: 'crew-asif', name: 'Asif Assembly & Packing Crew' }];
+  const crews = productionCrews(data.employees, isWinding ? 'winding' : 'assembly');
   const crew = crews.find(candidate => candidate.id === crewId) ?? (editing?.crewId === crewId
     ? { id: editing.crewId, name: editing.crewName } : undefined);
   const crewOptions = crew && !crews.some(candidate => candidate.id === crew.id) ? [...crews, crew] : crews;
@@ -261,7 +260,8 @@ function ProductionBatchForm({ stage, editing, onClose }: {
               options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku }))} /></div>
           <div className="space-y-1"><label htmlFor="production-crew" className="block text-sm font-medium">Crew</label>
             <SearchableDropdown id="production-crew" value={crewId} onChange={setCrewId} placeholder="Choose a crew"
-              options={crewOptions.map(item => ({ value: item.id, label: item.name }))} /></div>
+              options={crewOptions.map(item => ({ value: item.id, label: item.name }))} />
+            {!crewOptions.length && <p className="text-xs text-[var(--erp-chart-caption)]">No {isWinding ? 'winding' : 'assembly'} crew yet. In Employees, give a piece-rate worker {isWinding ? 'in Motor Winding ' : ''}a production crew.</p>}</div>
         </div>
       </EntrySection>
       {output && (!bom || recipeIssue) && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">

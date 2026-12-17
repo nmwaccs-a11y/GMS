@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Banknote, Landmark, UserRound } from '@/components/ui/icons';
 import { Card, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
-import { EARNING_LABELS, EMPLOYEE_DEPARTMENTS, SCHEDULE_LABELS } from '@/lib/employee-records';
+import { EARNING_LABELS, EMPLOYEE_DEPARTMENTS, SCHEDULE_LABELS, productionCrews } from '@/lib/employee-records';
 import { useErp } from '@/lib/erp-store';
 import type { EarningMethod, Employee, PaymentSchedule } from '@/lib/erp-types';
 import { resolveShift, shiftHoursLabel, workShifts } from '@/lib/work-shifts';
@@ -35,10 +35,13 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
     }
     const fields = new FormData(event.currentTarget);
     const value = (key: string) => String(fields.get(key) ?? '');
+    const piecework = earningMethod === 'theka_piece_rate';
     const result = saveEmployee({
       name: value('name'), designation: value('designation'), phone: value('phone'),
       startDate: value('startDate'), cnic: value('cnic'), bankName: value('bankName'), bankAccount: value('bankAccount'),
       department, shift, status, earningMethod, paymentSchedule, baseRate: Number(value('baseRate')),
+      crewName: piecework ? value('crewName') : '',
+      crewSplitPct: piecework && value('crewSplitPct') !== '' ? Number(value('crewSplitPct')) : undefined,
     }, employee?.id);
     if ('error' in result) setError(result.error);
     else onClose();
@@ -139,9 +142,22 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
                 <span>{rateLabels[earningMethod]}</span>
                 <input name="baseRate" defaultValue={employee?.baseRate} type="number" min={employee?.baseRate === 0 ? 0 : 0.01} step="0.01" className={inputClass} required />
               </label>
-              {earningMethod === 'theka_piece_rate' && <p className="text-xs text-[var(--erp-chart-caption)]">
-                Thursday Theka allocations use the production crew roster.
-              </p>}
+              {earningMethod === 'theka_piece_rate' && <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>Production crew</span>
+                  <input name="crewName" list={formId + '-crews'} defaultValue={employee?.crewName} className={inputClass} maxLength={80}
+                    placeholder="e.g. Rasheed winding crew" required />
+                  <datalist id={formId + '-crews'}>
+                    {productionCrews(data.employees).map(crew => <option key={crew.id} value={crew.name} />)}
+                  </datalist>
+                  <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Pick a crew or type a new name. Batches are posted against the crew and its Thursday pay is split among its members.</span>
+                </label>
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>Share of crew pay (%)</span>
+                  <input name="crewSplitPct" type="number" min="0" max="100" step="0.01" defaultValue={employee?.crewSplitPct} className={inputClass} placeholder="Equal" />
+                  <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Blank shares equally.</span>
+                </label>
+              </div>}
             </div>
           </Card>
 

@@ -53,3 +53,24 @@ test('a pending batch or an unresolved exception blocks its crew and leaves unre
   const draft = { ...data.productionRuns.find(run => run.crewId === imran.crewId)!, id: 'draft', status: 'pending_approval' as const };
   assert.match(thekaApprovalIssue({ ...data, productionRuns: [...data.productionRuns, draft] }, imran, actor.today) ?? '', /waiting for approval/);
 });
+
+test('piece-rate employees form production crews and share Thursday pay', async () => {
+  const { buildEmployee, productionCrews } = await import('./employee-records');
+  const { thekaCrewSplit } = await import('./theka-payroll');
+  const base = { designation: 'Karigar', shift: 'Unassigned', status: 'active' as const, earningMethod: 'theka_piece_rate' as const,
+    paymentSchedule: 'weekly_thursday' as const, baseRate: 1, phone: '', cnic: '', bankName: '', bankAccount: '', startDate: '2026-12-01' };
+  let employees = [buildEmployee([], { ...base, name: 'Rasheed', department: 'Motor Winding', crewName: 'Rasheed crew', crewSplitPct: 60 }, 'e1')];
+  employees = [...employees, buildEmployee(employees, { ...base, name: 'Asad', department: 'Motor Winding', crewName: ' rasheed  CREW ' }, 'e2')];
+  employees = [...employees, buildEmployee(employees, { ...base, name: 'Waqas', department: 'Motor Winding', crewName: 'Rasheed crew' }, 'e3')];
+  employees = [...employees, buildEmployee(employees, { ...base, name: 'Imran', department: 'Fan Assembly', crewName: 'Imran line' }, 'e4')];
+  assert.deepEqual(employees.map(row => row.crewId), ['crew-e1', 'crew-e1', 'crew-e1', 'crew-e4'], 'the same name, in any case or spacing, joins the crew');
+  assert.deepEqual(productionCrews(employees, 'winding').map(crew => [crew.name, crew.members.length]), [['Rasheed crew', 3]]);
+  assert.deepEqual(productionCrews(employees, 'assembly').map(crew => crew.name), ['Imran line']);
+  const line = { crewId: 'crew-e1', grossEarnings: 1000, netPay: 1000 } as Parameters<typeof thekaCrewSplit>[0];
+  assert.deepEqual(thekaCrewSplit(line, employees).map(row => row.netShare), [600, 200, 200], 'unset shares divide the remaining 40%');
+  const salaried = buildEmployee(employees, { ...base, name: 'Asad', department: 'Motor Winding', earningMethod: 'monthly_salary', baseRate: 40000 }, 'e2', employees[1]);
+  assert.equal(salaried.crewId, undefined, 'a salaried employee leaves the crew');
+  const kept = buildEmployee(employees, { ...base, name: 'Waqas renamed', department: 'Motor Winding' }, 'e3', employees[2]);
+  assert.equal(kept.crewId, 'crew-e1', 'an edit that does not mention the crew keeps it');
+  assert.throws(() => buildEmployee(employees, { ...base, name: 'X', department: 'Motor Winding', crewName: 'Rasheed crew', crewSplitPct: 120 }, 'e9'), /between 0 and 100/);
+});
