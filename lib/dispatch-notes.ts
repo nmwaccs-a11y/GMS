@@ -1,6 +1,6 @@
 import type { ErpSeedData } from './erp-seed';
 import type { SalesInvoice, UserRole } from './erp-types';
-import { salesAmount } from './sales';
+import { salesAmount, salesTaxOn } from './sales';
 
 /**
  * A duplicate dispatch note: a second copy of an invoice's dispatch note printed with lower unit
@@ -50,11 +50,13 @@ export function duplicateUnitPrices(invoice: Pick<SalesInvoice, 'lines'>, input:
 }
 
 /** Subtotal, discount and shipment value of a duplicate; the invoice discount shrinks in step with the prices. */
-export function duplicateTotals(invoice: Pick<SalesInvoice, 'lines' | 'subtotal' | 'discount'>, unitPrices: number[]) {
+export function duplicateTotals(invoice: Pick<SalesInvoice, 'lines' | 'subtotal' | 'discount' | 'discountPercent' | 'taxRate'>, unitPrices: number[]) {
   const amounts = invoice.lines.map((line, index) => salesAmount(line.qty * (unitPrices[index] ?? line.unitPrice)));
   const subtotal = salesAmount(amounts.reduce((sum, amount) => sum + amount, 0));
-  const discount = invoice.subtotal > 0 ? Math.min(subtotal, Math.round(invoice.discount * subtotal / invoice.subtotal)) : 0;
-  return { amounts, subtotal, discount, total: salesAmount(subtotal - discount) };
+  const discount = invoice.discountPercent ? salesAmount(subtotal * invoice.discountPercent / 100)
+    : invoice.subtotal > 0 ? Math.min(subtotal, Math.round(invoice.discount * subtotal / invoice.subtotal)) : 0;
+  const tax = salesTaxOn(salesAmount(subtotal - discount), invoice.taxRate);
+  return { amounts, subtotal, discount, tax, total: salesAmount(subtotal - discount + tax) };
 }
 
 function nextNumber(notes: DuplicateDispatchNote[]) {

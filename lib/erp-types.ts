@@ -566,6 +566,12 @@ export interface SalesInvoice {
   lines: SalesInvoiceLine[];
   subtotal: number;
   discount: number;
+  /** Set when the discount was entered as a percentage of the subtotal. */
+  discountPercent?: number;
+  /** Sales tax rate in percent, charged on the subtotal after discount. */
+  taxRate?: number;
+  /** Sales tax amount; the total is subtotal − discount + tax. */
+  tax?: number;
   totalAmount: number;
   paidAmount: number;
   totalCogs: number;
@@ -638,6 +644,8 @@ export type SalesReturn = {
   date: string;
   quantity: number;
   credit: number;
+  /** Part of `credit` that reverses sales tax charged on the invoice. */
+  tax?: number;
   recoveredCost: number;
   condition?: 'saleable' | 'quarantine';
   reason: string;

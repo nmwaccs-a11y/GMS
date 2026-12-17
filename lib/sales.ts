@@ -3,16 +3,33 @@ import { adjustedMovementCost } from './cost-adjustments';
 import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, lastKnownCost, paise, valueMovement, zeroCost } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import { availableStock, roundQuantity } from './item-master';
-import type { JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesOrderLine, UserRole } from './erp-types';
+import type { AccountHead, JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesOrderLine, UserRole } from './erp-types';
 import { checkDate, documentNumber, orderLineKey, shiftDate } from './procurement';
 import { postReturnLines, validateManualReturn } from './return-notes';
 
 export const salesAmount = (value: number) => Number.isFinite(value) ? paise(value) / 100 : value;
+
+/** Output sales tax collected on invoices, owed to the tax authority. */
+export const SALES_TAX_ACCOUNT: AccountHead = { code: '2210', name: 'Sales Tax Payable', type: 'Liability', balance: 0 };
+/** Sales tax on an amount after discount, rounded to paisa. */
+export const salesTaxOn = (taxable: number, rate = 0) => rate ? salesAmount(taxable * rate / 100) : 0;
+/** The part of a tax-inclusive amount that is sales tax at `rate`. */
+export const taxInside = (amount: number, rate = 0) => rate ? salesAmount(amount * rate / (100 + rate)) : 0;
+
+/** Discount, tax and total of an invoice subtotal; a percentage discount wins over an amount. */
+export function salesInvoiceTotals(subtotal: number, input: { discount?: number; discountPercent?: number; taxRate?: number }) {
+  const discount = input.discountPercent !== undefined ? salesAmount(subtotal * input.discountPercent / 100) : salesAmount(input.discount ?? 0);
+  const taxable = salesAmount(subtotal - discount);
+  const tax = salesTaxOn(taxable, input.taxRate);
+  return { discount, taxable, tax, total: salesAmount(taxable + tax) };
+}
+
+const withTaxAccount = (accounts: AccountHead[]) => accounts.some(account => account.code === SALES_TAX_ACCOUNT.code) ? accounts : [...accounts, SALES_TAX_ACCOUNT];
 type SaleLines = { dealerId: string } & ({ lines: SalesOrderLine[] } | SalesOrderLine);
 
 export type SaleAction =
   | ({ kind: 'order'; date: string; deliveryDate?: string; editOrderId?: string } & SaleLines)
-  | ({ kind: 'invoice'; date: string; orderId?: string; discount: number; draft?: boolean; draftId?: string;
+  | ({ kind: 'invoice'; date: string; orderId?: string; discount: number; discountPercent?: number; taxRate?: number; draft?: boolean; draftId?: string;
       notes?: string; vehicleNumber?: string; driverName?: string; externalOrderReference?: string } & SaleLines)
   | ({ kind: 'return'; date: string } & (SalesReturnInput | { lines: SalesReturnInput[] }))
   | { kind: 'correct_invoice_details'; date: string; invoiceId: string; details: SalesInvoiceDetails; discount?: number; lines?: { quantity: number; unitPrice: number }[]; reason: string }
@@ -44,8 +61,10 @@ export function invoicePriceTerms(data: ErpSeedData, invoice: SalesInvoice) {
 function priceLineAllocations(invoice: SalesInvoice, unitPrices: number[], discount: number) {
   const gross = invoice.lines.map((line, index) => paise(line.qty * unitPrices[index]));
   const subtotal = gross.reduce((sum, amount) => sum + amount, 0);
-  const net = subtotal - paise(discount);
-  if (net < 0) throw new Error('The discount cannot exceed the invoice subtotal.');
+  const taxable = subtotal - paise(discount);
+  if (taxable < 0) throw new Error('The discount cannot exceed the invoice subtotal.');
+  // Line values include the invoice's sales tax, so credits and corrections move the customer balance by the full amount.
+  const net = taxable + paise(salesTaxOn(taxable / 100, invoice.taxRate));
   let cumulative = 0;
   let previous = 0;
   return gross.map(value => {
@@ -112,6 +131,7 @@ export function returnAmounts(data: ErpSeedData, invoice: SalesInvoice, lineInde
     remaining: line.qty - returned,
     cost: returnCost,
     credit,
+    tax: taxInside(credit, invoice.taxRate),
     recoveredCost: costTotal(returnCost) / 100,
   };
 }
@@ -200,12 +220,19 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     const number = documentNumber(delta > 0 ? 'SDB' : 'SCR', date, (data.salesPriceNotes ?? []).map(note => note.number));
     const note: SalesPriceNote = { id, number, date, invoiceId: invoice.id, discount, unitPrices, amount: delta, reason, ...actor, voidsInvoice: voiding };
     const lines: JournalLine[] = [];
+    if (invoice.taxRate) next = { ...next, accounts: withTaxAccount(next.accounts) };
     const line = (accountCode: string, amount: number) => {
-      if (amount) lines.push({ accountCode, accountName: data.accounts.find(account => account.code === accountCode)?.name ?? accountCode,
+      if (amount) lines.push({ accountCode, accountName: next.accounts.find(account => account.code === accountCode)?.name ?? accountCode,
         debit: Math.max(0, amount), credit: Math.max(0, -amount) });
     };
+    // Split the change between revenue and the sales tax owed.
+    const returnedAny = (data.salesReturns ?? []).some(entry => entry.invoiceId === invoice.id && !entry.reversal);
+    const taxOf = (prices: number[], cut: number) => salesTaxOn(salesAmount(invoice.lines.reduce((sum, row, index) => sum + salesAmount(row.qty * prices[index]), 0) - cut), invoice.taxRate);
+    const taxDelta = !invoice.taxRate ? 0 : returnedAny ? taxInside(delta, invoice.taxRate)
+      : salesAmount((voiding ? 0 : taxOf(unitPrices, discount)) - taxOf(terms.unitPrices, terms.discount));
     line('1100', delta);
-    line('4010', -delta);
+    line('4010', -salesAmount(delta - taxDelta));
+    line(SALES_TAX_ACCOUNT.code, -taxDelta);
     if (voiding) {
       const items = new Map(next.items.map(item => [item.id, item]));
       checkStockDate(data, date, invoice.lines.map(entry => entry.itemId));
@@ -229,7 +256,8 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   }
 
   function post(reference: string, description: string, lines: JournalLine[]) {
-    const posted = appendJournal(data, {
+    const taxed = lines.some(line => line.accountCode === SALES_TAX_ACCOUNT.code);
+    const posted = appendJournal(taxed ? { ...data, accounts: withTaxAccount(data.accounts) } : data, {
       id: 'je-' + id, entryNo: documentNumber('JV', date, data.journalEntries.map(entry => entry.entryNo)),
       date, sourceRef: reference, description, category: 'sales', lines,
     });
@@ -264,6 +292,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     const reason = action.reason.trim();
     if (!reason) throw new Error('Enter a reason for the return.');
     let credit = salesAmount((manual?.rate ?? 0) * quantity);
+    let tax = 0;
     checkStockDate(data, date, [item.id]);
     // With no invoice to trace, fans return at the current average, or at the last cost on record when none are in stock.
     let returnCost = costIn('unclassified', paise(lastKnownCost(item, data.stockMovements) * quantity));
@@ -276,6 +305,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
       const amounts = returnAmounts(data, invoice, lineIndex, quantity);
       if (quantity > amounts.remaining) throw new Error('This quantity exceeds the units still eligible for return.');
       credit = amounts.credit;
+      tax = amounts.tax;
       returnCost = amounts.cost;
     }
     const recoveredCost = costTotal(returnCost) / 100;
@@ -287,7 +317,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     const returnedItem = condition === 'quarantine' ? { ...valuation.next, heldQty: roundQuantity((item.heldQty ?? 0) + quantity, item.baseUnit) } : valuation.next;
     return { reference, data: {
       ...data,
-      salesReturns: [{ id, number: reference, date, quantity, credit, recoveredCost, reason, condition,
+      salesReturns: [{ id, number: reference, date, quantity, credit, ...(tax ? { tax } : {}), recoveredCost, reason, condition,
         ...(manual ? { manual } : { invoiceId: invoice!.id, lineIndex }) }, ...returns],
       items: data.items.map(entry => entry.id === item.id ? returnedItem : entry),
       dealers: updateDealer(dealerId, -credit),
@@ -296,7 +326,8 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
         ...valuation.fields, costSourceMovementId: line?.stockMovementId, sourceType: 'sales_return', sourceRef: reference, notes: source + ' · ' + reason + (condition === 'quarantine' ? ' · Quality hold' : ''),
       }, ...data.stockMovements],
       ...post(reference, 'Sales return against ' + source, [
-        { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: credit, credit: 0 },
+        { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: salesAmount(credit - tax), credit: 0 },
+        ...(tax ? [{ accountCode: SALES_TAX_ACCOUNT.code, accountName: SALES_TAX_ACCOUNT.name, debit: tax, credit: 0 }] : []),
         { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: 0, credit },
         { accountCode: '1230', accountName: 'Finished Goods Inventory', debit: recoveredCost, credit: 0 },
         { accountCode: '5010', accountName: 'Cost of Goods Sold', debit: 0, credit: recoveredCost },
@@ -371,7 +402,17 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     }
   }
   const subtotal = salesAmount(lines.reduce((sum, line) => sum + line.lineTotal, 0));
-  if (!Number.isFinite(action.discount) || action.discount < 0 || action.discount > subtotal || salesAmount(action.discount) !== action.discount) throw new Error('Enter a discount between zero and the invoice subtotal.');
+  const { discountPercent, taxRate } = action;
+  if (discountPercent !== undefined && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100 || salesAmount(discountPercent) !== discountPercent)) {
+    throw new Error('Enter a discount between 0% and 100%.');
+  }
+  if (taxRate !== undefined && (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100 || salesAmount(taxRate) !== taxRate)) {
+    throw new Error('Enter a sales tax rate between 0% and 100%.');
+  }
+  const totals = salesInvoiceTotals(subtotal, { discount: action.discount, discountPercent, taxRate });
+  if (!Number.isFinite(totals.discount) || totals.discount < 0 || totals.discount > subtotal || (discountPercent === undefined && salesAmount(action.discount) !== action.discount)) {
+    throw new Error('Enter a discount between zero and the invoice subtotal.');
+  }
   const draft = action.draftId ? data.salesInvoices.find(entry => entry.id === action.draftId) : undefined;
   if (action.draftId && (!draft || draft.status !== 'draft' || draft.salesOrderId !== action.orderId)) throw new Error('Only draft invoices can be edited.');
   const reference = draft?.invoiceNumber ?? documentNumber('INV', date, [
@@ -379,7 +420,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   ]);
   const issue = documentNumber('ISS', date, data.salesInvoices.map(entry => entry.stockIssueRef));
   const shipment = documentNumber('DSP', date, data.dispatches.map(entry => entry.dispatchNumber));
-  const total = salesAmount(subtotal - action.discount);
+  const total = totals.total;
   const cost = salesAmount(lines.reduce((sum, line) => sum + line.lineCogs, 0));
   const invoice: SalesInvoice = {
     id: draft?.id ?? id, invoiceNumber: reference, dealerId: dealer.id, salesOrderId: action.orderId, date, dueDate: shiftDate(date, 30),
@@ -387,7 +428,8 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     externalOrderReference: action.externalOrderReference?.trim(),
     lines: lines.map(({ itemId, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId }) =>
       ({ itemId, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId })),
-    subtotal, discount: action.discount, totalAmount: total, paidAmount: 0, totalCogs: action.draft ? 0 : cost, stockIssueRef: action.draft ? '' : issue,
+    subtotal, discount: totals.discount, ...(discountPercent ? { discountPercent } : {}),
+    ...(taxRate ? { taxRate, tax: totals.tax } : {}), totalAmount: total, paidAmount: 0, totalCogs: action.draft ? 0 : cost, stockIssueRef: action.draft ? '' : issue,
     dispatchStatus: 'ready_to_ship', status: action.draft ? 'draft' : 'posted',
   };
   const salesInvoices = [invoice, ...data.salesInvoices.filter(entry => entry.id !== draft?.id)];
@@ -408,7 +450,8 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     })).reverse(), ...data.stockMovements],
     ...post(reference, 'Sales invoice for ' + dealer.name, [
       { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: total, credit: 0 },
-      { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: 0, credit: total },
+      { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: 0, credit: totals.taxable },
+      ...(totals.tax ? [{ accountCode: SALES_TAX_ACCOUNT.code, accountName: SALES_TAX_ACCOUNT.name, debit: 0, credit: totals.tax }] : []),
       { accountCode: '5010', accountName: 'Cost of Goods Sold', debit: cost, credit: 0 },
       { accountCode: '1230', accountName: 'Finished Goods Inventory', debit: 0, credit: cost },
     ]),

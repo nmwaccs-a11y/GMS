@@ -164,3 +164,58 @@ test('posted invoice quantity requires reversal and a new invoice', () => {
   assert.equal(replacement.dispatches[0].cartons, 3);
   assert.equal(replacement.journalEntries.length, posted.journalEntries.length + 2);
 });
+
+test('a percentage discount and sales tax post to revenue, tax payable and the customer, and returns and reversals undo them', () => {
+  const data = createInitialSeedData();
+  const dealerId = 'dlr-lahore';
+  const itemId = 'item-fan-56d';
+  const date = '2026-12-06';
+  const actor = { at: date, role: 'owner_admin' as const };
+  const balance = (ledger: typeof data, code: string) => ledger.accounts.find(account => account.code === code)?.balance ?? 0;
+  const lines = [{ itemId, quantity: 10, unitPrice: 7450 }];
+  assert.throws(() => applySale(data, { kind: 'invoice', date, dealerId, lines, discount: 0, taxRate: 120 }, 'bad-tax'), /tax rate/);
+  assert.throws(() => applySale(data, { kind: 'invoice', date, dealerId, lines, discount: 0, discountPercent: 101 }, 'bad-disc'), /0% and 100%/);
+
+  // 74,500 − 10% = 67,050; tax 18% = 12,069; total 79,119.
+  const posted = applySale(data, { kind: 'invoice', date, dealerId, lines, discount: 999, discountPercent: 10, taxRate: 18 }, 'taxed').data;
+  const invoice = posted.salesInvoices[0];
+  assert.deepEqual([invoice.subtotal, invoice.discount, invoice.discountPercent, invoice.taxRate, invoice.tax, invoice.totalAmount], [74500, 7450, 10, 18, 12069, 79119]);
+  const journal = posted.journalEntries[0];
+  assert.deepEqual(journal.lines.filter(line => line.debit || line.credit).slice(0, 3).map(line => [line.accountCode, line.debit, line.credit]),
+    [['1100', 79119, 0], ['4010', 0, 67050], ['2210', 0, 12069]]);
+  assert.equal(balance(posted, '2210'), 12069);
+  assert.equal(invoiceBalance(posted, invoice), 79119);
+  const pl = computeProfitAndLoss({ invoices: [invoice], salesReturns: [], runs: [], expenses: [] });
+  assert.equal(pl.netSales, 67050);
+
+  // A full return gives back the tax as well; the books end where they started for this sale.
+  const shipped = { ...posted, dispatches: posted.dispatches.map((entry, index) => index ? entry : { ...entry, status: 'dispatched' as const, dispatchedDate: date }) };
+  const returned = applySale(shipped, { kind: 'return', date, invoiceId: invoice.id, lineIndex: 0, quantity: 10, reason: 'Wrong model' }, 'ret', actor).data;
+  const credit = returned.salesReturns![0];
+  assert.equal(credit.credit, 79119);
+  assert.equal(credit.tax, 12069);
+  assert.equal(balance(returned, '2210'), 0);
+  assert.equal(invoiceBalance(returned, invoice), 0);
+
+  // A partial return splits the credit between revenue and tax.
+  const part = applySale(shipped, { kind: 'return', date, invoiceId: invoice.id, lineIndex: 0, quantity: 3, reason: 'Damaged' }, 'part', actor).data;
+  const partial = part.salesReturns![0];
+  assert.equal(partial.credit, salesRound(79119 * 3 / 10));
+  assert.equal(partial.tax, salesRound(partial.credit * 18 / 118));
+
+  // Reversing the unshipped invoice clears the tax owed exactly.
+  const voided = applySale(posted, { kind: 'void_invoice', date, invoiceId: invoice.id, reason: 'Cancelled order' }, 'void', actor).data;
+  assert.equal(balance(voided, '2210'), 0);
+  assert.equal(balance(voided, '4010'), balance(data, '4010'));
+  assert.equal(invoiceBalance(voided, invoice), 0);
+
+  // Lowering the price on a taxed invoice lowers the tax with it.
+  const corrected = applySale(posted, { kind: 'correct_invoice_details', date, invoiceId: invoice.id, reason: 'Agreed price',
+    details: { notes: '', vehicleNumber: '', driverName: '' }, discount: 7000, lines: [{ quantity: 10, unitPrice: 7000 }] }, 'fix', actor).data;
+  // 70,000 − 7,000 = 63,000; tax 11,340; total 74,340.
+  assert.equal(invoiceBalance(corrected, invoice), 74340);
+  assert.equal(balance(corrected, '2210'), 11340);
+  assert.equal(balance(corrected, '4010') - balance(data, '4010'), 63000);
+});
+
+const salesRound = (value: number) => Math.round(value * 100) / 100;

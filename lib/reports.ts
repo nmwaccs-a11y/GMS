@@ -185,7 +185,7 @@ function saleReturns(ctx: ReportContext): SaleReturnLine[] {
     const line = invoice?.lines[entry.lineIndex];
     if (!invoice || !line) return [];
     return [{ id: entry.id, number: entry.number, date: entry.date, dealerId: invoice.dealerId, itemId: line.itemId,
-      qty: entry.quantity, credit: entry.credit, cost: entry.recoveredCost, reason: entry.reason, condition: entry.condition }];
+      qty: entry.quantity, credit: r2(entry.credit - (entry.tax ?? 0)), cost: entry.recoveredCost, reason: entry.reason, condition: entry.condition }];
   });
 }
 

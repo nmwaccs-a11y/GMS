@@ -41,7 +41,8 @@ export function salesInvoiceDocument(data: ErpSeedData, invoice: SalesInvoice, d
   const balance = invoiceBalance(data, invoice);
   const returnCredits = salesAmount(invoice.totalAmount - invoice.paidAmount - balance);
   const breakdown = [field('Subtotal', money(invoice.subtotal))];
-  if (invoice.discount) breakdown.push(field('Discount', money(-invoice.discount)));
+  if (invoice.discount) breakdown.push(field(invoice.discountPercent ? 'Discount (' + invoice.discountPercent + '%)' : 'Discount', money(-invoice.discount)));
+  if (invoice.tax) breakdown.push(field('Sales tax (' + invoice.taxRate + '%)', money(invoice.tax)));
   if (!dispatchNote) {
     breakdown.push(field('Invoice total', money(invoice.totalAmount)));
     if (invoice.paidAmount) breakdown.push(field('Payments', money(-invoice.paidAmount)));
@@ -79,7 +80,8 @@ export function duplicateDispatchDocument(data: ErpSeedData, invoice: SalesInvoi
   const original = salesInvoiceDocument(data, invoice, true);
   const totals = duplicateTotals(invoice, note.unitPrices);
   const breakdown = [field('Subtotal', money(totals.subtotal))];
-  if (totals.discount) breakdown.push(field('Discount', money(-totals.discount)));
+  if (totals.discount) breakdown.push(field(invoice.discountPercent ? 'Discount (' + invoice.discountPercent + '%)' : 'Discount', money(-totals.discount)));
+  if (totals.tax) breakdown.push(field('Sales tax (' + invoice.taxRate + '%)', money(totals.tax)));
   return {
     ...original,
     lines: invoice.lines.map((line, index) => ({ ...printedLine(data, line.itemId, line.qty, note.unitPrices[index] ?? line.unitPrice, totals.amounts[index]),

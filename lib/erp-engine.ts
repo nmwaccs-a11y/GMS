@@ -285,7 +285,7 @@ export function computeProfitAndLoss(params: {
   const postedInvoices = params.invoices.filter((inv) => inv.status === 'posted');
   const returns = params.salesReturns ?? [];
   const netSales = productionValue(
-    (postedInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0) - returns.reduce((sum, entry) => sum + entry.credit, 0)) * mult
+    (postedInvoices.reduce((sum, inv) => sum + inv.totalAmount - (inv.tax ?? 0), 0) - returns.reduce((sum, entry) => sum + entry.credit - (entry.tax ?? 0), 0)) * mult
   );
   const totalCogs = productionValue(
     (postedInvoices.reduce((sum, inv) => sum + inv.totalCogs, 0) - returns.reduce((sum, entry) => sum + entry.recoveredCost, 0)) * mult

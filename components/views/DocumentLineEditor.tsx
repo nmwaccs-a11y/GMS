@@ -11,7 +11,7 @@ import { salesAmount } from '@/lib/sales';
 
 export type DocumentLineValues = { itemId: string; quantity: string; rate: string; reason?: string; gross?: string; tare?: string; costs?: string };
 
-export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Product', unit = 'units', rateLabel, amountLabel, onClose, onSave }: {
+export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Product', unit = 'units', rateLabel, amountLabel, quantityError, onClose, onSave }: {
   title: string;
   reference?: string;
   initial: DocumentLineValues;
@@ -26,6 +26,8 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
   rateLabel?: string;
   amountLabel?: string;
   getAmount?: (values: DocumentLineValues) => number;
+  /** A message shown on the quantity field, such as more units than the sales order has left; saving waits until it clears. */
+  quantityError?: (values: DocumentLineValues) => string | undefined;
   onClose: () => void;
   onSave: (values: DocumentLineValues) => void;
 }) {
@@ -38,9 +40,10 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
   const quantity = weighed ? roundQuantity(Number(values.gross) - Number(values.tare), 'kg') : Number(values.quantity);
   const validQty = quantity > 0 && validQuantity(quantity, baseUnit);
   const rate = Number(values.rate);
+  const overQuantity = quantityEditable ? quantityError?.({ ...values, quantity: String(quantity) }) : undefined;
   const valid = !!values.itemId && Number.isFinite(quantity) && validQty &&
     Number.isFinite(rate) && rate >= 0 && (!rateEditable || (rate > 0 && salesAmount(rate) === rate)) &&
-    (values.reason === undefined || !!values.reason.trim());
+    (values.reason === undefined || !!values.reason.trim()) && !overQuantity;
   const amount = getAmount ? getAmount({ ...values, quantity: String(quantity) }) : salesAmount(quantity * rate + Number(values.costs ?? 0));
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,7 +64,9 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 font-medium">{'Quantity (' + quantityUnit + ')'}
           <input className={inputClass} type="number" min={quantityStep(baseUnit)} step={quantityStep(baseUnit)} required readOnly={!quantityEditable || weighed}
+            aria-invalid={overQuantity ? true : undefined} aria-describedby={overQuantity ? id + '-qty-error' : undefined}
             value={weighed ? String(quantity) : values.quantity} onChange={event => setValues(current => ({ ...current, quantity: event.target.value }))} />
+          {overQuantity && <span id={id + '-qty-error'} className="block text-xs font-normal text-[var(--erp-danger)]">{overQuantity}</span>}
         </label>
         <label className="block space-y-1 font-medium">{rateLabel ?? (values.reason !== undefined ? 'Credit rate per unit' : 'Unit price (PKR)')}
           <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!rateEditable}

@@ -10,7 +10,8 @@ import { documentEntryLayout, ProcurementDate, procurementInputClass as inputCla
 import { useErp } from '@/lib/erp-store';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate, orderLineKey } from '@/lib/procurement';
-import { invoiceDiscountJournal, invoicePriceTerms, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
+import { invoiceDiscountJournal, invoicePriceTerms, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesInvoiceTotals, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
+import { cn } from '@/lib/utils';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
 import type { SalesInvoice, SalesOrder, SalesOrderLine, SalesReturn } from '@/lib/erp-types';
@@ -32,6 +33,35 @@ const muted = 'text-sm text-fg-3 dark:text-fg-3';
 
 function TotalsRow({ label, value }: { label: string; value: ReactNode }) {
   return <div className="flex items-center justify-between gap-3"><span>{label}</span><strong className="tabular-nums">{value}</strong></div>;
+}
+
+/** One line of the invoice totals: label, an optional control, and the amount, so every amount lines up on the right. */
+function AmountRow({ label, labelFor, control, value, note, strong }: { label: string; labelFor?: string; control?: ReactNode; value: ReactNode; note?: ReactNode; strong?: boolean }) {
+  return <div>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(6.5rem,auto)] items-center gap-x-3">
+      {labelFor ? <label htmlFor={labelFor}>{label}</label> : <span>{label}</span>}
+      <div className="flex items-center justify-end gap-1.5">{control}</div>
+      <span className={cn('text-right tabular-nums', strong ? 'text-base font-semibold' : 'font-medium')}>{value}</span>
+    </div>
+    {note}
+  </div>;
+}
+
+/** A number box with a unit written inside it, such as % or PKR. */
+function UnitInput({ unit, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { unit: string }) {
+  return <span className={cn('relative block', className)}>
+    <input {...props} type="number" inputMode="decimal" className={cn(inputClass, 'pr-10 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none')} />
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-fg-3">{unit}</span>
+  </span>;
+}
+
+function DiscountTypeSwitch({ value, onChange }: { value: 'amount' | 'percent'; onChange: (value: 'amount' | 'percent') => void }) {
+  return <div role="radiogroup" aria-label="Discount type" className="flex h-9 shrink-0 rounded-lg border border-line bg-surface-2 p-0.5 dark:border-line dark:bg-surface-2">
+    {([['amount', 'PKR', 'Discount as an amount'], ['percent', '%', 'Discount as a percentage']] as const).map(([option, text, label]) =>
+      <button key={option} type="button" role="radio" aria-checked={value === option} aria-label={label} onClick={() => onChange(option)}
+        className={cn('min-w-10 rounded-md px-2 text-xs font-semibold transition-colors',
+          value === option ? 'bg-white text-fg shadow-sm dark:bg-surface dark:text-fg' : 'text-fg-3 hover:text-fg')}>{text}</button>)}
+  </div>;
 }
 
 export function SalesEntryForm({ form, onClose }: { form: SalesFormState; onClose: () => void }) {
@@ -104,7 +134,10 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const [external, setExternal] = useState(draft?.externalOrderReference ?? '');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
-  const [discount, setDiscount] = useState(savedInvoice ? String(postedTerms ? postedTerms.discount : savedInvoice.discount) : '');
+  const [discount, setDiscount] = useState(savedInvoice && !(draft?.discountPercent) ? String(postedTerms ? postedTerms.discount : savedInvoice.discount) : '');
+  const [discountMode, setDiscountMode] = useState<'amount' | 'percent'>(draft?.discountPercent ? 'percent' : 'amount');
+  const [discountPercent, setDiscountPercent] = useState(draft?.discountPercent ? String(draft.discountPercent) : '');
+  const [taxRate, setTaxRate] = useState(savedInvoice?.taxRate ? String(savedInvoice.taxRate) : '');
   const [error, setError] = useState('');
   const [date, setDate] = useState(editOrder?.date ?? savedInvoice?.date ?? (order && order.date > today ? order.date : today));
   const chosenOrderLine = ordered.find(line => line.itemId === model);
@@ -112,7 +145,28 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const lineAmount = salesAmount(Number(quantity) * rate);
   const linesChanged = posted?.lines.some((line, index) => lines[index].quantity !== line.qty || lines[index].unitPrice !== line.unitPrice);
   const subtotal = posted && !linesChanged ? posted.subtotal : salesAmount(lines.reduce((sum, line) => sum + salesAmount(line.quantity * line.unitPrice), 0));
-  const total = posted && !linesChanged && Number(discount) === posted.discount ? posted.totalAmount : salesAmount(subtotal - Number(discount));
+  const percentMode = !posted && discountMode === 'percent';
+  const totals = salesInvoiceTotals(subtotal, percentMode
+    ? { discountPercent: Number(discountPercent) || 0, taxRate: Number(taxRate) || 0 }
+    : { discount: Number(discount) || 0, taxRate: posted ? posted.taxRate : Number(taxRate) || 0 });
+  const total = posted && !linesChanged && Number(discount) === posted.discount ? posted.totalAmount : totals.total;
+  const discountProblem = percentMode
+    ? (Number(discountPercent) < 0 || Number(discountPercent) > 100 ? 'Enter a discount between 0% and 100%.' : '')
+    : (Number(discount) < 0 || Number(discount) > subtotal ? 'The discount cannot be more than the subtotal.' : '');
+  const taxProblem = Number(taxRate) < 0 || Number(taxRate) > 100 ? 'Enter a tax rate between 0% and 100%.' : '';
+  /** Units still to invoice on a sales order line; drafts are not counted, posted invoices are. */
+  const leftOnOrder = (lineOrderId: string | undefined, itemId: string) => {
+    const source = lineOrderId ? data.salesOrders?.find(entry => entry.id === lineOrderId) : undefined;
+    const orderedLine = source && salesOrderLines(source).find(line => line.itemId === itemId);
+    return source && orderedLine ? { left: orderedLine.quantity - orderInvoiced(data, source, itemId), number: source.number } : undefined;
+  };
+  const overOrder = (lineOrderId: string | undefined, itemId: string, count: number) => {
+    const limit = invoice && !posted ? leftOnOrder(lineOrderId, itemId) : undefined;
+    return limit && count > limit.left
+      ? 'Only ' + formatQty(Math.max(0, limit.left)) + ' units are left to invoice on ' + limit.number + '.' : undefined;
+  };
+  const entryOver = model && quantity ? overOrder(order?.id, model, Number(quantity)) : undefined;
+  const linesOver = lines.some(line => overOrder(line.orderId, line.itemId, line.quantity));
   const title = invoice ? posted ? 'Edit sales invoice' : draft ? 'Edit draft invoice' : fixedOrder ? 'Invoice sales order' : 'New direct invoice' : editOrder ? 'Edit sales order' : 'New sales order';
   const titleNote = savedInvoice?.invoiceNumber ?? fixedOrder?.number ?? editOrder?.number;
   const hasEntry = Boolean(model || quantity || price);
@@ -169,6 +223,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
       setError('Choose a product and enter a whole quantity and a unit price.');
       return;
     }
+    if (entryOver) return;
     const added: SalesOrderLine = { itemId: model, quantity: count, unitPrice: rate,
       ...(invoice ? { orderId: order?.id, externalOrderReference: order ? undefined : external.trim() } : {}) };
     const key = keyFor(added);
@@ -182,6 +237,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (hasEntry) { setError('Add or clear the current line before saving.'); return; }
+    if (linesOver) { setError('Lower the quantities marked in red to what is left on the sales order.'); return; }
+    if (discountProblem || taxProblem) { setError(discountProblem || taxProblem); return; }
     const values = new FormData(event.currentTarget);
     const text = (name: string) => String(values.get(name) ?? '');
     if (posted) {
@@ -196,7 +253,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     const saveDraft = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft';
     const result = saveSale(invoice
       ? { kind: 'invoice', date, dealerId, lines, orderId: fixedOrder?.id, draftId: draft?.id, draft: saveDraft,
-          discount: Number(discount), vehicleNumber: text('vehicle'), driverName: text('driver'), notes: text('notes') }
+          discount: totals.discount, discountPercent: percentMode ? Number(discountPercent) || 0 : undefined,
+          taxRate: Number(taxRate) || undefined, vehicleNumber: text('vehicle'), driverName: text('driver'), notes: text('notes') }
       : { kind: 'order', date, deliveryDate: text('delivery') || undefined, dealerId, lines, editOrderId: editOrder?.id });
     if ('error' in result) setError(result.error);
     else onClose();
@@ -209,11 +267,11 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
         <button type="submit" form={id} value={draft ? 'draft' : undefined} className={primaryBtnClass}
-          disabled={!dealerId || !lines.length || (!!posted && !correctionReason.trim())}>
+          disabled={!dealerId || !lines.length || (!!posted && !correctionReason.trim()) || linesOver}>
           {savedInvoice ? 'Update invoice' : invoice ? 'Post invoice' : editOrder ? 'Update order' : 'Save sales order'}
         </button>
         {invoice && !posted && <button type="submit" value={draft ? 'post' : 'draft'} form={id} className={secondaryBtnClass}
-          disabled={!dealerId || !lines.length}>{draft ? 'Post invoice' : 'Save draft'}</button>}
+          disabled={!dealerId || !lines.length || linesOver}>{draft ? 'Post invoice' : 'Save draft'}</button>}
       </div>
     </>}>
     <form id={id} onSubmit={submit} className={invoice
@@ -256,7 +314,10 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
             options={fans.filter(fan => !order || ordered.some(line => line.itemId === fan.id && line.quantity > orderInvoiced(data, order, fan.id)))
               .map(fan => ({ value: fan.id, label: fan.name, detail: [itemCategory(fan, categories)?.name, fan.sku, formatQty(fan.onHand) + ' in stock'].filter(Boolean).join(' · ') }))} /></Field>
           <div className={documentEntryLayout.pairedFields}>
-            <Field name={id + '-quantity'} label="Quantity (units)"><input id={id + '-quantity'} type="number" value={quantity} onChange={event => setQuantity(event.target.value)} className={inputClass} placeholder="0" /></Field>
+            <Field name={id + '-quantity'} label="Quantity (units)"><input id={id + '-quantity'} type="number" value={quantity} onChange={event => setQuantity(event.target.value)}
+              className={inputClass} placeholder="0" aria-invalid={entryOver ? true : undefined} aria-describedby={entryOver ? id + '-quantity-error' : undefined} />
+              {entryOver ? <p id={id + '-quantity-error'} className="text-xs text-[var(--erp-danger)]">{entryOver}</p>
+                : order && chosenOrderLine && <p className="text-xs text-fg-3">{formatQty(Math.max(0, chosenOrderLine.quantity - orderInvoiced(data, order, model)))} units left on {order.number}</p>}</Field>
             <Field name={id + '-price'} label="Unit price"><input id={id + '-price'} type="number" value={order ? (chosenOrderLine?.unitPrice ?? '') : price}
               onChange={event => setPrice(event.target.value)} className={inputClass} placeholder="0.00" readOnly={!!order} /></Field>
           </div>
@@ -264,7 +325,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
             <span className={muted}>Line amount {money(lineAmount)}</span>
             <div className="flex gap-2">
               {hasEntry && <button type="button" className={secondaryBtnClass} onClick={clearEntry}>Clear</button>}
-              <button type="button" className={documentEntryLayout.addLine} onClick={addLine}><Plus className="size-4" aria-hidden="true" />Add line</button>
+              <button type="button" className={documentEntryLayout.addLine} onClick={addLine} disabled={Boolean(entryOver)}><Plus className="size-4" aria-hidden="true" />Add line</button>
             </div>
           </div>
         </div>}
@@ -289,7 +350,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
               return <tr key={posted ? key + '-' + index : key} className="grid grid-cols-[repeat(3,minmax(0,1fr))_auto] items-start py-2 lg:table-row lg:py-0">
                 <td className="col-span-4 min-w-0 py-1 lg:px-3 lg:py-2"><span className="font-medium">{item?.name ?? line.itemId}</span>
                   {reference && <small className="block text-[var(--erp-chart-caption)]">{reference}</small>}
-                  {stockShort && <small className="block text-[var(--erp-danger)]">{formatQty(item.onHand)} in stock</small>}</td>
+                  {stockShort && <small className="block text-[var(--erp-danger)]">{formatQty(item.onHand)} in stock</small>}
+                  {overOrder(line.orderId, line.itemId, line.quantity) && <small className="block text-[var(--erp-danger)]">{overOrder(line.orderId, line.itemId, line.quantity)}</small>}</td>
                 <td className="wrap-break-word py-1 tabular-nums lg:px-3 lg:py-2 lg:text-right"><span className="block text-xs text-[var(--erp-chart-caption)] lg:hidden">Quantity</span>{formatQty(line.quantity)}</td>
                 <td className="wrap-break-word py-1 tabular-nums lg:px-3 lg:py-2 lg:text-right"><span className="block text-xs text-[var(--erp-chart-caption)] lg:hidden">Unit price</span>{money(line.unitPrice)}</td>
                 <td className="wrap-break-word py-1 tabular-nums lg:px-3 lg:py-2 lg:text-right"><span className="block text-xs text-[var(--erp-chart-caption)] lg:hidden">Amount</span>{money(line.unitPrice * line.quantity)}</td>
@@ -307,12 +369,31 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
         </div>}
         <div className={invoice ? documentEntryLayout.totals : 'mt-auto space-y-2 text-sm'}>
           <TotalsRow label="Total units" value={formatQty(lines.reduce((sum, line) => sum + line.quantity, 0))} />
-          <TotalsRow label="Subtotal" value={money(subtotal)} />
-          {invoice && <div className="flex items-center justify-between gap-3"><label htmlFor={id + '-discount'}>Discount</label>
-            <input id={id + '-discount'} required={canEditDiscount} type="number" value={discount} readOnly={!!posted && !canEditDiscount} onChange={event => setDiscount(event.target.value)} min="0" max={subtotal} step="0.01" className={inputClass + ' max-w-32 text-right'} placeholder="0.00" /></div>}
-          {invoice && getRolePermissions(role).canViewAccountsCogs && <TotalsRow label={posted ? "Cost of goods sold" : "Estimated cost of goods sold"}
-            value={money(posted?.totalCogs ?? lines.reduce((sum, line) => sum + line.quantity * (itemById.get(line.itemId)?.weightedAvgCost ?? 0), 0))} />}
-          <div className="border-t border-line pt-2 dark:border-line"><TotalsRow label={invoice ? 'Total payable' : 'Order total'} value={money(Math.max(0, total))} /></div>
+          {invoice ? <>
+            <AmountRow label="Subtotal" value={money(subtotal)} />
+            <AmountRow label="Discount" labelFor={id + '-discount'} value={totals.discount ? '− ' + money(totals.discount) : money(0)}
+              control={<>
+                {!posted && <DiscountTypeSwitch value={discountMode} onChange={mode => { setDiscountMode(mode); setError(''); }} />}
+                {percentMode
+                  ? <UnitInput id={id + '-discount'} unit="%" className="w-24" min="0" max="100" step="0.01" value={discountPercent} placeholder="0"
+                      aria-invalid={discountProblem ? true : undefined} onChange={event => setDiscountPercent(event.target.value)} />
+                  : <UnitInput id={id + '-discount'} unit="PKR" className="w-32" required={canEditDiscount} min="0" max={subtotal} step="0.01" value={discount} placeholder="0"
+                      readOnly={!!posted && !canEditDiscount} aria-invalid={discountProblem ? true : undefined} onChange={event => setDiscount(event.target.value)} />}
+              </>}
+              note={discountProblem && <p className="mt-1 text-right text-xs text-[var(--erp-danger)]">{discountProblem}</p>} />
+            <AmountRow label="Sales tax" labelFor={id + '-tax'} value={totals.tax ? '+ ' + money(totals.tax) : money(0)}
+              control={<UnitInput id={id + '-tax'} unit="%" className="w-24" min="0" max="100" step="0.01" value={taxRate} placeholder="0"
+                readOnly={!!posted} aria-invalid={taxProblem ? true : undefined} onChange={event => setTaxRate(event.target.value)} />}
+              note={taxProblem ? <p className="mt-1 text-right text-xs text-[var(--erp-danger)]">{taxProblem}</p>
+                : posted ? <p className="mt-0.5 text-right text-xs text-fg-3">The tax rate is fixed once the invoice is posted.</p>
+                : totals.tax > 0 && <p className="mt-0.5 text-right text-xs text-fg-3">{taxRate}% on {money(totals.taxable)} after discount</p>} />
+            {getRolePermissions(role).canViewAccountsCogs && <AmountRow label={posted ? 'Cost of goods sold' : 'Estimated cost of goods sold'}
+              value={money(posted?.totalCogs ?? lines.reduce((sum, line) => sum + line.quantity * (itemById.get(line.itemId)?.weightedAvgCost ?? 0), 0))} />}
+            <div className="border-t border-line pt-2 dark:border-line"><AmountRow label="Total payable" strong value={money(Math.max(0, total))} /></div>
+          </> : <>
+            <TotalsRow label="Subtotal" value={money(subtotal)} />
+            <div className="border-t border-line pt-2 dark:border-line"><TotalsRow label="Order total" value={money(Math.max(0, total))} /></div>
+          </>}
         </div>
       </section>
     </form>
@@ -322,6 +403,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     models={lineModels} modelEditable={!posted && !editingLine.orderId}
     quantityEditable={!posted}
     rateEditable={posted ? canEditDiscount : !editingLine.orderId}
+    quantityError={values => overOrder(editingLine.orderId, values.itemId, Number(values.quantity))}
     limitation={posted
       ? 'The quantity is locked by dispatch, later stock activity, or missing posting history.' : undefined}
     onSave={saveLine} onClose={() => setLineEditor(null)} />}
