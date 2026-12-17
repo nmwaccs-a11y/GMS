@@ -25,6 +25,7 @@ export type SubPageId =
   // Catalog
   | 'items'
   | 'units_categories'
+  | 'product_categories'
   | 'boms'
   // Purchasing & Inventory
   | 'suppliers'
@@ -102,6 +103,33 @@ export interface ItemProfile {
   supplierReference?: string;
   barcode?: string;
   compatibleFanIds?: string[];
+  /** Finished products: the product category that sets the item's fields and code prefix. */
+  categoryId?: string;
+}
+
+export type CategoryFieldType = 'text' | 'number' | 'choice';
+export interface CategoryField {
+  key: string;
+  label: string;
+  type: CategoryFieldType;
+  required: boolean;
+  choices?: string[];
+}
+
+/** A kind of finished product the factory makes (ceiling fan, washing machine, heater ...), set up by the owner. */
+export interface ProductCategory {
+  id: string;
+  name: string;
+  /** Item code prefix, e.g. FAN or WM. Codes run per prefix and never change once issued. */
+  prefix: string;
+  unit: 'pcs' | 'set';
+  location: string;
+  /** Recipes for this category must include a motor or other sub-assembly. */
+  needsMotor: boolean;
+  status: 'active' | 'inactive';
+  fields: CategoryField[];
+  /** Built-in fan categories map the older fan families onto categories. */
+  fanFamily?: FanFamily;
 }
 
 export type ItemRole =

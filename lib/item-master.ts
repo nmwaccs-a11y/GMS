@@ -1,4 +1,5 @@
-import type { BaseUnit, CatalogItem, FanFamily, ItemKind, ItemProfile, ItemRole, ItemStatus } from './erp-types';
+import type { BaseUnit, CatalogItem, FanFamily, ItemKind, ItemProfile, ItemRole, ItemStatus, ProductCategory } from './erp-types';
+import { DEFAULT_PRODUCT_CATEGORIES, categoryFieldIssue, itemCategory } from './product-categories';
 
 export const FAN_FAMILIES: Record<FanFamily, string> = {
   ceiling: 'Ceiling', bracket: 'Bracket / wall', pedestal: 'Pedestal / stand', table: 'Table / convertible',
@@ -51,12 +52,9 @@ const grade = field('grade', 'Grade / specification', true);
 export const ITEM_KINDS: Record<ItemKind, {
   label: string; prefix: string; role: ItemRole; location: string; tracking: ItemProfile['tracking']; subtypes: Record<string, Subtype>;
 }> = {
-  fan: { label: 'Finished fans', prefix: 'FAN', role: 'finished_good', location: 'Finished goods', tracking: 'lot', subtypes: {
-    finished_fan: piece('Finished fan',
-      field('model', 'Model name or code', true), field('size', 'Sweep / size', true), field('finish', 'Colour / finish', true),
-      field('power', 'Power configuration', true, ['AC', 'DC', 'AC/DC']),
-      field('technology', 'Motor technology', true, ['AC induction', 'BLDC', 'Brushed DC', 'Other']),
-      field('mount', 'Mounting style'), field('features', 'Controls / features')),
+  fan: { label: 'Finished products', prefix: 'FAN', role: 'finished_good', location: 'Finished goods', tracking: 'lot', subtypes: {
+    // The fields come from the product category; the stored key stays finished_fan for older records.
+    finished_fan: { label: 'Finished product', units: ['pcs', 'set'] },
   }},
   motor: { label: 'Motors & stators', prefix: 'MTR', role: 'subassembly', location: 'Motor store', tracking: 'lot', subtypes: {
     wound_stator: piece('Wound stator'), complete_motor: piece('Complete motor'),
@@ -102,7 +100,8 @@ export const ITEM_KINDS: Record<ItemKind, {
   }},
 };
 
-export function itemFields(kind: ItemKind, subtype: string) {
+export function itemFields(kind: ItemKind, subtype: string, category?: ProductCategory) {
+  if (kind === 'fan') return (category?.fields ?? []).map(spec => field(spec.key, spec.label, spec.required, spec.choices));
   if (kind === 'motor') return [
     field('model', 'Motor model or code', true),
     field('technology', 'Motor technology', true, ['AC induction', 'BLDC', 'Brushed DC', 'Other']),
@@ -141,9 +140,9 @@ export type NewItemInput = {
   name: string; profile: ItemProfile; baseUnit: BaseUnit; status: ItemStatus; reorderLevel: number; specNote?: string;
 };
 
-/** The next item code for a category, e.g. FAN-000012. Codes are never reused or changed. */
-export function nextItemSku(items: CatalogItem[], kind: ItemKind) {
-  const prefix = ITEM_KINDS[kind].prefix + '-';
+/** The next item code for a type or product category, e.g. FAN-000012 or WM-000003. Codes are never reused or changed. */
+export function nextItemSku(items: CatalogItem[], kind: ItemKind, category?: ProductCategory) {
+  const prefix = (kind === 'fan' && category ? category.prefix : ITEM_KINDS[kind].prefix) + '-';
   const maxCode = items.reduce((max, item) => {
     const serial = item.sku.startsWith(prefix) ? item.sku.slice(prefix.length) : '';
     return /^\d+$/.test(serial) ? Math.max(max, Number(serial)) : max;
@@ -151,15 +150,24 @@ export function nextItemSku(items: CatalogItem[], kind: ItemKind) {
   return prefix + String(maxCode + 1).padStart(6, '0');
 }
 
-export function buildCatalogItem(items: CatalogItem[], input: NewItemInput, id: string): CatalogItem {
-  const { kind, subtype, specs, fanFamily: family } = input.profile;
+export function buildCatalogItem(items: CatalogItem[], input: NewItemInput, id: string,
+  categories: ProductCategory[] = DEFAULT_PRODUCT_CATEGORIES): CatalogItem {
+  const { kind, subtype, specs } = input.profile;
   const config = ITEM_KINDS[kind];
   const choice = config?.subtypes[subtype];
   if (!choice?.units.includes(input.baseUnit)) throw new Error('Choose a unit permitted for this item type.');
   if (!input.name.trim() || !input.profile.location.trim()) throw new Error('Enter an item name and default stock location.');
   if (!validQuantity(input.reorderLevel, input.baseUnit)) throw new Error('Enter a valid reorder quantity for the selected unit.');
-  if (kind === 'fan' && (!family || !FAN_FAMILIES[family])) throw new Error('Choose a fan family.');
-  for (const spec of itemFields(kind, subtype)) {
+  let category: ProductCategory | undefined;
+  if (kind === 'fan') {
+    category = itemCategory({ role: 'finished_good', profile: input.profile } as CatalogItem, categories);
+    if (!category || category.status !== 'active') throw new Error('Choose an active product category.');
+    const issue = categoryFieldIssue(category, specs);
+    if (issue) throw new Error(issue);
+    input = { ...input, profile: { ...input.profile, categoryId: category.id, fanFamily: category.fanFamily } };
+    if (!input.profile.fanFamily) delete input.profile.fanFamily;
+  }
+  for (const spec of kind === 'fan' ? [] : itemFields(kind, subtype)) {
     const value = specs[spec.key]?.trim();
     if ((spec.required && !value) || (value && spec.choices && !spec.choices.includes(value))) {
       throw new Error('Enter a valid ' + spec.label.toLowerCase() + '.');
@@ -170,13 +178,15 @@ export function buildCatalogItem(items: CatalogItem[], input: NewItemInput, id: 
   }
   const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
   const signature = (profile: ItemProfile) => JSON.stringify([
-    profile.kind, profile.subtype, profile.fanFamily ?? '',
+    profile.kind, profile.subtype, profile.categoryId ?? profile.fanFamily ?? '',
     Object.entries(profile.specs).filter(([, value]) => value.trim()).sort(([a], [b]) => a.localeCompare(b))
       .map(([key, value]) => [key, normalize(value)]),
   ]);
   const hasUniqueSpecification = kind === 'fan' || kind === 'motor' || kind === 'wire' || subtype === 'bearing' || subtype === 'capacitor';
+  const signed = (profile: ItemProfile, item?: CatalogItem) => item && kind === 'fan'
+    ? signature({ ...profile, categoryId: itemCategory(item, categories)?.id ?? profile.categoryId }) : signature(profile);
   if (items.some(item => itemKind(item) === kind && (normalize(item.name) === normalize(input.name) ||
-      (hasUniqueSpecification && item.profile && signature(item.profile) === signature(input.profile))))) {
+      (hasUniqueSpecification && item.profile && signed(item.profile, item) === signature(input.profile))))) {
     throw new Error('An item with this name or specification already exists in this category.');
   }
   const pack = input.profile.purchasePack;
@@ -186,10 +196,10 @@ export function buildCatalogItem(items: CatalogItem[], input: NewItemInput, id: 
   const barcode = input.profile.barcode?.trim();
   if (barcode && items.some(item => item.profile?.barcode === barcode)) throw new Error('This barcode is already assigned.');
   if (input.profile.compatibleFanIds?.some(fanId => !items.some(item => item.id === fanId && item.role === 'finished_good'))) {
-    throw new Error('Choose compatible fans from the item catalog.');
+    throw new Error('Choose compatible products from the item catalog.');
   }
   return {
-    ...input, id, sku: nextItemSku(items, input.profile.kind), name: input.name.trim(),
-    role: config.role, category: config.label, onHand: 0, weightedAvgCost: 0,
+    ...input, id, sku: nextItemSku(items, input.profile.kind, category), name: input.name.trim(),
+    role: config.role, category: category?.name ?? config.label, onHand: 0, weightedAvgCost: 0,
   };
 }

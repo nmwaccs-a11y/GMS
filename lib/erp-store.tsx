@@ -30,6 +30,7 @@ import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-bom
 import { REPORT_PERIODS } from './erp-periods';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
+import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
 import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
 import { postProduction, reverseProduction } from './production-ledger';
 import type {
@@ -42,6 +43,7 @@ import type {
   NavSectionId,
   PaymentSchedule,
   PeriodId,
+  ProductCategory,
   ProductionRun,
   ProductionStatus,
   SubPageId,
@@ -120,6 +122,7 @@ interface ErpContextValue {
 
   // Actions
   createItem: (input: NewItemInput, opening?: { quantity: number; rate: number; date: string }) => CatalogItem | { error: string };
+  saveProductCategory: (input: ProductCategoryInput, categoryId?: string) => ProductCategory | { error: string };
   createBom: (outputId: string, level: BomRevision['level']) => BomRevision | { error: string };
   saveBomLine: (bomId: string, line: BomLine) => string | undefined;
   removeBomComponent: (bomId: string, lineId: string) => void;
@@ -558,11 +561,26 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     [data]
   );
 
+  const saveProductCategory: ErpContextValue['saveProductCategory'] = (input, categoryId) => {
+    try {
+      if (role !== 'owner_admin' && role !== 'production_supervisor') throw new Error('Only the owner or a production supervisor can manage product categories.');
+      const id = categoryId ?? 'cat-' + crypto.randomUUID();
+      const previous = currentData.current;
+      const list = saveCategoryRecord(previous, input, id);
+      setData({ ...previous, productCategories: list });
+      const saved = list.find(category => category.id === id)!;
+      showToast(categoryId ? 'Category updated' : 'Category added', saved.name + ' · codes ' + saved.prefix + '-');
+      return saved;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not save this category.' };
+    }
+  };
+
   const createItem: ErpContextValue['createItem'] = (input, opening) => {
     try {
       const id = crypto.randomUUID();
       const previous = currentData.current;
-      const item = buildCatalogItem(previous.items, input, id);
+      const item = buildCatalogItem(previous.items, input, id, productCategories(previous));
       let next: ErpSeedData = { ...previous, items: [item, ...previous.items] };
       if (opening && opening.quantity > 0) {
         if (role !== 'owner_admin' && role !== 'accounts_officer') throw new Error('An accounts user must post opening stock.');
@@ -1070,6 +1088,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         hasClearedLedgerBackup,
         saveFactoryDetails: (factoryDetails) => setData((previous) => ({ ...previous, factoryDetails })),
         createItem,
+        saveProductCategory,
         createBom: createBomDraft,
         saveBomLine,
         saveBomDetails,

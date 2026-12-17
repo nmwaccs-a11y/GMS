@@ -148,7 +148,8 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     children: [
       { id: 'customers_dealers', label: 'Customers', description: 'Add and edit dealers and customers, codes, credit terms and opening balances' },
       { id: 'suppliers', label: 'Suppliers', description: 'Add and edit suppliers, codes, payment terms, bank details and opening balances' },
-      { id: 'items', label: 'Items', description: 'Materials, motors, fans and scrap, with item codes and opening stock' },
+      { id: 'items', label: 'Items', description: 'Materials, parts, sub-assemblies, finished products and scrap, with item codes and opening stock' },
+      { id: 'product_categories', label: 'Product categories', description: 'Fans, washing machines, heaters and other products: their details and code prefixes' },
       { id: 'boms', label: 'Product recipes', description: 'Bill of materials (BOM) for winding motors and assembling fans' },
       { id: 'units_categories', label: 'Units & categories', description: 'kg, pcs, unit, set definitions and item groups' },
       { id: 'employees', label: 'Employees', description: 'Worker directory and role-protected profiles' },

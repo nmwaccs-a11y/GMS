@@ -6,7 +6,8 @@ import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabe
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { explodeBomForBatch, formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
-import { FAN_FAMILIES, fanFamily, itemKind, quantityStep } from '@/lib/item-master';
+import { itemKind, quantityStep } from '@/lib/item-master';
+import { itemCategory, productCategories } from '@/lib/product-categories';
 import { canBuildItem, canUseComponent, effectiveBom } from '@/lib/manufacturing-boms';
 import { factoryDate } from '@/lib/procurement';
 import type { BomLine, BomRevision, ConsumptionMode } from '@/lib/erp-types';
@@ -89,6 +90,7 @@ export function BomWorkspace() {
   const initialItem = data.items.find(item => item.id === route.selectedId);
   const [level, setLevel] = useState<BomRevision['level']>(initialItem?.role === 'subassembly' ? 1 : 2);
   const [family, setFamily] = useState('all');
+  const categories = productCategories(data);
   const [outputId, setOutputId] = useState(initialItem?.id ?? '');
   const [revisionId, setRevisionId] = useState('');
   const [batchSize, setBatchSize] = useState(1);
@@ -96,7 +98,7 @@ export function BomWorkspace() {
   const [lineEditor, setLineEditor] = useState<{ editing?: BomLine }>();
   const [error, setError] = useState('');
   const { canApproveProduction: canManage, canViewUnitCosts } = getRolePermissions(role);
-  const outputs = data.items.filter(item => canBuildItem(item, level) && (family === 'all' || fanFamily(item) === family));
+  const outputs = data.items.filter(item => canBuildItem(item, level) && (family === 'all' || itemCategory(item, categories)?.id === family));
   const output = outputs.find(item => item.id === outputId);
   const revisions = data.boms.filter(bom => bom.level === level && bom.parentItemId === output?.id)
     .sort((a, b) => parseInt(b.revision.slice(1)) - parseInt(a.revision.slice(1)));
@@ -112,17 +114,17 @@ export function BomWorkspace() {
   }
 
   return <div className="space-y-4">
-    <PageHeader title="Product recipes" subtitle="The bill of materials (BOM) for each fan and wound motor."
+    <PageHeader title="Product recipes" subtitle="The bill of materials (BOM) for each finished product and wound motor."
       actions={<button type="button" className={secondaryBtnClass} onClick={() => navigate('master_data', 'items')}>Items</button>} />
-    <PageTabs label="Recipe types" tabs={[{ id: '2', label: 'Fan Assembly BOMs' }, { id: '1', label: 'Motor Winding BOMs' }]} active={String(level)}
+    <PageTabs label="Recipe types" tabs={[{ id: '2', label: 'Finished product BOMs' }, { id: '1', label: 'Motor Winding BOMs' }]} active={String(level)}
       onChange={value => { setLevel(value === '1' ? 1 : 2); setFamily('all'); setOutputId(''); setRevisionId(''); setError(''); }} />
     <EntrySection title="Product and revision">
       <div className="grid items-end gap-3 md:grid-cols-3">
-        {level === 2 && <label className="space-y-1 text-sm"><span className="block font-medium">Fan family</span>
+        {level === 2 && <label className="space-y-1 text-sm"><span className="block font-medium">Product category</span>
           <Select value={family} onChange={next => { setFamily(next); setOutputId(''); setRevisionId(''); setError(''); }}
-            options={[{ value: 'all', label: 'All families' }, ...Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))]} /></label>}
-        <div className="space-y-1"><label htmlFor="bom-output" className="block text-sm font-medium">{level === 2 ? 'Fan model / variant' : 'Motor / wound stator'}</label>
-          <SearchableDropdown id="bom-output" options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku + ' · ' + (item.profile?.specs.model ?? '') }))}
+            options={[{ value: 'all', label: 'All categories' }, ...categories.map(category => ({ value: category.id, label: category.name }))]} /></label>}
+        <div className="space-y-1"><label htmlFor="bom-output" className="block text-sm font-medium">{level === 2 ? 'Product model / variant' : 'Motor / wound stator'}</label>
+          <SearchableDropdown id="bom-output" options={outputs.map(item => ({ value: item.id, label: item.name, detail: [item.sku, item.profile?.specs.model].filter(Boolean).join(' · ') }))}
             placeholder="Choose an item" value={outputId} onChange={value => { setOutputId(value); setRevisionId(''); setError(''); }} /></div>
         {revisions.length > 0 && <label className="space-y-1 text-sm"><span className="block font-medium">Revision</span>
           <Select value={bom?.id ?? ''} onChange={next => { setRevisionId(next); setError(''); }}

@@ -2,18 +2,19 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, itemFields, nextItemSku, quantityStep } from '@/lib/item-master';
+import { ITEM_KINDS, UNIT_LABELS, itemFields, nextItemSku, quantityStep } from '@/lib/item-master';
+import { productCategories } from '@/lib/product-categories';
 import { factoryDate } from '@/lib/procurement';
 import { formatPKR } from '@/lib/erp-engine';
 import { useErp } from '@/lib/erp-store';
-import type { BaseUnit, CatalogItem, FanFamily, ItemKind, ItemProfile, ItemStatus } from '@/lib/erp-types';
+import type { BaseUnit, CatalogItem, ItemKind, ItemProfile, ItemStatus } from '@/lib/erp-types';
 import { Select } from '@/components/ui/Select';
 import { ChevronDown } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
 /** One line under each category card, so people can tell them apart without knowing the codes. */
 const KIND_HINTS: Record<ItemKind, string> = {
-  fan: 'Ceiling, pedestal and exhaust fans you sell',
+  fan: 'Fans, washing machines, heaters and other products you sell',
   motor: 'Wound motors and stators made in-house',
   wire: 'Enamelled copper wire, bought by kg',
   component: 'Blades, laminations, capacitors, parts',
@@ -51,7 +52,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
   const [kind, setKind] = useState<ItemKind>('fan');
   const [subtype, setSubtype] = useState('finished_fan');
   const [baseUnit, setBaseUnit] = useState<BaseUnit>('pcs');
-  const [family, setFamily] = useState<FanFamily | ''>('');
+  const [categoryId, setCategoryId] = useState('');
   const [tracking, setTracking] = useState<ItemProfile['tracking']>('lot');
   const [location, setLocation] = useState(ITEM_KINDS.fan.location);
   const [compatibleFanIds, setCompatibleFanIds] = useState<string[]>([]);
@@ -60,7 +61,11 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
   const [error, setError] = useState('');
   const details = ITEM_KINDS[kind];
   const subtypes = Object.entries(details.subtypes);
-  const fields = itemFields(kind, subtype);
+  const categories = productCategories(data).filter(entry => entry.status === 'active');
+  const category = kind === 'fan' ? categories.find(entry => entry.id === categoryId) : undefined;
+  const fields = itemFields(kind, subtype, category);
+  const numberFields = new Set(category?.fields.filter(entry => entry.type === 'number').map(entry => entry.key));
+  const nextCode = nextItemSku(data.items, kind, category);
   const units = details.subtypes[subtype].units;
   const fans = data.items.filter(item => item.role === 'finished_good' && item.status === 'active');
   const openingValue = Number(openingQty) * Number(openingRate);
@@ -81,7 +86,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) ?? '').trim();
     if (!value('name')) { setError('Enter the item name.'); return; }
-    if (kind === 'fan' && !family) { setError('Choose the fan family.'); return; }
+    if (kind === 'fan' && !category) { setError('Choose the product category.'); return; }
     const missing = fields.find(field => field.required && !value(field.key));
     if (missing) { setError('Enter ' + missing.label.toLowerCase() + '.'); return; }
     if (!location.trim()) { setError('Enter the default stock location under Stock and purchasing settings.'); return; }
@@ -95,7 +100,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
       name: value('name'), baseUnit, status: value('status') as ItemStatus,
       reorderLevel: Number(value('reorder') || 0), specNote: value('note'),
       profile: {
-        kind, subtype, fanFamily: kind === 'fan' && family ? family : undefined, location: location.trim(), tracking,
+        kind, subtype, categoryId: category?.id, location: location.trim(), tracking,
         specs: Object.fromEntries(fields.map(field => [field.key, value(field.key)])),
         compatibleFanIds: kind === 'motor' ? compatibleFanIds : undefined, purchasePack: pack,
         supplierReference: value('supplier'), barcode: value('barcode'),
@@ -106,7 +111,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
   }
 
   return <Modal open expandable onClose={onClose} title="Add item" maxWidth="max-w-4xl"
-    subtitle={'Code ' + nextItemSku(data.items, kind) + ' is assigned when you save.'}
+    subtitle={'Code ' + nextCode + ' is assigned when you save.'}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
@@ -141,30 +146,35 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
 
       <Step number={2} title="Basic details" hint="How the item appears on orders, invoices and stock reports.">
         <div className={grid}>
-          <Field label="Item name *" wide><input className={inputClass} name="name" maxLength={120} placeholder={kind === 'fan' ? 'For example, Eco Breeze 56" ceiling fan' : undefined} /></Field>
+          <Field label="Item name *" wide><input className={inputClass} name="name" maxLength={120} placeholder={kind === 'fan' ? 'For example, ' + (category?.name ? category.name + ' — model name' : 'Eco Breeze 56" ceiling fan') : undefined} /></Field>
           <Field label="Item code" hint="Assigned automatically. Codes never change.">
-            <p className="flex min-h-9 items-center rounded-lg bg-surface-2 px-2.5 font-mono text-[13px] font-semibold text-accent-ink">{nextItemSku(data.items, kind)}</p>
+            <p className="flex min-h-9 items-center rounded-lg bg-surface-2 px-2.5 font-mono text-[13px] font-semibold text-accent-ink">{nextCode}</p>
           </Field>
           <Field label="Stock unit" hint="Quantities are counted in this unit.">
             <Select value={baseUnit} onChange={next => setBaseUnit(next as BaseUnit)} disabled={units.length < 2}
               options={units.map(unit => ({ value: unit, label: UNIT_LABELS[unit] + ' (' + unit + ')' }))} />
           </Field>
-          {kind === 'fan' && <Field label="Fan family *"><Select value={family} onChange={next => setFamily(next as FanFamily)} placeholder="Choose a family"
-            options={Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))} /></Field>}
+          {kind === 'fan' && <Field label="Product category *" hint="Set up categories and their fields in Master data → Product categories.">
+            <Select value={categoryId} aria-label="Product category" placeholder="Choose a category" onChange={next => {
+              const picked = categories.find(entry => entry.id === next);
+              setCategoryId(next);
+              if (picked) { setBaseUnit(picked.unit); setLocation(picked.location); }
+              setError('');
+            }} options={categories.map(entry => ({ value: entry.id, label: entry.name }))} /></Field>}
           <Field label="Status"><Select name="status" defaultValue="active"
             options={[{ value: 'active', label: 'Active' }, { value: 'draft', label: 'Draft' }, { value: 'inactive', label: 'Inactive' }]} /></Field>
         </div>
       </Step>
 
       {(fields.length > 0 || kind === 'motor') && <Step number={3} title="Specifications" hint="Fields marked * are required for this type.">
-        <div key={kind + subtype} className={grid}>
+        <div key={kind + subtype + categoryId} className={grid}>
           {fields.map(field => <Field key={field.key} label={field.label + (field.required ? ' *' : '')}>
             {field.choices ? <Select name={field.key} placeholder="Choose…" options={field.choices.map(value => ({ value, label: value }))} />
-              : <input name={field.key} className={inputClass} />}
+              : <input name={field.key} className={inputClass} type={numberFields.has(field.key) ? 'number' : 'text'} step="any" />}
           </Field>)}
         </div>
         {kind === 'motor' && fans.length > 0 && <fieldset className="rounded-lg border border-line px-3 pb-2.5">
-          <legend className="px-1 text-sm font-medium">Fits these fans (optional)</legend>
+          <legend className="px-1 text-sm font-medium">Fits these products (optional)</legend>
           <div className="grid max-h-32 gap-1.5 overflow-y-auto text-sm sm:grid-cols-2">
             {fans.map(item => <label key={item.id} className="flex min-w-0 items-center gap-2">
               <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]" checked={compatibleFanIds.includes(item.id)}

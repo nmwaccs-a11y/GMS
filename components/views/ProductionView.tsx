@@ -24,8 +24,9 @@ import {
   formatQty,
   getRolePermissions,
 } from '@/lib/erp-engine';
-import type { CatalogItem, FanFamily, ProductionConsumptionLine, ProductionRun } from '@/lib/erp-types';
-import { FAN_FAMILIES, availableStock, fanFamily, itemKind, quantityStep, roundQuantity } from '@/lib/item-master';
+import type { CatalogItem, ProductionConsumptionLine, ProductionRun } from '@/lib/erp-types';
+import { availableStock, itemKind, quantityStep, roundQuantity } from '@/lib/item-master';
+import { itemCategory, productCategories } from '@/lib/product-categories';
 import { bomReleaseIssue, buildConsumption, canBuildItem, effectiveBom, type MaterialEntry } from '@/lib/manufacturing-boms';
 import { batchPieceRate } from '@/lib/piece-rates';
 import { productionCrews } from '@/lib/employee-records';
@@ -169,7 +170,9 @@ function ProductionBatchForm({ stage, editing, onClose }: {
   const level = isWinding ? 1 : 2;
   const date = editing?.date ?? factoryDate();
   const items = useMemo(() => Object.fromEntries(data.items.map(item => [item.id, item])), [data.items]);
-  const [family, setFamily] = useState(editing && items[editing.outputItemId] ? fanFamily(items[editing.outputItemId]) ?? '' : '');
+  const categories = productCategories(data);
+  const categoryOf = (item: CatalogItem) => itemCategory(item, categories)?.id;
+  const [family, setFamily] = useState(editing && items[editing.outputItemId] ? categoryOf(items[editing.outputItemId]) ?? '' : '');
   const [output, setOutput] = useState(editing?.outputItemId ?? '');
   const [crewId, setCrewId] = useState(editing?.crewId ?? '');
   const [good, setGood] = useState(editing?.goodQty ?? 0);
@@ -186,8 +189,8 @@ function ProductionBatchForm({ stage, editing, onClose }: {
     }]),
   ));
   const outputs = data.items.filter(item => canBuildItem(item, level) && (isWinding
-    ? !family || !item.profile?.compatibleFanIds?.length || item.profile.compatibleFanIds.some(id => items[id] && fanFamily(items[id]) === family)
-    : fanFamily(item) === family));
+    ? !family || !item.profile?.compatibleFanIds?.length || item.profile.compatibleFanIds.some(id => items[id] && categoryOf(items[id]) === family)
+    : categoryOf(item) === family));
   const bom = output ? effectiveBom(data.boms, output, level, date) : undefined;
   const recipeIssue = bom ? bomReleaseIssue(bom, data.items, data.boms, date) : undefined;
   const pinnedMismatch = editing?.outputItemId === output && !!bom && editing.bomId !== bom.id;
@@ -250,13 +253,13 @@ function ProductionBatchForm({ stage, editing, onClose }: {
     <div className="space-y-4">
       <EntrySection title="Product and crew">
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="space-y-1 text-sm font-medium"><span className="block">Fan family {isWinding ? '(optional)' : ''}</span>
-            <Select value={family} onChange={next => { setFamily(next as FanFamily | ''); selectOutput(''); }}
-              placeholder={isWinding ? 'All motor models' : 'Choose a fan family'}
-              options={[...(isWinding ? [{ value: '', label: 'All motor models' }] : []), ...Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))]} /></label>
-          <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor / stator model' : 'Fan model / variant'}</label>
+          <label className="space-y-1 text-sm font-medium"><span className="block">Product category {isWinding ? '(optional)' : ''}</span>
+            <Select value={family} onChange={next => { setFamily(next); selectOutput(''); }}
+              placeholder={isWinding ? 'All motor models' : 'Choose a product category'}
+              options={[...(isWinding ? [{ value: '', label: 'All motor models' }] : []), ...categories.filter(category => category.status === 'active' || category.id === family).map(category => ({ value: category.id, label: category.name }))]} /></label>
+          <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor / stator model' : 'Product model / variant'}</label>
             <SearchableDropdown id="production-output" value={output} onChange={selectOutput}
-              placeholder={isWinding ? 'Choose a motor or stator' : family ? 'Choose a fan model' : 'Choose a family first'}
+              placeholder={isWinding ? 'Choose a motor or stator' : family ? 'Choose a product model' : 'Choose a category first'}
               options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku }))} /></div>
           <div className="space-y-1"><label htmlFor="production-crew" className="block text-sm font-medium">Crew</label>
             <SearchableDropdown id="production-crew" value={crewId} onChange={setCrewId} placeholder="Choose a crew"

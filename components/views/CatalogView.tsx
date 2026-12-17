@@ -2,9 +2,11 @@
 
 import { EditRegisterButton } from './EditRegisterButton';
 
+import { ProductCategoriesView } from './ProductCategoriesView';
 import { BomWorkspace } from './BomWorkspace';
 import { ItemCreationForm } from './ItemCreationForm';
-import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, fanFamily, itemFields, itemKind } from '@/lib/item-master';
+import { ITEM_KINDS, UNIT_LABELS, itemFields, itemKind } from '@/lib/item-master';
+import { itemCategory, productCategories } from '@/lib/product-categories';
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -75,6 +77,7 @@ export function CatalogView() {
   );
 
   if (route.subpage === 'boms') return <BomWorkspace />;
+  if (route.subpage === 'product_categories') return <ProductCategoriesView />;
 
   if (route.subpage === 'units_categories') return <div className="space-y-4">
     <PageHeader title="Units & categories" subtitle="The stock units and item categories every item is set up with." />
@@ -89,7 +92,7 @@ export function CatalogView() {
   // SUBPAGE 1 (PRIORITY): ITEM CATALOG + ITEM DETAIL (Overview / Stock Movements / Where Used)
   // =========================================================================
   if (activeItem) {
-    const family = fanFamily(activeItem);
+    const productCategory = itemCategory(activeItem, productCategories(data));
     const itemMovements = data.stockMovements.filter((m) => m.itemId === activeItem.id);
     const whereUsedBoms = data.boms.filter((b) =>
       b.lines.some((l) => l.componentItemId === activeItem.id)
@@ -157,10 +160,10 @@ export function CatalogView() {
         {detailTab === 'overview' && activeItem.profile && <Card className="p-4">
           <h2 className="font-semibold">Item specifications</h2>
           <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            {family && <div><dt>Fan family</dt><dd className="font-medium">{FAN_FAMILIES[family]}</dd></div>}
+            {productCategory && <div><dt>Product category</dt><dd className="font-medium">{productCategory.name}</dd></div>}
             <div><dt>Default stock location</dt><dd className="font-medium">{activeItem.profile.location}</dd></div>
             {Object.entries(activeItem.profile.specs).filter(([, value]) => value).map(([key, value]) =>
-              <div key={key}><dt className="capitalize">{itemFields(activeItem.profile!.kind, activeItem.profile!.subtype).find(field => field.key === key)?.label ?? key}</dt>
+              <div key={key}><dt className="capitalize">{itemFields(activeItem.profile!.kind, activeItem.profile!.subtype, productCategory).find(field => field.key === key)?.label ?? key}</dt>
                 <dd className="font-medium">{value}</dd></div>)}
           </dl>
         </Card>}
@@ -266,7 +269,7 @@ export function CatalogView() {
             {whereUsedBoms.length === 0 ? (
               <EmptyState
                 title="This item isn’t in any recipes yet"
-                description="Add this item to a motor or fan recipe to see it here."
+                description="Add this item to a recipe to see it here."
                 actionLabel="Open product recipes"
                 onAction={() => navigate('master_data', 'boms')}
               />
@@ -320,7 +323,7 @@ export function CatalogView() {
     <div className="space-y-5">
       <PageHeader
         title="Items"
-        subtitle="Materials, wound motors, finished fans and scrap, each with its own item code."
+        subtitle="Materials, parts, sub-assemblies, finished products and scrap, each with its own item code."
         actions={
           <>
             <button
@@ -364,7 +367,7 @@ export function CatalogView() {
         {filteredItems.length === 0 ? (
           <EmptyState
             title="No items found"
-            description="Clear the search filter or create a new raw material, wound motor, or finished fan SKU."
+            description="Clear the search filter or create a new raw material, sub-assembly or finished product."
             actionLabel="Reset Filters"
             onAction={() => {
               setSearch('');

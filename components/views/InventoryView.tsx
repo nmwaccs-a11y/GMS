@@ -12,7 +12,8 @@ import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate } from '@/lib/procurement';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import type { CatalogItem, MovementSource, StockMovement } from '@/lib/erp-types';
-import { FAN_FAMILIES, ITEM_KINDS, UNIT_LABELS, availableStock, fanFamily, itemKind } from '@/lib/item-master';
+import { ITEM_KINDS, UNIT_LABELS, availableStock, itemKind } from '@/lib/item-master';
+import { itemCategory, productCategories } from '@/lib/product-categories';
 import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { cn } from '@/lib/utils';
@@ -73,6 +74,7 @@ export function InventoryView() {
   const canViewCost = getRolePermissions(role).canViewUnitCosts;
   const [search, setSearch] = useState('');
   const [family, setFamily] = useState('all');
+  const categories = productCategories(data);
   const [location, setLocation] = useState('all');
   const today = factoryDate();
   const monthStart = today.slice(0, 7) + '-01';
@@ -130,7 +132,7 @@ export function InventoryView() {
     if (activeOnly && item.status !== 'active') return false;
     if (tab === 'quality_hold' && !(item.heldQty && item.heldQty > 0)) return false;
     if (tab !== 'quality_hold' && tab !== 'valuation' && tab !== 'all' && itemKind(item) !== tab) return false;
-    if (family !== 'all' && fanFamily(item) !== family) return false;
+    if (family !== 'all' && itemCategory(item, categories)?.id !== family) return false;
     if (location !== 'all' && stockLocation(item) !== location) return false;
     return matches(item.sku, item.name, item.category, item.specNote, ...Object.values(item.profile?.specs ?? {}));
   });
@@ -189,8 +191,8 @@ export function InventoryView() {
         {movementTab && <SearchableDropdown aria-label="Movement type" className="w-full sm:w-60" value={source} options={movementOptions}
           onChange={value => selectMovements(value)} />}
         {!movementTab && <div className="flex flex-wrap gap-2">
-          {(tab === 'all' || tab === 'fan' || tab === 'valuation') && <Select aria-label="Filter by fan family" className="w-full sm:w-48" value={family} onChange={setFamily}
-            options={[{ value: 'all', label: 'All families' }, ...Object.entries(FAN_FAMILIES).map(([id, label]) => ({ value: id, label }))]} />}
+          {(tab === 'all' || tab === 'fan' || tab === 'valuation') && <Select aria-label="Filter by product category" className="w-full sm:w-48" value={family} onChange={setFamily}
+            options={[{ value: 'all', label: 'All categories' }, ...categories.map(category => ({ value: category.id, label: category.name }))]} />}
           <Select aria-label="Filter by default stock location" className="w-full sm:w-48" value={location} onChange={setLocation}
             options={[{ value: 'all', label: 'All locations' }, ...locationOptions.map(value => ({ value, label: value }))]} />
         </div>}
