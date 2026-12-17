@@ -308,7 +308,6 @@
 :where(button, a, input, select, textarea, [role="region"][tabindex="0"]):focus-visible {
   outline: 2px solid var(--accent-focus);
   outline-offset: 2px;
-  border-radius: inherit;
 }
 
 :where([role="region"][tabindex="0"]):focus-visible {

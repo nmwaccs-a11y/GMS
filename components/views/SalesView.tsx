@@ -84,8 +84,6 @@ export function SalesView() {
                 {data.dispatches.filter(dsp => !data.salesInvoices.some(invoice => invoice.invoiceNumber === dsp.invoiceNumber && invoice.voidedDate)).map((dsp) => {
                   const dealer = dealersById[dsp.dealerId];
                   const invoice = data.salesInvoices.find(entry => entry.invoiceNumber === dsp.invoiceNumber);
-                  const veh = vehicleMap[dsp.id] ?? (dsp.vehicleNumber === 'Pending Loading' ? '' : dsp.vehicleNumber);
-                  const blt = biltyMap[dsp.id] ?? (dsp.biltyNumber === 'Pending Gate Pass' ? '' : dsp.biltyNumber);
                   return (
                     <tr key={dsp.id}>
                       <td className="py-3 px-5">
@@ -106,24 +104,7 @@ export function SalesView() {
                       </td>
                       <td className="py-3 px-4">
                         {dsp.status === 'ready_to_ship' ? (
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              aria-label={`Vehicle for ${dsp.dispatchNumber}`}
-                              placeholder="Vehicle (optional)"
-                              value={veh}
-                              onChange={(e) => setVehicleMap((m) => ({ ...m, [dsp.id]: e.target.value }))}
-                              className="w-36 rounded-lg bg-surface-2 dark:bg-surface-2 border border-line dark:border-line px-2 py-1 text-xs"
-                            />
-                            <input
-                              type="text"
-                              aria-label={`Transport receipt for ${dsp.dispatchNumber}`}
-                              placeholder="Receipt (optional)"
-                              value={blt}
-                              onChange={(e) => setBiltyMap((m) => ({ ...m, [dsp.id]: e.target.value }))}
-                              className="w-28 rounded-lg bg-surface-2 dark:bg-surface-2 border border-line dark:border-line px-2 py-1 text-xs font-mono"
-                            />
-                          </div>
+                          <span className="text-xs text-fg-4">Added when dispatching</span>
                         ) : (
                           <div className="text-xs">
                             <div>{dsp.vehicleNumber && dsp.vehicleNumber !== 'Pending Loading' ? dsp.vehicleNumber : '—'}</div>
@@ -135,7 +116,16 @@ export function SalesView() {
                         <StatusLabel status={dsp.status} />
                       </td>
                       <td className="py-3 px-5 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                          {dsp.status === 'dispatched' && (
+                            <button
+                              type="button"
+                              onClick={() => advanceDispatchStatus(dsp.id, '', '')}
+                              className={secondaryBtnClass}
+                            >
+                              Confirm Delivered
+                            </button>
+                          )}
                           {invoice && (
                             <button
                               type="button"
@@ -144,15 +134,6 @@ export function SalesView() {
                             >
                               <Truck className="w-3.5 h-3.5" />
                               <span>{dsp.status === 'ready_to_ship' ? 'Dispatch' : 'Dispatch note'}</span>
-                            </button>
-                          )}
-                          {dsp.status === 'dispatched' && (
-                            <button
-                              type="button"
-                              onClick={() => advanceDispatchStatus(dsp.id, veh, blt)}
-                              className={secondaryBtnClass}
-                            >
-                              Confirm Delivered
                             </button>
                           )}
                         </div>
