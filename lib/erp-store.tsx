@@ -31,6 +31,7 @@ import { periodContaining } from './erp-periods';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
+import { deletePriceListRecord, savePriceListRecord, type PriceList, type PriceListInput } from './price-lists';
 import { withCurrentAccountNames } from './account-names';
 import { departmentList, saveDepartment as saveDepartmentRecord, saveWorkOperation as saveOperationRecord, type WorkListInput } from './work-lists';
 import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
@@ -125,6 +126,9 @@ interface ErpContextValue {
   // Actions
   createItem: (input: NewItemInput, opening?: { quantity: number; rate: number; date: string }) => CatalogItem | { error: string };
   saveProductCategory: (input: ProductCategoryInput, categoryId?: string) => ProductCategory | { error: string };
+  /** Owner or accounts officer: adds a price list, or saves `listId` again. */
+  savePriceList: (input: PriceListInput, listId?: string) => PriceList | { error: string };
+  deletePriceList: (listId: string) => string | undefined;
   saveWorkListEntry: (list: 'departments' | 'workOperations', input: WorkListInput, entryId?: string) => { error: string } | undefined;
   createBom: (outputId: string, level: BomRevision['level']) => BomRevision | { error: string };
   saveBomLine: (bomId: string, line: BomLine) => string | undefined;
@@ -577,6 +581,32 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       return saved;
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Could not save this category.' };
+    }
+  };
+
+  const savePriceList: ErpContextValue['savePriceList'] = (input, listId) => {
+    try {
+      const id = listId ?? 'pl-' + crypto.randomUUID();
+      const previous = currentData.current;
+      const lists = savePriceListRecord(previous, input, id, role, new Date().toISOString());
+      setData({ ...previous, priceLists: lists });
+      const saved = lists.find(list => list.id === id)!;
+      showToast(listId ? 'Price list saved' : 'Price list added', saved.number + ' · ' + saved.name);
+      return saved;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not save this price list.' };
+    }
+  };
+
+  const deletePriceList: ErpContextValue['deletePriceList'] = (listId) => {
+    try {
+      const previous = currentData.current;
+      const name = previous.priceLists?.find(list => list.id === listId)?.name;
+      setData({ ...previous, priceLists: deletePriceListRecord(previous, listId, role) });
+      showToast('Price list deleted', name, 'info');
+      return undefined;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Could not delete this price list.';
     }
   };
 
@@ -1108,6 +1138,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         saveFactoryDetails: (factoryDetails) => setData((previous) => ({ ...previous, factoryDetails })),
         createItem,
         saveProductCategory,
+        savePriceList,
+        deletePriceList,
         saveWorkListEntry,
         createBom: createBomDraft,
         saveBomLine,

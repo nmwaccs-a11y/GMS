@@ -48,6 +48,7 @@ export type SubPageId =
   | 'sales_orders'
   | 'sales_invoices'
   | 'sales_returns'
+  | 'price_lists'
   | 'finished_goods_to_customers'
   | 'dispatch'
   | 'customer_receipts'

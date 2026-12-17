@@ -511,3 +511,11 @@ input.erp-dropdown-search:is(:hover, :focus, :focus-visible, [aria-expanded="tru
   box-shadow: none;
   outline: none;
 }
+
+/* Urdu text on price lists (Noto Nastaliq Urdu, SIL Open Font License; see public/fonts). */
+@font-face {
+  font-family: 'GMS Urdu';
+  src: url('/fonts/noto-nastaliq-urdu-arabic.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}

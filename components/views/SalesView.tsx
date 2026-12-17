@@ -3,6 +3,7 @@
 import { PartyRegister } from './PartyRegister';
 
 import { CustomerPaymentsView } from './CustomerPaymentsView';
+import { PriceListsView } from './PriceListsView';
 
 import { useMemo, useState } from 'react';
 import {
@@ -45,6 +46,7 @@ export function SalesView() {
   // SUBPAGE: CUSTOMERS & DEALERS
   // =========================================================================
   if (route.subpage === 'customers_dealers') return <PartyRegister kind="customer" />;
+  if (route.subpage === 'price_lists') return <PriceListsView />;
 
   // =========================================================================
   // SUBPAGE: DISPATCH DESK

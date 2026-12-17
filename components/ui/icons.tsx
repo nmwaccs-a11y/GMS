@@ -23,6 +23,7 @@ import {
   CalendarCheck,
   CalendarDots,
   CaretDown,
+  CaretUp,
   CaretLeft,
   CaretRight,
   ChartBar,
@@ -161,6 +162,7 @@ export const ArrowRight = glyph(PArrowRight, 'ArrowRight');
 export const ArrowUpRight = glyph(PArrowUpRight, 'ArrowUpRight');
 export const Check = glyph(PCheck, 'Check');
 export const ChevronDown = glyph(CaretDown, 'ChevronDown');
+export const ChevronUp = glyph(CaretUp, 'ChevronUp');
 export const ChevronLeft = glyph(CaretLeft, 'ChevronLeft');
 export const ChevronRight = glyph(CaretRight, 'ChevronRight');
 export const Circle = glyph(PCircle, 'Circle');

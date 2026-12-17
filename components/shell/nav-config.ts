@@ -89,6 +89,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'sales_invoices', label: 'Sales invoices', description: 'Post direct invoices and review customer balances' },
       { id: 'customer_receipts', label: 'Customer payments', description: 'Record incoming payments from dealers' },
       { id: 'sales_returns', label: 'Sales returns', description: 'Restock returned products and credit their original invoice' },
+      { id: 'price_lists', label: 'Price lists', description: 'Dealer and retail price lists in Urdu with terms, printed or sent as PDF' },
       { id: 'finished_goods_to_customers', label: 'Products sent to customers', description: 'Review products dispatched and returned by customer and date' },
     ],
   },

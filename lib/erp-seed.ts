@@ -1,3 +1,4 @@
+import type { PriceList } from './price-lists';
 import type { EntryCorrection } from './entry-edits';
 import type {
   AccountHead,
@@ -52,6 +53,7 @@ export interface ErpSeedData {
   accountingCloses?: { date: string; reason: string; at: string; role: string }[];
   entryCorrections?: EntryCorrection[];
   salesOrders?: SalesOrder[];
+  priceLists?: PriceList[];
   deletedSalesDraftNumbers?: string[];
   salesReturns?: SalesReturn[];
   purchaseReturns?: PurchaseReturn[];
