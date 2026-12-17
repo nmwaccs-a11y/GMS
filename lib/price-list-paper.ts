@@ -1,5 +1,4 @@
 import { PRICE_LIST_GEOMETRY as G, layoutPriceList, type PriceList, type PriceListColumn, type PriceListInput, type PriceListLanguage } from './price-lists';
-import { hasStandardUrdu, toUrdu } from './urdu-text';
 
 /**
  * The printed price list: A4 landscape pages with the logo banner, product sections in boxed columns with
@@ -17,15 +16,20 @@ const escape = (value: string) => value.replace(/[&<>"']/g, character => entitie
 
 const columnWidth = (G.pageWidth - 2 * G.margin - (G.columns - 1) * G.gap) / G.columns;
 
-/** The text each language prints: hand-written Urdu first, then the automatic conversion. */
+/** The text each language prints. Where the Urdu has not been typed, the Urdu PDF prints the English. */
 export const sectionTitle = (section: PriceListInput['sections'][number], lang: PriceListLanguage) =>
-  lang === 'ur' ? section.titleUr || toUrdu(section.title) : section.title || section.titleUr || '';
+  lang === 'ur' ? section.titleUr || section.title : section.title || section.titleUr || '';
 export const rowDescription = (row: PriceListInput['sections'][number]['rows'][number], lang: PriceListLanguage) =>
-  lang === 'ur' ? row.descriptionUr || toUrdu(row.description) : row.description || row.descriptionUr || '';
+  lang === 'ur' ? row.descriptionUr || row.description : row.description || row.descriptionUr || '';
 export const termText = (term: PriceListInput['terms'][number], lang: PriceListLanguage) =>
-  lang === 'ur' ? term.textUr || (hasStandardUrdu(term.text) ? toUrdu(term.text) : term.text) : term.text;
+  lang === 'ur' ? term.textUr || term.text : term.text || term.textUr || '';
 /** Terms that have no Urdu yet, so the Urdu PDF prints them in English. */
-export const termsWithoutUrdu = (list: Pick<PriceListInput, 'terms'>) => list.terms.filter(term => !term.textUr && !hasStandardUrdu(term.text)).length;
+export const termsWithoutUrdu = (list: Pick<PriceListInput, 'terms'>) => list.terms.filter(term => !term.textUr).length;
+/** Everything that will print in English on the Urdu PDF because no Urdu was typed for it. */
+export const missingUrdu = (list: Pick<PriceListInput, 'terms' | 'sections'>) =>
+  list.sections.filter(section => section.rows.length && section.title && !section.titleUr).length
+  + list.sections.reduce((count, section) => count + section.rows.filter(row => row.description && !row.descriptionUr).length, 0)
+  + termsWithoutUrdu(list);
 
 const LABELS = {
   en: { description: 'Description', model: 'Model No.', size: 'Size', price: 'Price (Rs)', terms: 'Terms &amp; Conditions', continued: 'continued' },

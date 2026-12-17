@@ -128,6 +128,8 @@ test('the printed sheet escapes text, shows a dash for missing prices and prints
   list.sections[0].rows[0].description = '<b>x</b>';
   list.sections[0].rows[1].price = null;
   list.sections[0].rows[1].description = 'Supreme Model';
+  list.sections[0].rows[1].descriptionUr = 'سپریم ماڈل';
+  list.sections[0].titleUr = 'جی ایم ایس سیلنگ فین';
   const english = priceListPagesMarkup(list, 'en');
   assert.ok(english.includes('&lt;b&gt;x&lt;/b&gt;') && !english.includes('<b>x</b>'));
   assert.ok(english.includes('>—</td>'));
@@ -152,21 +154,35 @@ test('the printed sheet escapes text, shows a dash for missing prices and prints
   assert.ok(!priceListPagesMarkup({ ...list, terms: [] }, 'en').includes('TERMS'));
 });
 
-test('English converts to Urdu: catalogue words, codes kept, standard terms in full, others spelt by sound', async () => {
-  const { toUrdu, transliterate, hasStandardUrdu, STANDARD_TERMS } = await import('./urdu-text');
-  assert.equal(toUrdu('GMS Exhaust Fan - Plastic Body'), 'جی ایم ایس ایگزاسٹ فین - پلاسٹک باڈی');
-  assert.equal(toUrdu('Prince Golden Model'), 'پرنس گولڈن ماڈل');
-  assert.equal(toUrdu('Inverter Fan AC/DC 56"'), 'انورٹر فین AC/DC 56"');
-  assert.equal(toUrdu('BLDC motor GM-1600'), 'BLDC موٹر GM-1600');
-  assert.equal(toUrdu(''), '');
-  assert.equal(toUrdu('پہلے سے اردو'), 'پہلے سے اردو');
-  for (const term of STANDARD_TERMS) { assert.equal(toUrdu(term.en), term.ur); assert.ok(hasStandardUrdu(term.en.toUpperCase())); }
-  assert.ok(!hasStandardUrdu('Delivery within 3 days.'));
-  // Unknown names come out in Urdu letters, never left in English.
-  for (const word of ['Breeze', 'Shine', 'Turbo', 'Venus', 'Comfort']) assert.match(transliterate(word), /^[\u0600-\u06FF]+$/);
-  assert.equal(transliterate('Shine'), 'شین');
-  // Every word of the catalogue template has an Urdu word, so the Urdu PDF holds no English letters there.
+test('Urdu is typed by hand: the template starts filled in, and missing Urdu prints in English', async () => {
+  const { sectionTitle, rowDescription, termText, termsWithoutUrdu, missingUrdu } = await import('./price-list-paper');
+  const { STANDARD_TERMS } = await import('./price-lists');
   const template = priceListTemplate('2026-12-17');
-  for (const text of [...template.sections.map(s => s.title), ...template.sections.flatMap(s => s.rows.map(r => r.description))])
-    assert.doesNotMatch(toUrdu(text), /[A-Za-z]/, text);
+  // Every heading, description and term of a new list has Urdu, so its Urdu PDF holds no English words there.
+  for (const section of template.sections) {
+    assert.match(section.titleUr ?? '', /^[\u0600-\u06FF -]+$/, section.title);
+    for (const row of section.rows) assert.match(row.descriptionUr ?? '', /^[\u0600-\u06FF ]+$/, row.description);
+  }
+  assert.equal(template.terms.length, 12);
+  template.terms.forEach((term, index) => { assert.equal(term.text, STANDARD_TERMS[index].en); assert.equal(term.textUr, STANDARD_TERMS[index].ur); });
+  assert.equal(termsWithoutUrdu(template), 0);
+  // What was typed is printed as typed; nothing is converted.
+  const typed = { id: 'r', description: 'Royal Breeze Model', descriptionUr: 'رائل بریز', model: 'RB 1030', size: '', price: 1 };
+  assert.equal(rowDescription(typed, 'ur'), 'رائل بریز');
+  assert.equal(rowDescription(typed, 'en'), 'Royal Breeze Model');
+  assert.equal(rowDescription({ ...typed, descriptionUr: undefined }, 'ur'), 'Royal Breeze Model');
+  assert.equal(sectionTitle({ id: 's', title: 'GMS Room Heater', subtitle: '', rows: [] }, 'ur'), 'GMS Room Heater');
+  assert.equal(termText({ id: 't', text: 'Delivery within 3 days of order.' }, 'ur'), 'Delivery within 3 days of order.');
+  assert.equal(termText({ id: 't', text: '', textUr: 'تین دن میں ڈیلیوری۔' }, 'en'), 'تین دن میں ڈیلیوری۔');
+  assert.equal(termsWithoutUrdu({ terms: [{ id: 't', text: 'Delivery within 3 days of order.' }] }), 1);
+  // Missing Urdu counts printed headings, described products and terms; an empty section does not print.
+  assert.equal(missingUrdu(template), 0);
+  const gaps = structuredClone(template);
+  gaps.sections[0].rows.push({ ...typed, descriptionUr: undefined });
+  gaps.sections.push({ id: 'e', title: 'GMS Room Heater', subtitle: '', rows: [] });
+  gaps.terms.push({ id: 't', text: 'Delivery within 3 days of order.' });
+  assert.equal(missingUrdu(gaps), 2);
+  // A term may be written in Urdu only; it is kept, and the English stays empty rather than copying the Urdu.
+  const saved = normalizePriceList({ ...template, terms: [{ id: 'u', text: '', textUr: 'نقد ادائیگی پر 2 فیصد رعایت۔' }] });
+  assert.deepEqual(saved.terms, [{ id: 'u', text: '', textUr: 'نقد ادائیگی پر 2 فیصد رعایت۔' }]);
 });

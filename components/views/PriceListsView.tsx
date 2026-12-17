@@ -7,14 +7,12 @@ import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass, primaryBtnCl
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import { factoryDate } from '@/lib/procurement';
-import { priceListPaperHtml, priceListPdfFile, termsWithoutUrdu, type PrintablePriceList } from '@/lib/price-list-paper';
+import { missingUrdu, priceListPaperHtml, priceListPdfFile, termsWithoutUrdu, type PrintablePriceList } from '@/lib/price-list-paper';
 import {
   PRICE_LIST_GEOMETRY, PRICE_LIST_LIMITS, canEditPriceLists, copyPriceListInput, defaultPriceListTerms, layoutPriceList, priceListDateLabel,
   priceListMissingPrices, priceListRows, priceListTemplate,
   type PriceList, type PriceListInput, type PriceListLanguage, type PriceListRow, type PriceListSection, type PriceListTerm,
 } from '@/lib/price-lists';
-import { TERM_LIBRARY, fillEnglish, fillUrdu, matchTerm } from '@/lib/term-library';
-import { hasStandardUrdu, toUrdu } from '@/lib/urdu-text';
 import { cn } from '@/lib/utils';
 
 const uid = (prefix: string) => prefix + '-' + crypto.randomUUID();
@@ -57,23 +55,19 @@ function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string
   </div>;
 }
 
-/** What the Urdu PDF prints for the English typed above: converted automatically, nothing to type. */
-const termUrdu = (text: string) => hasStandardUrdu(text) ? toUrdu(text) : '';
-
-const LIBRARY_OPTIONS = TERM_LIBRARY.map(term => ({ value: term.id, label: fillEnglish(term), detail: term.group }));
-
-function withoutKey<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> {
-  const copy = { ...value };
-  delete copy[key];
-  return copy;
+/** Urdu the user typed, shown read-only under the English. */
+function UrduText({ text, className }: { text?: string; className?: string }) {
+  return text ? <span dir="rtl" lang="ur" className={cn('block font-[GMS_Urdu,serif] text-[13px] leading-7 text-fg-3', className)}>{text}</span> : null;
 }
 
-function UrduPreview({ urdu, empty = 'Type in English above and the Urdu appears here.' }: { urdu: string; empty?: string }) {
-  return <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
-    <p className="text-xs font-medium text-fg-3">In the Urdu PDF</p>
-    {urdu ? <p dir="rtl" lang="ur" className="font-[GMS_Urdu,serif] text-[15px] leading-9 text-fg">{urdu}</p>
-      : <p className="text-xs text-fg-3">{empty}</p>}
-  </div>;
+const urduClass = cn(inputClass, 'font-[GMS_Urdu,serif] text-[15px] leading-8');
+
+/** An optional Urdu box: typed or pasted by the user. Left empty, the Urdu PDF prints the English. */
+function UrduField({ label, value, onChange, max, rows, className }: { label: string; value: string; onChange: (value: string) => void; max: number; rows?: number; className?: string }) {
+  return <Field label={label} hint="Optional. Type or paste the Urdu. Left empty, the Urdu PDF prints the English." className={className}>
+    {rows ? <textarea aria-label={label} dir="rtl" lang="ur" rows={rows} maxLength={max} className={cn(urduClass, 'min-h-[84px] py-1.5 leading-9')} value={value} onChange={event => onChange(event.target.value)} />
+      : <input aria-label={label} dir="rtl" lang="ur" maxLength={max} className={urduClass} value={value} onChange={event => onChange(event.target.value)} />}
+  </Field>;
 }
 
 /* ---------- Preview, print and PDF ---------- */
@@ -90,7 +84,7 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
   const pxPerMm = 96 / 25.4;
   const frameWidth = Math.round(PRICE_LIST_GEOMETRY.pageWidth * pxPerMm) + 32;
   const frameHeight = pages * (Math.round(PRICE_LIST_GEOMETRY.pageHeight * pxPerMm) + 16) + 16;
-  const untranslated = termsWithoutUrdu(list);
+  const untranslated = missingUrdu(list);
   const html = useMemo(() => priceListPaperHtml(list, lang, typeof location === 'undefined' ? '' : location.origin)
     .replace('</style>', '@media screen { body { background: #e7e7ea !important; padding: 16px; } .pl-page { margin: 0 0 16px; box-shadow: 0 1px 4px rgba(0,0,0,.18); } }</style>'), [list, lang]);
 
@@ -151,7 +145,7 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
       </button>
     </>}>
     {lang === 'ur' && untranslated > 0 && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-      {untranslated} {untranslated === 1 ? 'term has' : 'terms have'} no Urdu yet and {untranslated === 1 ? 'prints' : 'print'} in English. Edit the list and turn on Show Urdu to type {untranslated === 1 ? 'it' : 'them'}.
+      {untranslated} {untranslated === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu yet and {untranslated === 1 ? 'prints' : 'print'} in English. Use Edit on the list to type the Urdu.
     </p>}
     {feedback && <p role="status" className="mb-3 text-sm text-fg-2">{feedback}</p>}
     <div ref={boxRef} className="relative overflow-hidden rounded-lg border border-line" style={{ height: Math.ceil(frameHeight * scale) }}>
@@ -168,8 +162,8 @@ type Commit = (change: (input: PriceListInput) => PriceListInput) => string | un
 
 function RowDialog({ section, row, commit, onClose }: { section: PriceListSection; row?: PriceListRow; commit: Commit; onClose: () => void }) {
   const { data } = useErp();
-  const blank = { description: '', model: '', size: '', price: '' };
-  const [form, setForm] = useState(row ? { description: row.description, model: row.model, size: row.size, price: row.price === null ? '' : String(row.price) } : blank);
+  const blank = { description: '', descriptionUr: '', model: '', size: '', price: '' };
+  const [form, setForm] = useState(row ? { description: row.description, descriptionUr: row.descriptionUr ?? '', model: row.model, size: row.size, price: row.price === null ? '' : String(row.price) } : blank);
   const [itemId, setItemId] = useState(row?.itemId);
   const [error, setError] = useState('');
   const [added, setAdded] = useState(0);
@@ -180,7 +174,7 @@ function RowDialog({ section, row, commit, onClose }: { section: PriceListSectio
 
   function save(another: boolean) {
     const next: PriceListRow = { id: row?.id ?? uid('plr'), ...(itemId ? { itemId } : {}), description: form.description,
-      model: form.model, size: form.size, price: form.price ? Number(form.price) : null };
+      ...(form.descriptionUr.trim() ? { descriptionUr: form.descriptionUr } : {}), model: form.model, size: form.size, price: form.price ? Number(form.price) : null };
     const result = commit(input => ({ ...input, sections: input.sections.map(entry => entry.id !== section.id ? entry
       : { ...entry, rows: row ? entry.rows.map(current => current.id === row.id ? next : current) : [...entry.rows, next] }) }));
     if (result) { setError(result); return; }
@@ -222,19 +216,19 @@ function RowDialog({ section, row, commit, onClose }: { section: PriceListSectio
       <Field label="Price, Rs" hint="Whole rupees. Leave empty if not decided yet.">
         <input className={cn(inputClass, 'tabular-nums')} inputMode="numeric" value={form.price} onChange={event => set({ price: event.target.value.replace(/[^\d]/g, '').slice(0, 7) })} />
       </Field>
-      <div className="sm:col-span-2"><UrduPreview urdu={toUrdu(form.description)} /></div>
+      <UrduField label="Description in Urdu" className="sm:col-span-2" max={PRICE_LIST_LIMITS.description} value={form.descriptionUr} onChange={descriptionUr => set({ descriptionUr })} />
     </form>
   </Modal>;
 }
 
 function SectionDialog({ section, after, commit, onClose }: { section?: PriceListSection; after?: number; commit: Commit; onClose: () => void }) {
-  const [form, setForm] = useState({ title: section?.title ?? '', subtitle: section?.subtitle ?? 'AC 220v' });
+  const [form, setForm] = useState({ title: section?.title ?? '', titleUr: section?.titleUr ?? '', subtitle: section?.subtitle ?? 'AC 220v' });
   const [error, setError] = useState('');
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!section && !form.title.trim()) { setError('Enter a heading for the section.'); return; }
     const result = commit(input => {
-      if (section) return { ...input, sections: input.sections.map(entry => entry.id === section.id ? { ...withoutKey(entry, 'titleUr'), ...form } : entry) };
+      if (section) return { ...input, sections: input.sections.map(entry => entry.id === section.id ? { ...entry, ...form } : entry) };
       const created: PriceListSection = { id: uid('pls'), ...form, rows: [] };
       const at = after === undefined ? input.sections.length : after + 1;
       return { ...input, sections: [...input.sections.slice(0, at), created, ...input.sections.slice(at)] };
@@ -250,7 +244,7 @@ function SectionDialog({ section, after, commit, onClose }: { section?: PriceLis
       <Field label="Line under the heading" hint="Voltage and watts, for example AC 220v (30 Watt). Printed as typed in both languages.">
         <input className={inputClass} maxLength={PRICE_LIST_LIMITS.subtitle} value={form.subtitle} onChange={event => setForm({ ...form, subtitle: event.target.value })} />
       </Field>
-      <div className="sm:col-span-2"><UrduPreview urdu={toUrdu(form.title)} /></div>
+      <UrduField label="Heading in Urdu" max={PRICE_LIST_LIMITS.title} value={form.titleUr} onChange={titleUr => setForm({ ...form, titleUr })} />
     </form>
   </Modal>;
 }
@@ -284,30 +278,22 @@ function PricesDialog({ section, commit, onClose }: { section: PriceListSection;
 }
 
 function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: Commit; onClose: () => void }) {
-  const [form, setForm] = useState({ text: term?.text ?? '' });
+  const [form, setForm] = useState({ text: term?.text ?? '', textUr: term?.textUr ?? '' });
   const [error, setError] = useState('');
-  const match = matchTerm(form.text);
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!form.text.trim()) { setError('Write the term in English.'); return; }
-    const result = commit(input => ({ ...input, terms: term ? input.terms.map(entry => entry.id === term.id ? { ...withoutKey(entry, 'textUr'), ...form } : entry) : [...input.terms, { id: uid('plt'), ...form }] }));
+    if (!form.text.trim() && !form.textUr.trim()) { setError('Write the term in English, in Urdu, or both.'); return; }
+    const next = (id: string): PriceListTerm => ({ id, text: form.text, ...(form.textUr.trim() ? { textUr: form.textUr } : {}) });
+    const result = commit(input => ({ ...input, terms: term ? input.terms.map(entry => entry.id === term.id ? next(entry.id) : entry) : [...input.terms, next(uid('plt'))] }));
     if (result) setError(result); else onClose();
   }
   return <Modal open onClose={onClose} title={term ? 'Edit term' : 'Add term'} subtitle="Printed on the back page of the price list." maxWidth="max-w-2xl"
     footer={<DialogFooter form="price-term" error={error} onClose={onClose} saveLabel={term ? 'Save term' : 'Add term'} />}>
     <form id="price-term" onSubmit={submit} noValidate className="space-y-3.5">
-      <Field label="Pick from the term library" hint={TERM_LIBRARY.length + ' terms with ready-written Urdu. You can change the numbers after picking one.'}>
-        <Select aria-label="Pick from the term library" placeholder="Search the term library" searchPlaceholder="Search, for example warranty or delivery"
-          value={match?.term.id ?? ''} options={LIBRARY_OPTIONS} onChange={id => {
-            const picked = TERM_LIBRARY.find(entry => entry.id === id);
-            if (picked) setForm({ text: fillEnglish(picked) });
-          }} />
+      <Field label="Term in English">
+        <textarea aria-label="Term in English" autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
       </Field>
-      <Field label="Term">
-        <textarea aria-label="Term" autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
-      </Field>
-      <UrduPreview urdu={match ? fillUrdu(match.term, match.values) : ''}
-        empty={form.text.trim() ? 'This wording is not in the term library, so the Urdu PDF prints it in English. Pick the closest term from the library instead.' : undefined} />
+      <UrduField label="Term in Urdu" rows={3} max={PRICE_LIST_LIMITS.term} value={form.textUr} onChange={textUr => setForm({ ...form, textUr })} />
     </form>
   </Modal>;
 }
@@ -442,6 +428,9 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
         <Stat label="Price range" value={range ? rupees(range.low) : '—'} detail={range ? 'up to ' + rupees(range.high) : 'No prices yet'} />
         <Stat label="Terms" value={String(list.terms.length)} detail={termsWithoutUrdu(list) ? termsWithoutUrdu(list) + ' without Urdu' : 'All have Urdu'} />
       </div>
+      {missingUrdu(list) > 0 && <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-fg-2">
+        {missingUrdu(list)} {missingUrdu(list) === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu typed yet, so the Urdu PDF prints {missingUrdu(list) === 1 ? 'it' : 'them'} in English.{canEdit && ' Use Edit on the Products and Terms tabs to add the Urdu.'}
+      </p>}
       {missing > 0 && canEdit && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
         <span className="mr-auto">{missing} {missing === 1 ? 'product has' : 'products have'} no price yet. Use Update prices on each section to fill them in.</span>
         <button type="button" className={secondaryBtnClass} onClick={() => setTab('products')}>Go to products</button>
@@ -481,9 +470,10 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[14px] font-semibold text-fg">{section.title}</h2>
+                <h2 className="text-[14px] font-semibold text-fg">{section.title || section.titleUr}</h2>
                 {section.subtitle && <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[11.5px] font-medium text-fg-2">{section.subtitle}</span>}
               </div>
+              {section.title && <UrduText text={section.titleUr} className="text-left" />}
               <p className="text-xs text-fg-3">{section.rows.length} {section.rows.length === 1 ? 'product' : 'products'}{sectionMissing ? ` · ${sectionMissing} without a price` : ''}</p>
             </div>
             {canEdit && <div className="flex flex-wrap items-center gap-1.5">
@@ -506,7 +496,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
               <tbody className="divide-y divide-line">
                 {section.rows.map((row, rowIndex) => <tr key={row.id} className="group hover:bg-surface-2/60">
                   <td className="py-2 pl-5 pr-2 text-xs tabular-nums text-fg-3">{rowIndex + 1}</td>
-                  <td className="px-3 py-2"><span className="text-fg">{row.description || '—'}</span></td>
+                  <td className="px-3 py-2"><span className="text-fg">{row.description || (row.descriptionUr ? '' : '—')}</span><UrduText text={row.descriptionUr} className="text-left" /></td>
                   <td className="whitespace-nowrap px-3 py-2 font-medium">{row.model || '—'}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-fg-2">{row.size || '—'}</td>
                   <td className={cn('whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums', row.price === null && 'font-normal text-amber-700 dark:text-amber-400')}>{row.price === null ? 'No price' : rupees(row.price)}</td>
@@ -546,12 +536,13 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
       {list.terms.length === 0 ? <EmptyState title="No terms" description="The back page prints without a terms box." />
         : <ol className="divide-y divide-line">
           {list.terms.map((term, index) => {
-            const urdu = Boolean(term.textUr || termUrdu(term.text));
+            const urdu = Boolean(term.textUr);
             return <li key={term.id} className="flex items-start gap-3 px-5 py-3">
               <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-xs font-semibold tabular-nums text-red-700 dark:bg-red-950/50 dark:text-red-300">{index + 1}</span>
               <div className="min-w-0 flex-1 text-[13px]">
-                <p className="text-fg">{term.text}</p>
-                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">Not in the term library, so the Urdu PDF prints it in English. Edit it and pick a library term.</p>}
+                {term.text && <p className="text-fg">{term.text}</p>}
+                <UrduText text={term.textUr} className="text-[14px] leading-8 text-fg-2" />
+                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu yet, so the Urdu PDF prints it in English. Use Edit to add the Urdu.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">
                 <button type="button" className={iconBtn} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>

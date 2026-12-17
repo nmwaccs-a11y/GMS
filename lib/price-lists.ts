@@ -1,6 +1,5 @@
 import type { ErpSeedData } from './erp-seed';
 import type { UserRole } from './erp-types';
-import { STANDARD_TERMS } from './urdu-text';
 
 /**
  * Customer price lists: sections of products (heading, voltage line, rows of description, model, size and
@@ -74,7 +73,23 @@ export const DEFAULT_PRICE_LIST_COMPANY: PriceListCompany = {
   links: '',
 };
 
-export const defaultPriceListTerms = (): PriceListTerm[] => STANDARD_TERMS.map(term => ({ id: newId('plt'), text: term.en }));
+/** The 12 terms a new price list starts with, in English and in Urdu. Both can be edited on each list. */
+export const STANDARD_TERMS: { en: string; ur: string }[] = [
+  { en: 'All GMS fan motors carry a guarantee of pure copper winding.', ur: 'کمپنی اپنے تمام پنکھوں کی موٹر میں خالص تانبے کی وائنڈنگ کی گارنٹی دیتی ہے۔' },
+  { en: 'The PCB warranty of inverter fans is void if it is damaged by a wrong connection or faulty voltage.', ur: 'غلط کنکشن یا وولٹیج کی خرابی سے انورٹر پنکھے کا PCB خراب ہونے پر وارنٹی ختم ہو جائے گی۔' },
+  { en: 'No fan will be returned or replaced after the warranty period ends.', ur: 'وارنٹی کی مدت ختم ہونے کے بعد کوئی پنکھا واپس یا تبدیل نہیں کیا جائے گا۔' },
+  { en: 'Exhaust fans carry a warranty on the motor only.', ur: 'ایگزاسٹ فین پر صرف موٹر کی وارنٹی ہے۔' },
+  { en: 'For repair, send only the motor. There is no need to send the complete fan.', ur: 'مرمت کے لیے صرف موٹر بھیجیں، مکمل پنکھا بھیجنے کی ضرورت نہیں۔' },
+  { en: 'The warranty does not cover damage from misuse, water or breakage.', ur: 'غلط استعمال، پانی یا ٹوٹ پھوٹ سے ہونے والے نقصان پر وارنٹی لاگو نہیں ہوگی۔' },
+  { en: 'Install the fan only with the rod supplied by the company.', ur: 'پنکھا لگاتے وقت کمپنی کا دیا ہوا راڈ ہی استعمال کریں۔' },
+  { en: 'A smart / Wi-Fi remote is available for Rs 1,000 extra per fan.', ur: 'اسمارٹ / وائی فائی ریموٹ کی سہولت 1,000 روپے فی پنکھا اضافی قیمت پر دستیاب ہے۔' },
+  { en: 'Fan prices do not include a dimmer.', ur: 'پنکھے کی قیمت میں ڈمر شامل نہیں ہے۔' },
+  { en: 'No extra discount will be given to any dealer for advertising.', ur: 'اشتہار بازی کی بنیاد پر کسی ڈیلر کو اضافی رعایت نہیں دی جائے گی۔' },
+  { en: "No discount may be given to mosques or religious institutions without the company's written permission.", ur: 'مساجد اور مذہبی اداروں کو کمپنی کی تحریری اجازت کے بغیر رعایت نہ دی جائے۔' },
+  { en: 'These prices take effect immediately and cancel all previous price lists.', ur: 'یہ قیمتیں فوری طور پر نافذ العمل ہیں اور سابقہ تمام پرائس لسٹیں منسوخ تصور ہوں گی۔' },
+];
+
+export const defaultPriceListTerms = (): PriceListTerm[] => STANDARD_TERMS.map(term => ({ id: newId('plt'), text: term.en, textUr: term.ur }));
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -85,7 +100,39 @@ export function priceListDateLabel(date: string) {
 }
 
 const size56 = '56" (1400 MM)';
-const row = (description: string, model: string, size: string): Omit<PriceListRow, 'id'> => ({ description, model, size, price: null });
+/** Urdu for the catalogue's headings and descriptions, so a new list starts with its Urdu filled in. */
+const TEMPLATE_URDU: Record<string, string> = {
+  'GMS Ceiling Fan': 'جی ایم ایس سیلنگ فین',
+  'GMS Pedestal Fan': 'جی ایم ایس پیڈسٹل فین',
+  'GMS Bracket Fan': 'جی ایم ایس بریکٹ فین',
+  'GMS Exhaust Fan - Plastic Body': 'جی ایم ایس ایگزاسٹ فین - پلاسٹک باڈی',
+  'GMS Exhaust Fan - Metal Body': 'جی ایم ایس ایگزاسٹ فین - میٹل باڈی',
+  'GMS Washing Machine': 'جی ایم ایس واشنگ مشین',
+  'GMS Electric Madhani': 'جی ایم ایس برقی مدھانی',
+  'GM Model': 'جی ایم ماڈل',
+  'CM Model': 'سی ایم ماڈل',
+  'SP Model': 'ایس پی ماڈل',
+  'SM Model': 'ایس ایم ماڈل',
+  'AD Model': 'اے ڈی ماڈل',
+  'Smile Model': 'سمائل ماڈل',
+  'Horizone Model': 'ہورائزن ماڈل',
+  'Icon Model': 'آئیکون ماڈل',
+  'Magnum Model': 'میگنم ماڈل',
+  'Prince Golden Model': 'پرنس گولڈن ماڈل',
+  'Prince Silver Model': 'پرنس سلور ماڈل',
+  'Supreme Model': 'سپریم ماڈل',
+  'Deluxe Model': 'ڈیلکس ماڈل',
+  'Tulip Model': 'ٹیولپ ماڈل',
+  'Heavy Duty Motor': 'ہیوی ڈیوٹی موٹر',
+  'Mega Bracket Fan': 'میگا بریکٹ فین',
+  'Plastic Body': 'پلاسٹک باڈی',
+  'Metal Body': 'میٹل باڈی',
+  'Washing Machine': 'واشنگ مشین',
+  'Dryer Machine': 'ڈرائر مشین',
+  'Electric Madhani': 'برقی مدھانی',
+};
+const row = (description: string, model: string, size: string): Omit<PriceListRow, 'id'> =>
+  ({ description, descriptionUr: TEMPLATE_URDU[description], model, size, price: null });
 
 /** The products in the GMS catalogue, grouped the way a dealer price list is read. Prices start empty. */
 const GMS_TEMPLATE: { title: string; subtitle: string; rows: Omit<PriceListRow, 'id'>[] }[] = [
@@ -121,7 +168,7 @@ export function priceListTemplate(today: string): PriceListInput {
   return {
     name: 'Retail price list ' + dateLabel, heading: 'RETAIL PRICE LIST', dateLabel, effectiveDate: today,
     company: { ...DEFAULT_PRICE_LIST_COMPANY }, terms: defaultPriceListTerms(),
-    sections: GMS_TEMPLATE.map(section => ({ id: newId('pls'), title: section.title, subtitle: section.subtitle,
+    sections: GMS_TEMPLATE.map(section => ({ id: newId('pls'), title: section.title, titleUr: TEMPLATE_URDU[section.title], subtitle: section.subtitle,
       rows: section.rows.map(entry => ({ ...entry, id: newId('plr') })) })),
   };
 }
@@ -153,8 +200,8 @@ export function normalizePriceList(input: PriceListInput): PriceListInput {
   const terms = (input.terms ?? []).map((term, index) => {
     const text = within('Term ' + (index + 1), clean(term.text), L.term);
     const textUr = within('Term ' + (index + 1) + ' in Urdu', clean(term.textUr), L.term);
-    return { id: term.id || newId('plt'), text: text || textUr, ...(textUr ? { textUr } : {}) };
-  }).filter(term => term.text);
+    return { id: term.id || newId('plt'), text, ...(textUr ? { textUr } : {}) };
+  }).filter(term => term.text || term.textUr);
   if (terms.length > L.terms) throw new Error('A price list can print at most ' + L.terms + ' terms.');
 
   const sections = (input.sections ?? []).map((section, s) => {
