@@ -252,14 +252,14 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
         (current, line, lineId) => applySaleLine(current, { ...line, kind: 'return', date }, lineId, actor, reference).data);
     }
     const { quantity } = action;
-    if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error('Enter a positive whole number of fans.');
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error('Enter a positive whole number of units.');
     const manual = 'manual' in action ? validateManualReturn(action.manual, data.salesInvoices.map(invoice => invoice.invoiceNumber)) : undefined;
     const invoice = 'invoiceId' in action ? data.salesInvoices.find(entry => entry.id === action.invoiceId) : undefined;
     const lineIndex = 'lineIndex' in action ? action.lineIndex : -1;
     const line = invoice?.lines[lineIndex];
     const item = data.items.find(entry => entry.id === (manual?.itemId ?? line?.itemId));
     const dealerId = manual?.partyId ?? invoice?.dealerId;
-    if (!dealerId || !data.dealers.some(entry => entry.id === dealerId) || !item || item.role !== 'finished_good') throw new Error('Choose a customer and a finished fan.');
+    if (!dealerId || !data.dealers.some(entry => entry.id === dealerId) || !item || item.role !== 'finished_good') throw new Error('Choose a customer and a finished product.');
     const source = manual?.reference ?? invoice?.invoiceNumber ?? '';
     const reason = action.reason.trim();
     if (!reason) throw new Error('Enter a reason for the return.');
@@ -269,12 +269,12 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     let returnCost = costIn('unclassified', paise(lastKnownCost(item, data.stockMovements) * quantity));
     if (!manual) {
       const dispatched = invoice && dispatchDate(data, invoice);
-      if (!invoice || !line || !dispatched) throw new Error('Choose a finished fan from a dispatched invoice.');
+      if (!invoice || !line || !dispatched) throw new Error('Choose a finished product from a dispatched invoice.');
       if (date < dispatched || date < invoice.date || data.salesPriceNotes?.some(note => note.invoiceId === invoice.id && note.date > date)) {
         throw new Error('The return date cannot precede the sale, dispatch, or a later price correction.');
       }
       const amounts = returnAmounts(data, invoice, lineIndex, quantity);
-      if (quantity > amounts.remaining) throw new Error('This quantity exceeds the fans still eligible for return.');
+      if (quantity > amounts.remaining) throw new Error('This quantity exceeds the units still eligible for return.');
       credit = amounts.credit;
       returnCost = amounts.cost;
     }
@@ -296,10 +296,10 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
         ...valuation.fields, costSourceMovementId: line?.stockMovementId, sourceType: 'sales_return', sourceRef: reference, notes: source + ' · ' + reason + (condition === 'quarantine' ? ' · Quality hold' : ''),
       }, ...data.stockMovements],
       ...post(reference, 'Sales return against ' + source, [
-        { accountCode: '4010', accountName: 'Fan Wholesale Sales Revenue', debit: credit, credit: 0 },
+        { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: credit, credit: 0 },
         { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: 0, credit },
-        { accountCode: '1230', accountName: 'Finished Goods Inventory (Fans)', debit: recoveredCost, credit: 0 },
-        { accountCode: '5010', accountName: 'Cost of Goods Sold — Finished Fans', debit: 0, credit: recoveredCost },
+        { accountCode: '1230', accountName: 'Finished Goods Inventory', debit: recoveredCost, credit: 0 },
+        { accountCode: '5010', accountName: 'Cost of Goods Sold', debit: 0, credit: recoveredCost },
       ]),
     } };
   }
@@ -310,20 +310,20 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   const sourced = requested.map(line => action.kind === 'invoice' ? { ...line, orderId: line.orderId ?? action.orderId,
     externalOrderReference: (line.externalOrderReference ?? action.externalOrderReference)?.trim() } : line);
   if (!sourced.length || new Set(sourced.map(line => action.kind === 'invoice' ? orderLineKey(line) : line.itemId)).size !== sourced.length) {
-    throw new Error('Add each fan model once per order reference.');
+    throw new Error('Add each product once per order reference.');
   }
   const quantities = new Map<string, number>();
   const valuedItems = new Map<string, (typeof data.items)[number]>();
   const lines = sourced.map(({ itemId, quantity, unitPrice, orderId, externalOrderReference }, index) => {
     const item = data.items.find(entry => entry.id === itemId && entry.role === 'finished_good' && entry.status === 'active');
-    if (!item) throw new Error('Choose an active finished fan model.');
+    if (!item) throw new Error('Choose an active finished product.');
     const lineTotal = salesAmount(quantity * unitPrice);
     if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isFinite(lineTotal) || unitPrice <= 0 || salesAmount(unitPrice) !== unitPrice) {
       throw new Error('Enter a positive whole quantity and a valid unit price for ' + item.name + '.');
     }
     const totalQuantity = (quantities.get(itemId) ?? 0) + quantity;
     quantities.set(itemId, totalQuantity);
-    if (action.kind === 'invoice' && !action.draft && totalQuantity > availableStock(item)) throw new Error('There are only ' + availableStock(item) + ' fans in stock that are available for ' + item.name + '.');
+    if (action.kind === 'invoice' && !action.draft && totalQuantity > availableStock(item)) throw new Error('There are only ' + availableStock(item) + ' units in stock that are available for ' + item.name + '.');
     const posting = action.kind === 'invoice' && !action.draft;
     if (posting) checkStockDate(data, date, [item.id]);
     const valuation = posting ? valueMovement(valuedItems.get(itemId) ?? item, 'out', quantity) : undefined;
@@ -408,9 +408,9 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     })).reverse(), ...data.stockMovements],
     ...post(reference, 'Sales invoice for ' + dealer.name, [
       { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: total, credit: 0 },
-      { accountCode: '4010', accountName: 'Fan Wholesale Sales Revenue', debit: 0, credit: total },
-      { accountCode: '5010', accountName: 'Cost of Goods Sold — Finished Fans', debit: cost, credit: 0 },
-      { accountCode: '1230', accountName: 'Finished Goods Inventory (Fans)', debit: 0, credit: cost },
+      { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: 0, credit: total },
+      { accountCode: '5010', accountName: 'Cost of Goods Sold', debit: cost, credit: 0 },
+      { accountCode: '1230', accountName: 'Finished Goods Inventory', debit: 0, credit: cost },
     ]),
   } };
 }

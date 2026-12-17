@@ -197,6 +197,26 @@ Live UI run, against a local copy of the database:
 | Ledger | 1220 = 16,400, 1230 = 37,350, theka payable 2110 = 3,750 |
 | Regression: the 4a fan run | Same balances as before |
 
+## 4e. Multi-product phase 3 (accounts, wording, sales by category)
+
+Unit tests: `lib/account-names.test.ts` (1); the new report is added to the sales tie-outs in
+`lib/reports.test.ts` and `lib/erp-acceptance.test.ts`.
+
+Account names: 1220 WIP & Sub-assemblies, 1230 Finished Goods Inventory, 4010 Wholesale Sales Revenue,
+5010 Cost of Goods Sold. New books store the new names. Books that still hold the old fan names show the new
+names on screen; stored accounts and posted journals are not rewritten, and a name the owner chose is kept.
+
+Live UI run, against a local copy of the database:
+
+| Check | Result |
+|---|---|
+| Sell 6 washing machines at 9,000 and 4 gas heaters at 1,500 | Posted; revenue 60,000, cost of goods sold 23,100 (6 × 3,390 + 4 × 690) |
+| Type "washing" in the invoice product picker | Lists only the washing machine (category shown on each product) |
+| Sales by product category report | Washing machine 54,000 / cost 20,340 / profit 33,660; Room heater 6,000 / 2,760 / 3,240; total 60,000 |
+| General ledger on new books | Shows the new account names |
+| Ledger after setting the old name "Fan Wholesale Sales Revenue" in the database | Shows "Wholesale Sales Revenue"; the stored name stays as it was |
+| Regression: the 4a fan run, report and profit and loss scripts | Same balances as before |
+
 ## 5. Manual checks before going live (on the real site)
 
 Automated tests run the engine. These checks cover the screens, sign-in and the database:

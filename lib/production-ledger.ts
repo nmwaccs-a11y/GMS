@@ -10,8 +10,8 @@ import { documentNumber } from './procurement';
 
 const inventoryAccounts = {
   materials: { accountCode: '1210', accountName: 'Raw Material Inventory' },
-  motors: { accountCode: '1220', accountName: 'WIP & Wound Motor Subassemblies' },
-  fans: { accountCode: '1230', accountName: 'Finished Goods Inventory (Fans)' },
+  motors: { accountCode: '1220', accountName: 'WIP & Sub-assemblies' },
+  fans: { accountCode: '1230', accountName: 'Finished Goods Inventory' },
   scrap: { accountCode: '1240', accountName: 'Recoverable Scrap Inventory' },
   wages: { accountCode: '2110', accountName: 'Thursday Theka Payroll Payable' },
 };

@@ -37,8 +37,8 @@ export function isPurchasable(item: CatalogItem) {
 }
 
 export function stockAsset(item: CatalogItem) {
-  if (item.role === 'subassembly') return { accountCode: '1220', accountName: 'WIP & Wound Motor Subassemblies' };
-  if (item.role === 'finished_good') return { accountCode: '1230', accountName: 'Finished Goods Inventory (Fans)' };
+  if (item.role === 'subassembly') return { accountCode: '1220', accountName: 'WIP & Sub-assemblies' };
+  if (item.role === 'finished_good') return { accountCode: '1230', accountName: 'Finished Goods Inventory' };
   if (item.role === 'recoverable_scrap') return { accountCode: '1240', accountName: 'Recoverable Scrap Inventory' };
   return { accountCode: '1210', accountName: 'Raw Material Inventory' };
 }

@@ -37,6 +37,8 @@ test('sales reports agree with each other and with the posted profit and loss', 
   assert.ok(net > 0);
   close(total(ctx, 'sales_by_item', 'net'), net, 'by item');
   close(total(ctx, 'sales_by_city', 'net'), net, 'by city');
+  close(total(ctx, 'sales_by_category', 'net'), net, 'by category');
+  close(total(ctx, 'sales_by_category', 'cost'), total(ctx, 'sales_margin', 'cost'), 'category cost ties to margin cost');
   close(total(ctx, 'sales_trend', 'net'), net, 'trend');
   close(total(ctx, 'sales_margin', 'sales'), net, 'margin');
   close(total(ctx, 'sales_register', 'amount'), total(ctx, 'sales_by_customer', 'gross'), 'register');
@@ -124,7 +126,7 @@ test('party ledger shows customer sales as debits, supplier bills as credits, wi
   close(all.closing, all.opening + all.debit - all.credit);
   const sale = all.lines.find(line => line.date === '2026-12-05')!;
   assert.equal(sale.debit, 14900);
-  assert.match(sale.details, /Sales invoice · 2 fans/);
+  assert.match(sale.details, /Sales invoice · 2 units/);
   assert.equal(balanceSide('customer', all.closing), all.closing > 0 ? 'Dr' : all.closing < 0 ? 'Cr' : '');
 
   // A later period starts from the earlier closing balance.

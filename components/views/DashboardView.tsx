@@ -107,8 +107,8 @@ export function DashboardView() {
     icon: lowStock.length ? TriangleAlert : Check,
   };
   const fanMetric: Metric = {
-    label: 'Finished fans',
-    description: 'Fans accepted this period',
+    label: 'Finished products',
+    description: 'Products accepted this period',
     value: formatQty(fansMade),
     note: inspectedFans ? `${percentage(fansMade / inspectedFans * 100)} yield · ${formatQty(fansRejected)} rejected` : 'No assembly output posted',
     icon: Fan,
@@ -130,9 +130,9 @@ export function DashboardView() {
     },
     {
       label: 'Gross profit',
-      description: 'Sales after the cost of fans sold',
+      description: 'Sales after the cost of goods sold',
       value: formatPKR(pnl.grossProfit, true),
-      note: Math.abs(pnl.grossProfit) >= 100_000 ? formatPKR(pnl.grossProfit) : 'Sales after the cost of fans sold',
+      note: Math.abs(pnl.grossProfit) >= 100_000 ? formatPKR(pnl.grossProfit) : 'Sales after the cost of goods sold',
       icon: TrendingUp,
       action: () => navigate('reports', 'profit_loss'),
       indicator: trend(pnl.grossProfit, priorPnl.grossProfit) ?? {
@@ -195,11 +195,11 @@ export function DashboardView() {
     const csv = [
       ['Reporting period', periodLabel],
       ['Net sales (PKR)', pnl.netSales],
-      ['Cost of fans sold (PKR)', pnl.totalCogs],
+      ['Cost of goods sold (PKR)', pnl.totalCogs],
       ['Gross profit (PKR)', pnl.grossProfit],
       ['Net stock movement (PKR)', netStockMovement],
       ['Current stock value (PKR)', stockValue],
-      ['Fans made', fansMade],
+      ['Products made', fansMade],
     ].map(row => row.map(value => typeof value === 'string' ? '"' + value.replaceAll('"', '""') + '"' : value).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');

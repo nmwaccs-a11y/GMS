@@ -210,10 +210,10 @@ export function FinanceView() {
   // =========================================================================
   if (route.subpage === 'inventory_valuation') {
     const buckets = [
-      { id: 'raw_material', label: 'Raw Materials (Copper, Steel, Blades, Parts)' },
-      { id: 'subassembly', label: 'WIP / Wound Motor Subassemblies' },
-      { id: 'finished_good', label: 'Finished Ceiling Fans' },
-      { id: 'recoverable_scrap', label: 'Recoverable Copper Scrap' },
+      { id: 'raw_material', label: 'Raw Materials & Parts' },
+      { id: 'subassembly', label: 'WIP / Sub-assemblies' },
+      { id: 'finished_good', label: 'Finished Products' },
+      { id: 'recoverable_scrap', label: 'Recoverable Scrap' },
     ];
     const reconciliation = stockReconciliation(data, reportRange.end);
     const value = (id: string) => (reconciliation.rows.get(id)?.value ?? 0) / 100;
@@ -287,7 +287,7 @@ export function FinanceView() {
     return (
       <div className="space-y-5">
         <PageHeader
-          title="Cost of fans sold"
+          title="Cost of goods sold"
           subtitle={`Posted invoice costs and production cost entries from ${reportRange.start} to ${reportRange.end}.`}
           actions={
             <>
@@ -309,8 +309,8 @@ export function FinanceView() {
           <h2 className="font-semibold">COGS composition as posted</h2>
           <dl className="mt-2 grid gap-2 sm:grid-cols-3 tabular-nums">
             {([
-              ['Materials and freight', pnl.directMaterialCogs], ['Winding labor', pnl.directWindingLaborCogs],
-              ['Assembly labor', pnl.directAssemblyLaborCogs], ['Overhead', pnl.otherCogs],
+              ['Materials and freight', pnl.directMaterialCogs], ['Sub-assembly labour', pnl.directWindingLaborCogs],
+              ['Final assembly labour', pnl.directAssemblyLaborCogs], ['Overhead', pnl.otherCogs],
               ['Scrap credit', pnl.factoryWastageCogs], ['Variances and unclassified cost', pnl.unclassifiedCogs],
               ['Total COGS', pnl.totalCogs],
             ] as const).map(([label, amount]) => <div key={label}><dt className="text-sm">{label}</dt><dd className="font-semibold">{formatPKR(amount)}</dd></div>)}
@@ -448,7 +448,7 @@ export function FinanceView() {
     },
     {
       id: 'cogs',
-      label: 'Cost of fans sold (COGS)',
+      label: 'Cost of goods sold (COGS)',
       amount: -pnl.totalCogs,
       type: 'subtotal',
       drill: 'cogs',
@@ -460,7 +460,7 @@ export function FinanceView() {
       amount: pnl.grossProfit,
       type: 'highlight',
       drill: null,
-      note: `Sales minus the cost of fans sold · ${pnl.grossMarginPct}% of sales`,
+      note: `Sales minus the cost of goods sold · ${pnl.grossMarginPct}% of sales`,
     },
     {
       id: 'opex',
@@ -492,7 +492,7 @@ export function FinanceView() {
     <div className="space-y-5">
       <PageHeader
         title="Profit & loss"
-        subtitle="See what the factory earned after the cost of the fans it sold and other expenses."
+        subtitle="See what the factory earned after the cost of the goods it sold and other expenses."
         actions={
           <>
             <SearchableDropdown aria-label="Reporting period" className="w-fit max-w-full" placeholder="Choose a reporting period" value={period}

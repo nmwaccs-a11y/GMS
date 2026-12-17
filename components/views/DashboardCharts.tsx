@@ -239,7 +239,7 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
           <button type="button" onClick={onOpenSales} className="inline-flex items-center gap-1 rounded text-[13px] font-medium text-accent-ink hover:underline">
             View invoices <ArrowRight className="size-3.5" aria-hidden="true" />
           </button>
-        ) : <span className="text-xs text-fg-3 dark:text-fg-3">Accepted motors and fans</span>}
+        ) : <span className="text-xs text-fg-3 dark:text-fg-3">Accepted sub-assemblies and products</span>}
       </div>
       {pageCount > 1 && <div className="mt-3 flex items-center justify-between gap-2">
         <button type="button" aria-label="Previous months" className={secondaryBtnClass} disabled={pageIndex === 0} onClick={() => movePage(-1)}>

@@ -376,10 +376,10 @@ test('A to Z: one factory month from item setup to closed books and reports', ()
   assert.equal(stat('balance_sheet', 'Total assets'), sum([balance(data, '1010'), balance(data, '1020'), balance(data, '1100'), stockValue]));
   assert.equal(stat('balance_sheet', 'Total liabilities'), balance(data, '2010') + balance(data, '2110'));
   assert.equal(stat('cash_flow', 'Closing cash and bank'), sum([balance(data, '1010'), balance(data, '1020')]));
-  for (const id of ['sales_by_customer', 'sales_by_item', 'sales_by_city', 'sales_trend', 'sales_margin']) {
+  for (const id of ['sales_by_customer', 'sales_by_item', 'sales_by_category', 'sales_by_city', 'sales_trend', 'sales_margin']) {
     assert.equal(stat(id, 'Net sales'), pnl.netSales, id + ' ties to the P&L');
   }
-  assert.equal(paise(Number(stat('sales_margin', 'Cost of fans sold'))), paise(soldCost));
+  assert.equal(paise(Number(stat('sales_margin', 'Cost of goods sold'))), paise(soldCost));
   assert.equal(totals('sales_register').balance, 65500, '295,000 − 29,500 returned − 200,000 received');
   assert.equal(stat('customer_balances', 'Owed by customers'), balance(data, '1100'));
   assert.equal(stat('party_ledger', 'Closing balance'), balance(data, '1100'));

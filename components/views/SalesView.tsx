@@ -66,7 +66,7 @@ export function SalesView() {
                 <tr>
                   <th className="py-3 px-5 font-medium">Dispatch number</th>
                   <th className="py-3 px-4 font-medium">Customer and invoice</th>
-                  <th className="py-3 px-3 font-medium text-right">Fans</th>
+                  <th className="py-3 px-3 font-medium text-right">Units</th>
                   <th className="py-3 px-4 font-medium">Vehicle and transport receipt</th>
                   <th className="py-3 px-4 font-medium">Status</th>
                   <th className="py-3 px-5 font-medium text-right">Action</th>

@@ -88,8 +88,8 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'dispatch', label: 'Dispatch', description: 'Ready-to-ship queue, gate passes and bilty tracking' },
       { id: 'sales_invoices', label: 'Sales invoices', description: 'Post direct invoices and review customer balances' },
       { id: 'customer_receipts', label: 'Customer payments', description: 'Record incoming payments from dealers' },
-      { id: 'sales_returns', label: 'Sales returns', description: 'Restock returned fans and credit their original invoice' },
-      { id: 'finished_goods_to_customers', label: 'Fans sent to customers', description: 'Review fans dispatched and returned by customer and date' },
+      { id: 'sales_returns', label: 'Sales returns', description: 'Restock returned products and credit their original invoice' },
+      { id: 'finished_goods_to_customers', label: 'Products sent to customers', description: 'Review products dispatched and returned by customer and date' },
     ],
   },
   {
@@ -126,7 +126,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     children: [
       { id: 'report_library', label: 'All reports', description: 'Every report in one place, with search' },
       { id: 'financial_reports', label: 'Financial statements', description: 'Profit and loss, balance sheet, trial balance and cash flow' },
-      { id: 'sales_reports', label: 'Sales', description: 'Sales by customer, fan model and city, margins, orders and dispatch' },
+      { id: 'sales_reports', label: 'Sales', description: 'Sales by customer, product, category and city, margins, orders and dispatch' },
       { id: 'purchase_reports', label: 'Purchases', description: 'Purchases by supplier and material, rate history and open orders' },
       { id: 'expense_reports', label: 'Expenses', description: 'Spending by expense head, monthly trend and payment vouchers' },
       { id: 'party_reports', label: 'Receivables & payables', description: 'Customer and supplier balances, aging, collections and parchis' },
@@ -134,10 +134,10 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'production_reports', label: 'Production', description: 'Output and yield, copper usage, material variance, crews and wastage' },
       { id: 'payroll_reports', label: 'Payroll & HR', description: 'Thursday piecework pay, attendance and headcount' },
       { id: 'profit_loss', label: 'Profit & loss', description: 'Net sales to COGS, gross profit and net income', hidden: true, parent: 'financial_reports' },
-      { id: 'cogs', label: 'Cost of fans sold', description: 'Cost of goods sold (COGS) by dealer invoice', hidden: true, parent: 'financial_reports' },
+      { id: 'cogs', label: 'Cost of goods sold', description: 'Cost of goods sold (COGS) by dealer invoice', hidden: true, parent: 'financial_reports' },
       { id: 'receivables_payables', label: 'Customer & supplier aging', description: 'Outstanding dealer balances, supplier bills and aging', hidden: true, parent: 'party_reports' },
       { id: 'parchi_report', label: 'Parchi report', description: 'Outstanding, overdue and settled parchis, aging and by party', hidden: true, parent: 'party_reports' },
-      { id: 'inventory_valuation', label: 'Stock value', description: 'Current value of materials, motors, fans, and scrap', hidden: true, parent: 'inventory_reports' },
+      { id: 'inventory_valuation', label: 'Stock value', description: 'Current value of materials, sub-assemblies, finished products and scrap', hidden: true, parent: 'inventory_reports' },
     ],
   },
   {

@@ -184,7 +184,7 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
     account(asset.accountCode, asset.accountName, costTotal(cost));
     return withInventoryCost(item, item.onHand, addCost(itemCost(item), cost));
   });
-  account('5010', 'Cost of Goods Sold — Finished Fans', cogs);
+  account('5010', 'Cost of Goods Sold', cogs);
   account('5130', 'Purchase Return Variance', purchaseVariance);
   account('5140', 'Inventory Count Variance', countVariance);
   account(offset.code, offset.name, -delta);

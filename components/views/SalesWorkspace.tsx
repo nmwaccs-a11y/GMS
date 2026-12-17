@@ -22,10 +22,10 @@ import type { SalesInvoice } from '@/lib/erp-types';
 import { groupReturnNotes } from '@/lib/return-notes';
 
 const tabs = [
-  { id: 'sales_orders', label: 'Sales orders', description: 'Record customer orders and track the fans still to invoice.' },
+  { id: 'sales_orders', label: 'Sales orders', description: 'Record customer orders and track the products still to invoice.' },
   { id: 'sales_invoices', label: 'Sales invoices', description: 'Post invoices and review balances, costs, and dispatch status.' },
-  { id: 'sales_returns', label: 'Sales returns', description: 'Review returned fans and the linked customer credit notes.' },
-  { id: 'finished_goods_to_customers', label: 'Fans sent to customers', description: 'Review fans dispatched and returned by customer and date.' },
+  { id: 'sales_returns', label: 'Sales returns', description: 'Review returned products and the linked customer credit notes.' },
+  { id: 'finished_goods_to_customers', label: 'Products sent to customers', description: 'Review products dispatched and returned by customer and date.' },
 ] as const;
 
 type SalesTab = (typeof tabs)[number]['id'];
@@ -103,9 +103,9 @@ export function SalesWorkspace() {
           status={{ status: remaining <= 0 ? 'posted' : invoiced ? 'pending_approval' : 'open',
             label: remaining <= 0 ? 'Fully invoiced' : invoiced ? 'Partially invoiced' : 'Awaiting invoice' }}
           dates={<><span>Ordered {order.date}</span>{order.deliveryDate && <span>Expected {order.deliveryDate}</span>}</>}
-          lines={lines.map(line => ({ id: line.itemId, name: items.get(line.itemId)?.name ?? line.itemId, quantity: formatQty(line.quantity) + ' fans' }))}
+          lines={lines.map(line => ({ id: line.itemId, name: items.get(line.itemId)?.name ?? line.itemId, quantity: formatQty(line.quantity) + ' units' }))}
           progress={{ label: 'Invoiced', accessibleLabel: order.number + ' invoiced', value: invoiced, max: quantity, percent,
-            detail: formatQty(invoiced) + ' fans invoiced · ' + formatQty(remaining) + ' still to invoice' }}
+            detail: formatQty(invoiced) + ' units invoiced · ' + formatQty(remaining) + ' still to invoice' }}
           total={money(lines.reduce((sum, line) => sum + salesAmount(line.quantity * line.unitPrice), 0))}
           actions={<>
               <InvoiceAction icon={Printer} action="print" label={'Print ' + order.number} hint="Print sales order" onClick={() => setPreview(salesOrderDocument(data, order))} />
@@ -126,7 +126,7 @@ export function SalesWorkspace() {
         <PageTabs label="Invoice status filter" active={invoiceFilter} onChange={setInvoiceFilter}
           tabs={[{ id: 'all', label: 'All invoices' }, { id: 'draft', label: 'Drafts' }, { id: 'posted', label: 'Posted' }]} />
       </div>
-      <SalesTable headers={['Invoice number', 'Customer', 'Sales order', 'Invoice total', ...(canViewCost ? ['Cost of fans sold'] : []), 'Balance', 'Status', 'Actions']}
+      <SalesTable headers={['Invoice number', 'Customer', 'Sales order', 'Invoice total', ...(canViewCost ? ['Cost of goods sold'] : []), 'Balance', 'Status', 'Actions']}
       empty="No matching sales invoices" rows={matchingInvoices.map(invoice => {
         const order = orders.find(entry => entry.order.id === invoice.salesOrderId)?.order;
         const due = invoiceBalance(data, invoice);
@@ -150,7 +150,7 @@ export function SalesWorkspace() {
                   setDeleteError(''); setVoidReason(''); setVoidInvoice(invoice);
                 }} />}
               <InvoiceAction icon={Truck} action="dispatch" label="Dispatch note" hint="Preview dispatch note" onClick={() => setPreview(salesInvoiceDocument(data, invoice, true))} />
-              {canReturn && <InvoiceAction icon={RotateCcw} action="return" label="Return fans" hint="Record a sales return" onClick={() => setForm({ kind: 'return', invoiceId: invoice.id })} />}
+              {canReturn && <InvoiceAction icon={RotateCcw} action="return" label="Return products" hint="Record a sales return" onClick={() => setForm({ kind: 'return', invoiceId: invoice.id })} />}
             </>}
           </div>,
         ] };
@@ -158,7 +158,7 @@ export function SalesWorkspace() {
     </section>;
   } else if (tab === 'sales_returns') {
     content = <section className="space-y-3"><h2 className="text-base font-semibold">Return register</h2>
-      <SalesTable headers={['Return number', 'Original invoice', 'Customer', 'Fan model', 'Fans returned', 'Customer credit', 'Reason', 'Actions']}
+      <SalesTable headers={['Return number', 'Original invoice', 'Customer', 'Product', 'Units returned', 'Customer credit', 'Reason', 'Actions']}
       empty="No matching sales returns" rows={groupReturnNotes(data.salesReturns ?? []).flatMap(note => {
         const rows = note.flatMap(entry => {
           const invoice = entry.invoiceId ? invoices.get(entry.invoiceId) : undefined;
@@ -191,7 +191,7 @@ export function SalesWorkspace() {
     content = <div className="space-y-3">
       <Card className="space-y-4 p-4">
         <div>
-          <h2 className="font-semibold">Finished fans sent to customers</h2>
+          <h2 className="font-semibold">Finished products sent to customers</h2>
           <p className="text-sm text-fg-3 dark:text-fg-3">Dispatches and returns are counted on the dates they happened.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -208,13 +208,13 @@ export function SalesWorkspace() {
         </div>
         {validDates ? <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4 dark:border-line">
           {[
-            ['Customers served', history.filter(entry => entry.sent > 0).length], ['Fans dispatched', history.reduce((sum, entry) => sum + entry.sent, 0)],
-            ['Net fans returned', history.reduce((sum, entry) => sum + entry.returned, 0)], ['Net fans sent', net],
+            ['Customers served', history.filter(entry => entry.sent > 0).length], ['Units dispatched', history.reduce((sum, entry) => sum + entry.sent, 0)],
+            ['Net units returned', history.reduce((sum, entry) => sum + entry.returned, 0)], ['Net units sent', net],
           ].map(([label, value]) => <div key={label}><dt className="text-fg-3 dark:text-fg-3">{label}</dt><dd className="text-lg font-semibold tabular-nums">{formatQty(Number(value))}</dd></div>)}
         </dl> :
           <p role="alert" className="text-sm text-[var(--erp-danger)]">Choose a start date on or before the end date.</p>}
       </Card>
-      <SalesTable headers={['Customer', 'Fans sent', 'Net fans returned', 'Net fans', 'Sales invoices', 'Last dispatch']} empty="No finished goods activity in this date range"
+      <SalesTable headers={['Customer', 'Units sent', 'Net units returned', 'Net units', 'Sales invoices', 'Last dispatch']} empty="No finished goods activity in this date range"
         rows={history.map(entry => ({ id: entry.customerId, cells: [
           customer(entry.customerId), formatQty(entry.sent), formatQty(entry.returned), formatQty(entry.sent - entry.returned), formatQty(entry.invoices), entry.lastDispatch || '—',
         ] }))} />
@@ -242,7 +242,7 @@ export function SalesWorkspace() {
       {[
         { label: 'Pending sales orders', value: formatQty(orders.filter(entry => entry.invoiced < entry.quantity).length), note: 'Orders still to invoice', icon: ClipboardList, tab: 'sales_orders' },
         { label: 'Open sales invoices', value: formatQty(openInvoices), note: 'Posted invoices with a balance due', icon: FileText, tab: 'sales_invoices' },
-        { label: 'Finished goods dispatched this month', value: formatQty(monthlyFans) + ' fans', note: 'Fans that left the factory', icon: Truck, tab: 'finished_goods_to_customers' },
+        { label: 'Finished goods dispatched this month', value: formatQty(monthlyFans) + ' units', note: 'Products that left the factory', icon: Truck, tab: 'finished_goods_to_customers' },
       ].map(({ label, value, note, icon: Icon, tab: target }) => <Card key={label} interactive>
         <button type="button" onClick={() => {
           if (target === 'finished_goods_to_customers') setRange({ from: monthStart, to: today });
@@ -256,7 +256,7 @@ export function SalesWorkspace() {
     </section>
     <RegisterToolbar label="Sales filters">
       <PageTabs label="Sales views" tabs={[...tabs]} active={tab} onChange={value => link(value as SalesTab)} />
-      <RegisterSearch label="Search sales" placeholder="Search customer, number, or fan model" value={search}
+      <RegisterSearch label="Search sales" placeholder="Search customer, number, or product" value={search}
         onChange={value => setSearches(previous => ({ ...previous, [tab]: value }))} />
     </RegisterToolbar>
     {content}

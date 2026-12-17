@@ -8,13 +8,13 @@ const field = (label: string, value: string) => ({ label, value });
 
 function printedLine(data: ErpSeedData, itemId: string, quantity: number, rate: number, total: number): PrintLine {
   const item = data.items.find(entry => entry.id === itemId);
-  return { material: item?.name ?? 'Finished fan', sku: item?.sku, quantity: formatQty(quantity) + ' fans', rate: money(rate), amount: money(total) };
+  return { material: item?.name ?? 'Finished product', sku: item?.sku, quantity: formatQty(quantity) + ' units', rate: money(rate), amount: money(total) };
 }
 
 export function salesOrderDocument(data: ErpSeedData, order: SalesOrder): PurchaseDocument {
   const lines = salesOrderLines(order);
   return {
-    title: 'Sales order', reference: order.number, date: order.date, partyLabel: 'Customer', itemLabel: 'Fan model',
+    title: 'Sales order', reference: order.number, date: order.date, partyLabel: 'Customer', itemLabel: 'Product',
     supplier: data.dealers.find(dealer => dealer.id === order.dealerId),
     details: order.deliveryDate ? [field('Expected delivery', order.deliveryDate)] : [],
     lines: lines.map(line => printedLine(data, line.itemId, line.quantity, line.unitPrice, line.quantity * line.unitPrice)),
@@ -49,7 +49,7 @@ export function salesInvoiceDocument(data: ErpSeedData, invoice: SalesInvoice, d
   return {
     title: dispatchNote ? 'Dispatch note' : 'Sales invoice', reference: dispatchNote ? dispatch?.dispatchNumber ?? invoice.invoiceNumber : invoice.invoiceNumber,
     date: dispatchNote ? dispatchDate(data, invoice) ?? invoice.date : invoice.date,
-    supplier: data.dealers.find(dealer => dealer.id === invoice.dealerId), partyLabel: dispatchNote ? 'Deliver to' : 'Customer', itemLabel: 'Fan model', details,
+    supplier: data.dealers.find(dealer => dealer.id === invoice.dealerId), partyLabel: dispatchNote ? 'Deliver to' : 'Customer', itemLabel: 'Product', details,
     lines: invoice.lines.map(line => ({ ...printedLine(data, line.itemId, line.qty, line.unitPrice, line.lineTotal),
       detail: line.orderId ? data.salesOrders?.find(order => order.id === line.orderId)?.number : line.externalOrderReference })),
     breakdown, total: dispatchNote ? field('Shipment value', money(invoice.totalAmount)) : field(balance < 0 ? 'Customer credit' : 'Balance due', money(Math.abs(balance))),
@@ -62,7 +62,7 @@ export function salesInvoiceDocument(data: ErpSeedData, invoice: SalesInvoice, d
 export function salesReturnDocument(data: ErpSeedData, rows: { entry: SalesReturn; invoice?: SalesInvoice }[]): PurchaseDocument {
   const { entry, invoice } = rows[0];
   return {
-    title: 'Sales return', reference: entry.number, date: entry.date, partyLabel: 'Customer', itemLabel: 'Fan model',
+    title: 'Sales return', reference: entry.number, date: entry.date, partyLabel: 'Customer', itemLabel: 'Product',
     supplier: data.dealers.find(dealer => dealer.id === (entry.manual?.partyId ?? invoice?.dealerId)),
     details: [],
     lines: rows.map(({ entry, invoice }) => ({

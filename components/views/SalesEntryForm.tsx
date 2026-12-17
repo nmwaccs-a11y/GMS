@@ -16,6 +16,7 @@ import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
 import type { SalesInvoice, SalesOrder, SalesOrderLine, SalesReturn } from '@/lib/erp-types';
 import { ReturnNoteLines, type ReturnNoteLine } from './ReturnNoteLines';
 import { Select } from '@/components/ui/Select';
+import { itemCategory, productCategories } from '@/lib/product-categories';
 
 type InvoiceForm = { kind: 'invoice'; order?: SalesOrder; draft?: SalesInvoice; posted?: SalesInvoice; sample?: boolean };
 type ReturnForm = { kind: 'return'; invoiceId?: string; edit?: SalesReturn[] };
@@ -81,6 +82,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const [correctionReason, setCorrectionReason] = useState('');
   const sample = invoice && form.sample;
   const fans = data.items.filter(item => item.role === 'finished_good' && item.status === 'active');
+  const categories = productCategories(data);
   const itemById = new Map(data.items.map(item => [item.id, item]));
   const ordered = order ? salesOrderLines(order) : [];
   const [dealerId, setDealerId] = useState(savedInvoice?.dealerId ?? order?.dealerId ?? editOrder?.dealerId ?? (sample ? 'dlr-lahore' : ''));
@@ -142,7 +144,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     if (!editingLine || lineEditor === null) return;
     const edited = { ...editingLine, itemId: values.itemId, quantity: Number(values.quantity), unitPrice: Number(values.rate) };
     if (lines.some((line, index) => index !== lineEditor && keyFor(line) === keyFor(edited))) {
-      setError('That fan model is already on this order reference.');
+      setError('That product is already on this order reference.');
       setLineEditor(null);
       return;
     }
@@ -164,7 +166,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     }
     const count = Number(quantity);
     if (!model || !Number.isSafeInteger(count) || count <= 0 || !Number.isFinite(rate) || rate <= 0 || salesAmount(rate) !== rate) {
-      setError('Choose a fan model and enter a whole quantity and a unit price.');
+      setError('Choose a product and enter a whole quantity and a unit price.');
       return;
     }
     const added: SalesOrderLine = { itemId: model, quantity: count, unitPrice: rate,
@@ -241,7 +243,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
         {(editOrder || savedInvoice) && selectedLine && <div className="space-y-2 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
           <h3 className={documentEntryLayout.heading}>Selected line</h3>
           <p className="font-medium">{itemById.get(selectedLine.itemId)?.name ?? selectedLine.itemId}</p>
-          <p className={muted}>{formatQty(selectedLine.quantity, 'fans')} · {money(selectedLine.unitPrice)} per fan · {money(selectedLine.quantity * selectedLine.unitPrice)}</p>
+          <p className={muted}>{formatQty(selectedLine.quantity, 'units')} · {money(selectedLine.unitPrice)} per unit · {money(selectedLine.quantity * selectedLine.unitPrice)}</p>
         </div>}
         {!posted && <div className={(invoice ? 'space-y-2 pt-2' : 'space-y-3 pt-3') + ' border-t border-line dark:border-line'} onKeyDown={event => {
           if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'number') {
@@ -250,11 +252,11 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           }
         }}>
           <h3 className={documentEntryLayout.heading}>Add or edit a line</h3>
-          <Field name={id + '-model'} label="Finished fan model"><SearchableDropdown id={id + '-model'} aria-label="Finished fan model" placeholder="Search fan models" value={model} onChange={setModel}
+          <Field name={id + '-model'} label="Finished product"><SearchableDropdown id={id + '-model'} aria-label="Finished product" placeholder="Search products" value={model} onChange={setModel}
             options={fans.filter(fan => !order || ordered.some(line => line.itemId === fan.id && line.quantity > orderInvoiced(data, order, fan.id)))
-              .map(fan => ({ value: fan.id, label: fan.name, detail: fan.sku + ' · ' + formatQty(fan.onHand) + ' in stock' }))} /></Field>
+              .map(fan => ({ value: fan.id, label: fan.name, detail: [itemCategory(fan, categories)?.name, fan.sku, formatQty(fan.onHand) + ' in stock'].filter(Boolean).join(' · ') }))} /></Field>
           <div className={documentEntryLayout.pairedFields}>
-            <Field name={id + '-quantity'} label="Quantity (fans)"><input id={id + '-quantity'} type="number" value={quantity} onChange={event => setQuantity(event.target.value)} className={inputClass} placeholder="0" /></Field>
+            <Field name={id + '-quantity'} label="Quantity (units)"><input id={id + '-quantity'} type="number" value={quantity} onChange={event => setQuantity(event.target.value)} className={inputClass} placeholder="0" /></Field>
             <Field name={id + '-price'} label="Unit price"><input id={id + '-price'} type="number" value={order ? (chosenOrderLine?.unitPrice ?? '') : price}
               onChange={event => setPrice(event.target.value)} className={inputClass} placeholder="0.00" readOnly={!!order} /></Field>
           </div>
@@ -277,7 +279,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
         <h3 className={documentEntryLayout.heading + ' shrink-0'}>{invoice ? 'Invoice lines' : 'Order lines'}</h3>
         {lines.length ? <div className={invoice ? 'erp-split-lines min-w-0' : 'min-w-0'}>
           <table className="block w-full text-left lg:table">
-            <thead className="sr-only border-b border-line dark:border-line lg:not-sr-only lg:table-header-group"><tr>{['Fan model', 'Quantity', 'Unit price', 'Amount', ''].map((column, index) =>
+            <thead className="sr-only border-b border-line dark:border-line lg:not-sr-only lg:table-header-group"><tr>{['Product', 'Quantity', 'Unit price', 'Amount', ''].map((column, index) =>
               <th key={column} scope="col" className={'whitespace-nowrap px-3 py-2 font-medium ' + (index ? 'text-right' : '')}>{column || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
             <tbody className="block divide-y divide-line dark:divide-line lg:table-row-group">{lines.map((line, index) => {
               const item = itemById.get(line.itemId);
@@ -301,14 +303,14 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
             })}</tbody>
           </table>
         </div> : <div className={'grid place-content-center gap-1.5 rounded-lg border border-dashed border-line-strong p-3 text-center dark:border-line-strong ' + (invoice ? 'erp-split-lines' : 'min-h-36')}>
-          <Package className="mx-auto size-5 text-fg-3" aria-hidden="true" /><p className={muted}>Add a fan model to review it here.</p>
+          <Package className="mx-auto size-5 text-fg-3" aria-hidden="true" /><p className={muted}>Add a product to review it here.</p>
         </div>}
         <div className={invoice ? documentEntryLayout.totals : 'mt-auto space-y-2 text-sm'}>
-          <TotalsRow label="Total fans" value={formatQty(lines.reduce((sum, line) => sum + line.quantity, 0))} />
+          <TotalsRow label="Total units" value={formatQty(lines.reduce((sum, line) => sum + line.quantity, 0))} />
           <TotalsRow label="Subtotal" value={money(subtotal)} />
           {invoice && <div className="flex items-center justify-between gap-3"><label htmlFor={id + '-discount'}>Discount</label>
             <input id={id + '-discount'} required={canEditDiscount} type="number" value={discount} readOnly={!!posted && !canEditDiscount} onChange={event => setDiscount(event.target.value)} min="0" max={subtotal} step="0.01" className={inputClass + ' max-w-32 text-right'} placeholder="0.00" /></div>}
-          {invoice && getRolePermissions(role).canViewAccountsCogs && <TotalsRow label={posted ? "Cost of fans sold" : "Estimated cost of fans sold"}
+          {invoice && getRolePermissions(role).canViewAccountsCogs && <TotalsRow label={posted ? "Cost of goods sold" : "Estimated cost of goods sold"}
             value={money(posted?.totalCogs ?? lines.reduce((sum, line) => sum + line.quantity * (itemById.get(line.itemId)?.weightedAvgCost ?? 0), 0))} />}
           <div className="border-t border-line pt-2 dark:border-line"><TotalsRow label={invoice ? 'Total payable' : 'Order total'} value={money(Math.max(0, total))} /></div>
         </div>
@@ -402,7 +404,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
       : document && selected ? { invoiceId: document.invoice.id, lineIndex: selected.index, quantity: count, reason: reason.trim(), condition } : undefined;
     if (!input) return;
     setQueued(previous => [...previous, {
-      key, name: item.name, reference, input, quantityLabel: formatQty(count, 'fans'),
+      key, name: item.name, reference, input, quantityLabel: formatQty(count, 'units'),
       reason: input.reason + (condition === 'quarantine' ? ' · Quality hold' : ''), amount, earliest: !manual && document ? [document.invoice.date, document.dispatched].sort().at(-1)! : '',
     }]);
     setLineId('');
@@ -431,7 +433,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
   }
 
   return <><Modal open compact expandable title={edit ? 'Edit sales return' : 'New sales return'}
-    subtitle={edit?.[0]?.number ?? 'Restock returned fans and issue one credit note.'} maxWidth="max-w-5xl" onClose={onClose}
+    subtitle={edit?.[0]?.number ?? 'Restock returned products and issue one credit note.'} maxWidth="max-w-5xl" onClose={onClose}
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       {!edit && queued.length > 0 && pendingItem && <p className="mb-2 text-sm text-[var(--erp-chart-caption)]">Add the current item or clear its quantity and reason to post the credit note.</p>}
@@ -460,21 +462,21 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
         </Field>
         {match && <p className="text-sm text-[var(--erp-danger)]">This invoice is already recorded. Select it from the list.</p>}
         {alreadyAdded && <p className="text-sm text-[var(--erp-danger)]">This item is already on the note. Remove the line to replace it.</p>}
-        <Field name={id + '-line'} label="Fan model">{edit ? <input id={id + '-line'} className={inputClass} value={activeItem?.name ?? ''} readOnly /> : <SearchableDropdown id={id + '-line'} aria-label="Fan model" placeholder="Choose a fan model"
+        <Field name={id + '-line'} label="Product">{edit ? <input id={id + '-line'} className={inputClass} value={activeItem?.name ?? ''} readOnly /> : <SearchableDropdown id={id + '-line'} aria-label="Product" placeholder="Choose a product"
           disabled={!manual && !document} value={manual ? manualItem : selected?.value ?? ''} onChange={value => {
             if (manual) setManualItem(value);
             else setLineId(value);
             setError('');
           }}
           options={manual ? catalog.map(entry => ({ value: entry.id, label: entry.name, detail: entry.sku })) :
-            lines.map(entry => ({ value: entry.value, label: entry.model.name, detail: formatQty(entry.remaining, 'fans available to return') }))} />}</Field>
+            lines.map(entry => ({ value: entry.value, label: entry.model.name, detail: formatQty(entry.remaining, 'units available to return') }))} />}</Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field name={id + '-quantity'} label="Quantity (fans)"><input id={id + '-quantity'} className={inputClass} type="number" min="1" max={!edit && !manual ? selected?.remaining : undefined}
+          <Field name={id + '-quantity'} label="Quantity (units)"><input id={id + '-quantity'} className={inputClass} type="number" min="1" max={!edit && !manual ? selected?.remaining : undefined}
             step="1" required={!!edit} readOnly={!!edit && !(activeFields && 'quantity' in activeFields.values)}
             value={activeChange?.quantity ?? quantity} onChange={event => { if (edit) change('quantity', event.target.value); else setQuantity(event.target.value); setError(''); }} /></Field>
           <Field name={id + '-unit'} label="Unit of measure"><input id={id + '-unit'} className={inputClass} value={(edit ? activeItem : item)?.baseUnit ?? '—'} readOnly /></Field>
         </div>
-        <Field name={id + '-rate'} label="Credit rate per fan"><input id={id + '-rate'} className={inputClass} type={manual ? 'number' : 'text'}
+        <Field name={id + '-rate'} label="Credit rate per unit"><input id={id + '-rate'} className={inputClass} type={manual ? 'number' : 'text'}
           min={manual ? '0.01' : undefined} step={manual ? '0.01' : undefined} readOnly={!!edit || !manual}
           value={activeChange ? money(Number(activeChange.returnRate)) : manual ? rate : validQuantity && count ? money(amount / count) : 'From the original invoice'}
           onChange={event => setRate(event.target.value)} /></Field>
@@ -497,8 +499,8 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
         const qty = Number(draft.quantity);
         const credit = qty === line.quantity && (!line.manual || Number(draft.returnRate) === line.manual.rate) ? line.credit : line.manual ? salesAmount(qty * Number(draft.returnRate)) :
           source && line.lineIndex !== undefined ? returnAmounts({ ...data, salesReturns: data.salesReturns?.filter(entry => entry.id !== line.id) }, source, line.lineIndex, qty).credit : line.credit;
-        return { key: line.id, name: model?.name ?? 'Fan model', reference: line.manual?.reference ?? source?.invoiceNumber ?? '—',
-          quantityLabel: formatQty(qty, 'fans'), reason: draft.reason, amount: Math.max(0, credit) };
+        return { key: line.id, name: model?.name ?? 'Product', reference: line.manual?.reference ?? source?.invoiceNumber ?? '—',
+          quantityLabel: formatQty(qty, 'units'), reason: draft.reason, amount: Math.max(0, credit) };
       }) : queued}
         selectedKey={edit ? activeId : undefined} onSelect={edit ? key => { setActiveId(key); setEditingLine(true); } : undefined}
         onRemove={edit ? undefined : key => { setQueued(previous => previous.filter(line => line.key !== key)); setError(''); }} />

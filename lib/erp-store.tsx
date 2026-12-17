@@ -31,6 +31,7 @@ import { REPORT_PERIODS } from './erp-periods';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
+import { withCurrentAccountNames } from './account-names';
 import { departmentList, saveDepartment as saveDepartmentRecord, saveWorkOperation as saveOperationRecord, type WorkListInput } from './work-lists';
 import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
 import { postProduction, reverseProduction } from './production-ledger';
@@ -558,6 +559,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const viewData = useMemo(() => withCurrentAccountNames(data), [data]);
   const liveThekaLines = useMemo(
     () => weeklyThekaLines(data),
     [data]
@@ -1071,7 +1073,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   return (
     <ErpContext.Provider
       value={{
-        data,
+        data: viewData,
         liveThekaLines,
         route,
         navigate,

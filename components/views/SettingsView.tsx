@@ -149,7 +149,7 @@ export function SettingsView() {
       },
       {
         workflow: 'BOM Revision Activation',
-        gate: 'Only one active revision per motor/fan model; activating archives previous revision automatically.',
+        gate: 'Only one active revision per sub-assembly or product; activating archives previous revision automatically.',
         state: 'active',
       },
       {

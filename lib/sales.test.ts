@@ -22,7 +22,7 @@ test('one invoice fulfils multiple sales orders and issues the combined stock fo
   assert.equal(new Set(data.stockMovements.slice(0, 3).map(move => move.id)).size, 3);
   assert.equal(data.salesInvoices[0].lines[2].externalOrderReference, 'OLD-SO');
   const short = { ...initial, items: initial.items.map(item => item.id === itemId ? { ...item, onHand: 12 } : item) };
-  assert.throws(() => applySale(short, { kind: 'invoice', date, dealerId, lines, discount: 0 }, 'short'), /fans in stock/);
+  assert.throws(() => applySale(short, { kind: 'invoice', date, dealerId, lines, discount: 0 }, 'short'), /units in stock/);
 });
 
 test('a multi-item sales return posts one balanced credit note or leaves all lines unposted', () => {

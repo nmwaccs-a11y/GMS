@@ -11,7 +11,7 @@ import { salesAmount } from '@/lib/sales';
 
 export type DocumentLineValues = { itemId: string; quantity: string; rate: string; reason?: string; gross?: string; tare?: string; costs?: string };
 
-export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Fan model', unit = 'fans', rateLabel, amountLabel, onClose, onSave }: {
+export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Product', unit = 'units', rateLabel, amountLabel, onClose, onSave }: {
   title: string;
   reference?: string;
   initial: DocumentLineValues;
@@ -63,7 +63,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
           <input className={inputClass} type="number" min={quantityStep(baseUnit)} step={quantityStep(baseUnit)} required readOnly={!quantityEditable || weighed}
             value={weighed ? String(quantity) : values.quantity} onChange={event => setValues(current => ({ ...current, quantity: event.target.value }))} />
         </label>
-        <label className="block space-y-1 font-medium">{rateLabel ?? (values.reason !== undefined ? 'Credit rate per fan' : 'Unit price (PKR)')}
+        <label className="block space-y-1 font-medium">{rateLabel ?? (values.reason !== undefined ? 'Credit rate per unit' : 'Unit price (PKR)')}
           <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!rateEditable}
             value={values.rate} onChange={event => setValues(current => ({ ...current, rate: event.target.value }))} />
         </label>

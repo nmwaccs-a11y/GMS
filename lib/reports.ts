@@ -8,6 +8,7 @@ import { cashbookKind } from './finance-registers';
 import { inventoryValue } from './inventory-cost';
 import { availableStock, roundQuantity } from './item-master';
 import { daysBetween } from './parchi';
+import { itemCategory, productCategories } from './product-categories';
 import { weeklyThekaLines } from './theka-payroll';
 
 /* ------------------------------------------------------------------ */
@@ -97,7 +98,7 @@ export interface ReportDef {
 
 export const REPORT_CATEGORIES: ReportCategory[] = [
   { id: 'financial_reports', label: 'Financial statements', summary: 'Profit and loss, balance sheet, trial balance and cash flow' },
-  { id: 'sales_reports', label: 'Sales', summary: 'Sales by customer, fan model and city, margins, orders and dispatch' },
+  { id: 'sales_reports', label: 'Sales', summary: 'Sales by customer, product, category and city, margins, orders and dispatch' },
   { id: 'purchase_reports', label: 'Purchases', summary: 'Purchases by supplier and material, rate history and open orders' },
   { id: 'expense_reports', label: 'Expenses', summary: 'Spending by expense head, monthly trend and payment vouchers' },
   { id: 'party_reports', label: 'Receivables & payables', summary: 'Customer and supplier balances, aging, collections and parchis' },
@@ -218,7 +219,7 @@ function salesByCustomer(ctx: ReportContext): ReportResult {
     ],
     columns: [
       { key: 'customer', label: 'Customer' }, { key: 'city', label: 'City', muted: true },
-      { key: 'invoices', label: 'Invoices', format: 'count' }, { key: 'qty', label: 'Fans (net)', format: 'count' },
+      { key: 'invoices', label: 'Invoices', format: 'count' }, { key: 'qty', label: 'Units (net)', format: 'count' },
       { key: 'gross', label: 'Invoiced', format: 'money' }, { key: 'returns', label: 'Returns', format: 'money' },
       { key: 'net', label: 'Net sales', format: 'money' }, shareColumn,
     ],
@@ -249,8 +250,8 @@ function salesByItem(ctx: ReportContext): ReportResult {
   return {
     stats: [
       { label: 'Net sales', value: net, format: 'money' },
-      { label: 'Fans sold (net)', value: units, format: 'count' },
-      { label: 'Average price', value: units ? r2(net / units) : 0, format: 'money', detail: 'per fan, after discounts' },
+      { label: 'Units sold (net)', value: units, format: 'count' },
+      { label: 'Average price', value: units ? r2(net / units) : 0, format: 'money', detail: 'per unit, after discounts' },
       { label: 'Best seller', value: rows[0] ? Number(rows[0].values.netQty) : 0, format: 'count', detail: rows[0] ? String(rows[0].values.item) : 'No sales' },
     ],
     columns: [
@@ -261,6 +262,46 @@ function salesByItem(ctx: ReportContext): ReportResult {
     ],
     rows,
     totals: { sold: sum(rows.map(row => Number(row.values.sold))), returned: sum(rows.map(row => Number(row.values.returned))), netQty: units, net },
+    empty: 'No posted sales in this period.',
+  };
+}
+
+function salesByCategory(ctx: ReportContext): ReportResult {
+  const lines = saleLines(ctx);
+  const returns = saleReturns(ctx);
+  const categories = productCategories(ctx.data);
+  const categoryOf = (itemId: string) => {
+    const item = itemOf(ctx.data, itemId);
+    return (item && itemCategory(item, categories)?.name) || 'No category';
+  };
+  const names = new Set([...lines.map(line => categoryOf(line.itemId)), ...returns.map(entry => categoryOf(entry.itemId))]);
+  const rows = shareRows([...names].map(name => {
+    const own = lines.filter(line => categoryOf(line.itemId) === name);
+    const back = returns.filter(entry => categoryOf(entry.itemId) === name);
+    const net = r2(sum(own.map(line => line.amount)) - sum(back.map(entry => entry.credit)));
+    const cost = r2(sum(own.map(line => line.cost)) - sum(back.map(entry => entry.cost)));
+    const profit = r2(net - cost);
+    return { id: name, tone: profit < 0 ? 'danger' as const : undefined, values: {
+      category: name, products: new Set([...own.map(line => line.itemId), ...back.map(entry => entry.itemId)]).size,
+      qty: sum(own.map(line => line.qty)) - sum(back.map(entry => entry.qty)), net, cost, profit, margin: pct(profit, net) } };
+  }), 'net');
+  const net = sum(rows.map(row => Number(row.values.net)));
+  const cost = sum(rows.map(row => Number(row.values.cost)));
+  return {
+    stats: [
+      { label: 'Net sales', value: net, format: 'money' },
+      { label: 'Gross profit', value: r2(net - cost), format: 'money', detail: pct(net - cost, net) + '% margin' },
+      { label: 'Categories sold', value: rows.length, format: 'count' },
+      { label: 'Top category', value: rows[0] ? Number(rows[0].values.share) : 0, format: 'pct', detail: rows[0] ? String(rows[0].values.category) : 'No sales' },
+    ],
+    columns: [
+      { key: 'category', label: 'Product category' }, { key: 'products', label: 'Products', format: 'count' },
+      { key: 'qty', label: 'Units (net)', format: 'count' }, { key: 'net', label: 'Net sales', format: 'money' },
+      { key: 'cost', label: 'Cost of goods sold', format: 'money' }, { key: 'profit', label: 'Gross profit', format: 'money' },
+      { key: 'margin', label: 'Margin', format: 'pct' }, shareColumn,
+    ],
+    rows,
+    totals: { qty: sum(rows.map(row => Number(row.values.qty))), net, cost, profit: r2(net - cost) },
     empty: 'No posted sales in this period.',
   };
 }
@@ -286,7 +327,7 @@ function salesByCity(ctx: ReportContext): ReportResult {
     ],
     columns: [
       { key: 'city', label: 'City' }, { key: 'customers', label: 'Customers', format: 'count' },
-      { key: 'invoices', label: 'Invoices', format: 'count' }, { key: 'qty', label: 'Fans (net)', format: 'count' },
+      { key: 'invoices', label: 'Invoices', format: 'count' }, { key: 'qty', label: 'Units (net)', format: 'count' },
       { key: 'net', label: 'Net sales', format: 'money' }, shareColumn,
     ],
     rows,
@@ -320,7 +361,7 @@ function salesTrend(ctx: ReportContext): ReportResult {
     ],
     columns: [
       { key: 'month', label: 'Month' }, { key: 'invoices', label: 'Invoices', format: 'count' },
-      { key: 'qty', label: 'Fans', format: 'count' }, { key: 'gross', label: 'Invoiced', format: 'money' },
+      { key: 'qty', label: 'Units', format: 'count' }, { key: 'gross', label: 'Invoiced', format: 'money' },
       { key: 'returns', label: 'Returns', format: 'money' }, { key: 'net', label: 'Net sales', format: 'money' },
       { key: 'change', label: 'vs last month', format: 'pct' },
     ],
@@ -354,14 +395,14 @@ function salesMargin(ctx: ReportContext): ReportResult {
   return {
     stats: [
       { label: 'Net sales', value: sales, format: 'money' },
-      { label: 'Cost of fans sold', value: cost, format: 'money' },
+      { label: 'Cost of goods sold', value: cost, format: 'money' },
       { label: 'Gross profit', value: r2(sales - cost), format: 'money', tone: sales - cost < 0 ? 'danger' : 'success' },
       { label: 'Gross margin', value: pct(sales - cost, sales), format: 'pct' },
     ],
     columns: [
-      { key: 'item', label: 'Item' }, { key: 'qty', label: 'Fans (net)', format: 'count' },
+      { key: 'item', label: 'Item' }, { key: 'qty', label: 'Units (net)', format: 'count' },
       { key: 'sales', label: 'Net sales', format: 'money' }, { key: 'cost', label: 'Cost', format: 'money' },
-      { key: 'profit', label: 'Gross profit', format: 'money' }, { key: 'unitProfit', label: 'Profit per fan', format: 'money' },
+      { key: 'profit', label: 'Gross profit', format: 'money' }, { key: 'unitProfit', label: 'Profit per unit', format: 'money' },
       { key: 'margin', label: 'Margin', format: 'pct' },
     ],
     rows,
@@ -397,7 +438,7 @@ function salesRegister(ctx: ReportContext): ReportResult {
     ],
     columns: [
       { key: 'number', label: 'Invoice' }, { key: 'date', label: 'Date', format: 'date' }, { key: 'customer', label: 'Customer' },
-      { key: 'qty', label: 'Fans', format: 'count' }, { key: 'amount', label: 'Amount', format: 'money' },
+      { key: 'qty', label: 'Units', format: 'count' }, { key: 'amount', label: 'Amount', format: 'money' },
       { key: 'paid', label: 'Paid', format: 'money' }, { key: 'balance', label: 'Balance', format: 'money' },
       { key: 'due', label: 'Due', format: 'date' }, { key: 'status', label: 'Status', format: 'status' },
     ],
@@ -419,8 +460,8 @@ function salesReturnsReport(ctx: ReportContext): ReportResult {
   return {
     stats: [
       { label: 'Return credit', value: sum(returns.map(entry => entry.credit)), format: 'money' },
-      { label: 'Fans returned', value: qty, format: 'count' },
-      { label: 'Return rate', value: pct(qty, sold), format: 'pct', detail: 'of fans sold in this period', tone: pct(qty, sold) > 5 ? 'warning' : undefined },
+      { label: 'Units returned', value: qty, format: 'count' },
+      { label: 'Return rate', value: pct(qty, sold), format: 'pct', detail: 'of goods sold in this period', tone: pct(qty, sold) > 5 ? 'warning' : undefined },
     ],
     columns: [
       { key: 'number', label: 'Return' }, { key: 'date', label: 'Date', format: 'date' }, { key: 'customer', label: 'Customer' },
@@ -448,7 +489,7 @@ function openSalesOrders(ctx: ReportContext): ReportResult {
   const late = rows.filter(row => row.values.status === 'overdue');
   return {
     stats: [
-      { label: 'Fans still to supply', value: sum(rows.map(row => Number(row.values.pending))), format: 'count' },
+      { label: 'Units still to supply', value: sum(rows.map(row => Number(row.values.pending))), format: 'count' },
       { label: 'Order value pending', value: sum(rows.map(row => Number(row.values.value))), format: 'money' },
       { label: 'Late orders', value: new Set(late.map(row => row.values.number)).size, format: 'count', tone: late.length ? 'danger' : undefined,
         detail: 'past the promised delivery date' },
@@ -1230,7 +1271,7 @@ function productionSummary(ctx: ReportContext): ReportResult {
   return {
     stats: [
       { label: 'Motors wound', value: total('winding'), format: 'count' },
-      { label: 'Fans assembled', value: total('assembly'), format: 'count' },
+      { label: 'Products assembled', value: total('assembly'), format: 'count' },
       { label: 'First-pass yield', value: pct(good, good + reject), format: 'pct', tone: pct(good, good + reject) < 95 ? 'warning' : 'success', detail: reject + ' rejected' },
       { label: 'Posted batches', value: runs.length, format: 'count' },
     ],
@@ -1543,7 +1584,7 @@ export function partyLedger(data: ErpSeedData, party: LedgerParty, start: string
     const bill = !customer ? data.purchaseInvoices.find(invoice => invoice.id === line.id) : undefined;
     if (sale && line.description === 'Invoice') {
       const fans = sale.lines.reduce((total, row) => total + row.qty, 0);
-      details = 'Sales invoice · ' + fans.toLocaleString('en-PK') + (fans === 1 ? ' fan' : ' fans');
+      details = 'Sales invoice · ' + fans.toLocaleString('en-PK') + (fans === 1 ? ' unit' : ' units');
     } else if (bill && line.description === 'Invoice') {
       details = 'Supplier bill' + (bill.supplierReference ? ' · their ref ' + bill.supplierReference : '');
     } else {
@@ -1593,20 +1634,21 @@ function partyLedgerReport(ctx: ReportContext): ReportResult {
 
 export const REPORTS: ReportDef[] = [
   // Financial statements
-  { id: 'profit_loss', category: 'financial_reports', title: 'Profit & loss', summary: 'Sales, cost of fans sold, expenses and net profit', access: 'accounts', range: 'period', page: 'profit_loss' },
+  { id: 'profit_loss', category: 'financial_reports', title: 'Profit & loss', summary: 'Sales, cost of goods sold, expenses and net profit', access: 'accounts', range: 'period', page: 'profit_loss' },
   { id: 'balance_sheet', category: 'financial_reports', title: 'Balance sheet', summary: 'What the business owns and owes, and owner equity, on a date', access: 'accounts', range: 'as_at', build: balanceSheetReport },
   { id: 'trial_balance', category: 'financial_reports', title: 'Trial balance', summary: 'Debit and credit balance of every account, to check the books agree', access: 'accounts', range: 'as_at', build: trialBalance },
   { id: 'cash_flow', category: 'financial_reports', title: 'Cash flow', summary: 'Money in and out of cash and bank, by where it came from or went', access: 'accounts', range: 'period', build: cashFlow },
-  { id: 'cogs', category: 'financial_reports', title: 'Cost of fans sold', summary: 'Cost of goods sold (COGS) by dealer invoice', access: 'accounts', range: 'period', page: 'cogs' },
+  { id: 'cogs', category: 'financial_reports', title: 'Cost of goods sold', summary: 'Cost of goods sold (COGS) by dealer invoice', access: 'accounts', range: 'period', page: 'cogs' },
   // Sales
   { id: 'sales_by_customer', category: 'sales_reports', title: 'Sales by customer', summary: 'Net sales, returns and share for each dealer and customer', access: 'all', range: 'period', build: salesByCustomer },
-  { id: 'sales_by_item', category: 'sales_reports', title: 'Sales by fan model', summary: 'Fans sold, returned and average selling price by model', access: 'all', range: 'period', build: salesByItem },
+  { id: 'sales_by_item', category: 'sales_reports', title: 'Sales by product', summary: 'Units sold, returned and average selling price by product', access: 'all', range: 'period', build: salesByItem },
+  { id: 'sales_by_category', category: 'sales_reports', title: 'Sales by product category', summary: 'Net sales, cost and gross profit for fans, washing machines, heaters and each other category', access: 'all', range: 'period', build: salesByCategory },
   { id: 'sales_by_city', category: 'sales_reports', title: 'Sales by city', summary: 'Where sales come from: customers, invoices and sales per city', access: 'all', range: 'period', build: salesByCity },
   { id: 'sales_trend', category: 'sales_reports', title: 'Monthly sales trend', summary: 'Net sales month by month, with change from the month before', access: 'all', range: 'period', build: salesTrend },
-  { id: 'sales_margin', category: 'sales_reports', title: 'Gross profit by fan model', summary: 'Sales, cost and margin for each model', access: 'accounts', range: 'period', build: salesMargin },
+  { id: 'sales_margin', category: 'sales_reports', title: 'Gross profit by product', summary: 'Sales, cost and margin for each model', access: 'accounts', range: 'period', build: salesMargin },
   { id: 'sales_register', category: 'sales_reports', title: 'Sales invoice register', summary: 'Every invoice with amount, payments, balance and due date', access: 'all', range: 'period', build: salesRegister },
-  { id: 'sales_returns', category: 'sales_reports', title: 'Sales returns', summary: 'Fans returned by customers, credit given and reasons', access: 'all', range: 'period', build: salesReturnsReport },
-  { id: 'open_sales_orders', category: 'sales_reports', title: 'Pending sales orders', summary: 'Fans ordered but not yet invoiced, and late deliveries', access: 'all', range: 'none', build: openSalesOrders },
+  { id: 'sales_returns', category: 'sales_reports', title: 'Sales returns', summary: 'Units returned by customers, credit given and reasons', access: 'all', range: 'period', build: salesReturnsReport },
+  { id: 'open_sales_orders', category: 'sales_reports', title: 'Pending sales orders', summary: 'Products ordered but not yet invoiced, and late deliveries', access: 'all', range: 'none', build: openSalesOrders },
   { id: 'dispatch_status', category: 'sales_reports', title: 'Dispatch status', summary: 'Shipments ready, on the road and delivered', access: 'all', range: 'period', build: dispatchReport },
   // Purchases
   { id: 'purchases_by_supplier', category: 'purchase_reports', title: 'Purchases by supplier', summary: 'Goods received, returns and share for each supplier', access: 'costs', range: 'period', build: purchasesBySupplier },
@@ -1628,17 +1670,17 @@ export const REPORTS: ReportDef[] = [
   { id: 'collections', category: 'party_reports', title: 'Customer collections', summary: 'Payments received from customers, by method', access: 'accounts', range: 'period', build: collections },
   { id: 'parchi_report', category: 'party_reports', title: 'Parchi report', summary: 'Outstanding, overdue and settled parchis, aging and by party', access: 'accounts', range: 'none', page: 'parchi_report' },
   // Stock
-  { id: 'inventory_valuation', category: 'inventory_reports', title: 'Stock value', summary: 'Current value of materials, motors, fans and scrap', access: 'costs', range: 'period', page: 'inventory_valuation' },
+  { id: 'inventory_valuation', category: 'inventory_reports', title: 'Stock value', summary: 'Current value of materials, sub-assemblies, finished products and scrap', access: 'costs', range: 'period', page: 'inventory_valuation' },
   { id: 'stock_summary', category: 'inventory_reports', title: 'Stock summary', summary: 'Opening, in, out and closing quantity for every item', access: 'costs', range: 'period', build: stockSummary },
   { id: 'reorder', category: 'inventory_reports', title: 'Reorder list', summary: 'Items at or below their reorder level and what is already on order', access: 'all', range: 'none', build: reorderReport },
   { id: 'stock_ageing', category: 'inventory_reports', title: 'Slow-moving stock', summary: 'How long stock has sat unused, in age bands with its value', access: 'costs', range: 'none', build: stockAgeing },
   { id: 'stock_ledger', category: 'inventory_reports', title: 'Stock ledger', summary: 'Every stock movement in and out, with reference and value', access: 'costs', range: 'period', build: stockLedger },
   // Production
-  { id: 'production_summary', category: 'production_reports', title: 'Production summary', summary: 'Motors wound and fans assembled, rejects and yield by model', access: 'all', range: 'period', build: productionSummary },
+  { id: 'production_summary', category: 'production_reports', title: 'Production summary', summary: 'Sub-assemblies and finished products made, rejects and yield by model', access: 'all', range: 'period', build: productionSummary },
   { id: 'copper_variance', category: 'production_reports', title: 'Copper usage variance', summary: 'Copper wire used against the recipe for each winding batch', access: 'all', range: 'period', build: copperVariance },
   { id: 'material_usage', category: 'production_reports', title: 'Material usage vs recipe', summary: 'Each material used in production against the bill of materials', access: 'all', range: 'period', build: materialUsage },
   { id: 'crew_performance', category: 'production_reports', title: 'Crew output', summary: 'Good units, output per day and reject rate for each crew', access: 'all', range: 'period', build: crewPerformance },
-  { id: 'production_cost', category: 'production_reports', title: 'Production cost per unit', summary: 'Materials, labour and scrap credit per motor and fan', access: 'costs', range: 'period', build: productionCost },
+  { id: 'production_cost', category: 'production_reports', title: 'Production cost per unit', summary: 'Materials, labour and scrap credit per sub-assembly and product', access: 'costs', range: 'period', build: productionCost },
   { id: 'wastage', category: 'production_reports', title: 'Rejects & scrap', summary: 'Rejected units and scrap recovered, batch by batch', access: 'all', range: 'period', build: wastage },
   // Payroll & HR
   { id: 'theka_summary', category: 'payroll_reports', title: 'Piecework pay by crew', summary: 'Thursday piecework earned, paid and unpaid for each crew', access: 'payroll', range: 'period', build: thekaSummary },
