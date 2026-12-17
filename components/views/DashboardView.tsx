@@ -1,8 +1,7 @@
 'use client';
 
 import { parchiReminders } from '@/lib/parchi';
-import { collectionStatusLabel, collectionSummary, pendingCollections } from '@/lib/collections';
-import { CollectionDetail } from './CollectionDetail';
+import { collectionSummary, pendingCollections } from '@/lib/collections';
 import { DashboardDatePicker } from './DashboardDatePicker';
 
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
@@ -16,7 +15,7 @@ import { agedBalances, partyActivity } from '@/lib/party-ledger';
 import { factoryDate } from '@/lib/procurement';
 import { postedProfitAndLoss } from '@/lib/posted-reports';
 import { useErp } from '@/lib/erp-store';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 
 // KPI entrance plays once per period per session; a tool opened many times a day should not replay it.
 const animatedRanges = new Set<string>();
@@ -97,8 +96,6 @@ export function DashboardView() {
   });
   const collections = pendingCollections(data, today);
   const collectionTotals = collectionSummary(collections);
-  const overdueCollections = collections.filter(row => row.status === 'overdue').sort((a, b) => b.daysPastDue - a.daysPastDue || b.balance - a.balance);
-  const [collectionDetail, setCollectionDetail] = useState<string | null>(null);
   const openCollections = (filter?: string) => navigate('sales', 'payment_collections', filter ? { filter } : undefined);
   const unpaidTheka = liveThekaLines.filter((line) => line.paymentStatus === 'unpaid')
     .reduce((sum, line) => sum + line.netPay, 0);
@@ -150,6 +147,17 @@ export function DashboardView() {
     },
     { label: 'Net stock movement', description: 'Value in minus value out', value: formatPKR(netStockMovement, true), note: `Current stock value ${formatPKR(stockValue, true)}`, icon: Boxes, action: stockAction, indicator: stockIndicator },
     fanMetric,
+    {
+      label: 'To collect',
+      description: 'Money customers still owe on sales invoices',
+      value: formatPKR(collectionTotals.total, true),
+      note: `${collectionTotals.count} ${collectionTotals.count === 1 ? 'invoice' : 'invoices'} · ${collectionTotals.customers} ${collectionTotals.customers === 1 ? 'customer' : 'customers'}`,
+      icon: Wallet,
+      action: () => openCollections(collectionTotals.overdueCount ? 'overdue' : undefined),
+      indicator: collectionTotals.overdueCount
+        ? { label: `${collectionTotals.overdueCount} overdue · ${formatPKR(collectionTotals.overdue, true)}`, tone: 'negative', icon: TriangleAlert }
+        : { label: 'Nothing overdue', tone: 'positive', icon: Check },
+    },
   ] : [
     fanMetric,
     { label: 'Stock movements', description: 'Stock entries in this period', value: formatQty(movements.length), note: 'Current stock levels', icon: Boxes, action: stockAction, indicator: stockIndicator },
@@ -240,12 +248,13 @@ export function DashboardView() {
       </header>
 
       <section aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)',
-        permissions.canViewAccountsCogs ? 'xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)]' : 'max-w-2xl')}>
+        permissions.canViewAccountsCogs ? 'xl:grid-cols-5' : 'max-w-2xl')}>
         {metrics.map((metric, index) => (
           <button key={metric.label} type="button" onClick={metric.action} style={{ ['--stagger' as string]: index }}
             className={cn('group relative flex min-w-0 flex-col p-3.5 text-left transition-colors hover:bg-surface-2 sm:min-h-[9.5rem] sm:p-5',
               animateFigures && 'erp-metric',
               index % 2 === 1 && 'border-l border-line',
+              index === metrics.length - 1 && index % 2 === 0 && 'col-span-2 xl:col-span-1',
               index > 1 && 'border-t border-line xl:border-t-0',
               index > 0 && 'xl:border-l')}>
             <span className="flex w-full items-center justify-between gap-2">
@@ -270,42 +279,6 @@ export function DashboardView() {
             <span className="sr-only">{metric.description}</span>
           </button>
         ))}
-        {permissions.canViewAccountsCogs && <div style={{ ['--stagger' as string]: metrics.length }}
-          className={cn('col-span-2 flex min-w-0 flex-col border-t border-line xl:col-span-1 xl:border-l xl:border-t-0', animateFigures && 'erp-metric')}>
-          <button type="button" onClick={() => openCollections()} className="group flex min-w-0 flex-col p-3.5 pb-2 text-left transition-colors hover:bg-surface-2 sm:p-5 sm:pb-3">
-            <span className="flex w-full items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-fg-2">
-                <Wallet className="size-4 shrink-0 text-fg-3" aria-hidden="true" />
-                <span className="truncate">To collect</span>
-              </span>
-              <ArrowRight className="size-3.5 shrink-0 -translate-x-1 text-fg-4 opacity-0 transition-[opacity,translate,color] duration-200 ease-(--ease-out-quint) group-hover:translate-x-0 group-hover:text-accent-ink group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
-            </span>
-            <span className="mt-3 overflow-hidden text-[20px] font-semibold leading-7 tracking-[-0.03em] tabular-nums sm:mt-4 sm:text-[28px] sm:leading-8">
-              <span className={animateFigures ? 'erp-value-roll' : undefined} key={collectionTotals.total}>{formatPKR(collectionTotals.total, true)}</span>
-            </span>
-            <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-3">
-              <span className={`inline-flex h-5 items-center gap-1 rounded-md px-1.5 font-medium tabular-nums ${indicatorColors[collectionTotals.overdueCount ? 'negative' : 'positive']}`}>
-                {collectionTotals.overdueCount ? <TriangleAlert className="size-3 shrink-0" aria-hidden="true" /> : <Check className="size-3 shrink-0" aria-hidden="true" />}
-                {collectionTotals.overdueCount ? `${collectionTotals.overdueCount} overdue · ${formatPKR(collectionTotals.overdue, true)}` : 'Nothing overdue'}
-              </span>
-              <span className="tabular-nums">{collectionTotals.count} {collectionTotals.count === 1 ? 'invoice' : 'invoices'} · {collectionTotals.customers} {collectionTotals.customers === 1 ? 'customer' : 'customers'}</span>
-            </span>
-            <span className="sr-only">Money customers still owe on sales invoices</span>
-          </button>
-          {overdueCollections.length > 0 && <ul aria-label="Overdue payments" className="border-t border-line px-1.5 py-1.5 sm:px-2.5">
-            {overdueCollections.slice(0, 3).map(row => <li key={row.id}>
-              <button type="button" onClick={() => setCollectionDetail(row.id)}
-                className="group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-danger-soft/60">
-                <span className="size-1.5 shrink-0 self-start mt-1.5 rounded-full bg-danger" aria-hidden="true" />
-                <span className="min-w-0 flex-1"><span className="block truncate font-medium text-fg">{data.dealers.find(dealer => dealer.id === row.customerId)?.name ?? 'Unknown customer'}</span>
-                  <span className="block truncate text-fg-3">{collectionStatusLabel(row)}</span></span>
-                <span className="shrink-0 font-semibold tabular-nums text-danger">{formatPKR(row.balance, true)}</span>
-              </button>
-            </li>)}
-            {overdueCollections.length > 3 && <li><button type="button" onClick={() => openCollections('overdue')}
-              className="w-full rounded-md px-2 py-1 text-left text-xs font-medium text-accent-ink hover:bg-surface-2">See all {overdueCollections.length} overdue</button></li>}
-          </ul>}
-        </div>}
       </section>
 
 
@@ -367,7 +340,6 @@ export function DashboardView() {
         </section>
       </div>
 
-      {collectionDetail && <CollectionDetail rowId={collectionDetail} onClose={() => setCollectionDetail(null)} />}
     </div>
   );
 }

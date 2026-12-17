@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Banknote, Check, Copy, Phone, Printer, Send, TriangleAlert, WhatsApp } from '@/components/ui/icons';
-import { Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
@@ -25,13 +25,13 @@ const statusTone: Record<CollectionRow['status'], string> = {
 };
 
 /** One amount still to collect: the sale behind it, what came in so far, and a WhatsApp reminder ready to send. */
-export function CollectionDetail({ rowId, onClose }: { rowId: string; onClose: () => void }) {
+export function CollectionDetail({ rowId, onClose, startWithWhatsApp = false }: { rowId: string; onClose: () => void; startWithWhatsApp?: boolean }) {
   const { data } = useErp();
   const today = factoryDate();
   const rows = pendingCollections(data, today);
   const row = rows.find(entry => entry.id === rowId);
   const [child, setChild] = useState<'pay' | 'print' | null>(null);
-  const [whatsapp, setWhatsapp] = useState(false);
+  const [whatsapp, setWhatsapp] = useState(startWithWhatsApp);
   const company = data.factoryDetails ?? DEFAULT_FACTORY_DETAILS;
 
   if (!row) return <Modal open onClose={onClose} title="Payment collected" maxWidth="max-w-md">
@@ -59,11 +59,11 @@ export function CollectionDetail({ rowId, onClose }: { rowId: string; onClose: (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setWhatsapp(open => !open)} aria-expanded={whatsapp} aria-controls="collection-whatsapp"
-          className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#1f8f4e] px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#187a42] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f4e]">
-          <WhatsApp className="size-4" aria-hidden="true" /> WhatsApp reminder
+          className={cn(secondaryBtnClass, '[&_svg]:text-[#25a35a]', whatsapp && 'border-line-strong bg-surface-2')}>
+          <WhatsApp aria-hidden="true" /> WhatsApp reminder
         </button>
-        <button type="button" className={secondaryBtnClass} onClick={() => setChild('pay')}><Banknote className="size-4" aria-hidden="true" /> Record payment</button>
-        {invoice && <button type="button" className={secondaryBtnClass} onClick={() => setChild('print')}><Printer className="size-4" aria-hidden="true" /> View invoice</button>}
+        <button type="button" className={secondaryBtnClass} onClick={() => setChild('pay')}><Banknote aria-hidden="true" /> Record payment</button>
+        {invoice && <button type="button" className={secondaryBtnClass} onClick={() => setChild('print')}><Printer aria-hidden="true" /> View invoice</button>}
       </div>
 
       {whatsapp && <WhatsAppPanel key={row.id} phone={dealer?.phone ?? ''}
@@ -169,7 +169,7 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
     <span aria-live="polite">{copied === what ? 'Copied' : label}</span>
   </button>;
 
-  return <section id="collection-whatsapp" aria-label="WhatsApp reminder" className="space-y-3 rounded-xl border border-[#1f8f4e]/30 bg-[#1f8f4e]/[0.05] p-4">
+  return <section id="collection-whatsapp" aria-label="WhatsApp reminder" className="space-y-3 rounded-xl border border-line bg-surface-2/60 p-4">
     <div>
       <label htmlFor="whatsapp-number" className="text-xs font-medium text-fg-2">Customer WhatsApp number</label>
       <div className="mt-1 flex gap-2">
@@ -198,9 +198,8 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       {copyButton('message', 'Copy message')}
-      <a href={link} target="_blank" rel="noopener noreferrer"
-        className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#1f8f4e] px-4 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#187a42] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f4e]">
-        <Send className="size-4" aria-hidden="true" /> Send on WhatsApp
+      <a href={link} target="_blank" rel="noopener noreferrer" className={primaryBtnClass}>
+        <Send aria-hidden="true" /> Send on WhatsApp
       </a>
     </div>
     <p className="text-xs text-fg-3">Opens WhatsApp Desktop or WhatsApp Web with this message typed in. Press send there.</p>
