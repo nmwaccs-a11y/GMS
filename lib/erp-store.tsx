@@ -24,10 +24,10 @@ import { adjustProductionRate } from './cost-adjustments';
 import { reversePosting, type ReversalInput } from './posting-reversals';
 import { postSupplierPayment } from './party-ledger';
 import { postCustomerRefund, postCustomerPayment, type CustomerPaymentInput } from './customer-payments';
-import type { DashboardRange } from './dashboard-data';
+import { monthRange, type DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
-import { REPORT_PERIODS } from './erp-periods';
+import { periodContaining } from './erp-periods';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
@@ -246,8 +246,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   // A signed-in staff member always works as the role the owner gave them; the switcher is demo-only.
   const role = auth.profile?.role ?? demoRole;
   const setRole = useCallback((next: UserRole) => { if (!auth.enabled) setDemoRole(next); }, [auth.enabled]);
-  const [period, setPeriod] = useState<PeriodId>('nov_2026');
-  const [dashboardRange, setDashboardRange] = useState<DashboardRange>(REPORT_PERIODS.nov_2026);
+  const [period, setPeriod] = useState<PeriodId>(() => periodContaining(factoryDate()));
+  const [dashboardRange, setDashboardRange] = useState<DashboardRange>(() => monthRange(factoryDate().slice(0, 7)));
   const [darkMode, setDarkMode] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);

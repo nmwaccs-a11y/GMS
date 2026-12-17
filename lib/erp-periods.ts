@@ -10,3 +10,10 @@ export function recordsInPeriod<T extends { date: string }>(records: T[], period
   const { start, end } = REPORT_PERIODS[period];
   return records.filter(({ date }) => date >= start && date <= end);
 }
+
+/** The first fixed reporting period that contains `today`, so Finance opens on the current figures. */
+export function periodContaining(today: string): PeriodId {
+  const match = (Object.entries(REPORT_PERIODS) as [PeriodId, { start: string; end: string }][])
+    .find(([, range]) => today >= range.start && today <= range.end);
+  return match?.[0] ?? 'fy_2026_27';
+}

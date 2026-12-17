@@ -111,7 +111,7 @@ export const REPORT_CATEGORIES: ReportCategory[] = [
 /* Helpers                                                              */
 /* ------------------------------------------------------------------ */
 
-const r2 = (value: number) => Math.round(value * 100) / 100;
+const r2 = (value: number) => Math.round(value * 100) / 100 || 0;
 const r1 = (value: number) => Math.round(value * 10) / 10;
 const sum = (values: number[]) => r2(values.reduce((total, value) => total + value, 0));
 const pct = (part: number, whole: number) => (whole ? r1(part / whole * 100) : 0);
