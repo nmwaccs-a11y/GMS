@@ -1,8 +1,8 @@
 import { requireOpenDate } from './accounting-controls';
 import { receiptCostTerms } from './cost-adjustments';
-import { checkStockDate, costIn, paise, valueMovement } from './inventory-cost';
+import { allocateCost, allocatePaise, checkStockDate, costIn, costTotal, itemCost, paise, valueMovement } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
-import type { BaseUnit, GoodsReceipt, JournalLine, ManualReturnReference, OrderLineReference, PurchaseOrder, StockMovement } from './erp-types';
+import type { BaseUnit, CatalogItem, GoodsReceipt, JournalLine, ManualReturnReference, OrderLineReference, PurchaseOrder, StockMovement } from './erp-types';
 import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, stockAsset, validQuantity } from './item-master';
 import { postReturnLines, validateManualReturn } from './return-notes';
 
@@ -83,6 +83,24 @@ export function receiptBillingDetails(data: ErpSeedData, receipt: GoodsReceipt) 
 
 export function purchaseReturnCredit(receipt: GoodsReceipt, returned: ReturnType<typeof receiptReturns>, quantity: number) {
   return round(round((returned.quantity + quantity) * receipt.unitPrice) - returned.credit);
+}
+
+/**
+ * Returned goods leave stock at what that receipt cost (bill rate plus its share of freight),
+ * not at the item's running average, so the units still on hand keep the cost of the
+ * other purchases. Freight shares are allocated cumulatively so repeated partial
+ * returns never drift by a paisa. The value is capped at the stock value on hand, and
+ * returning the last units takes the whole remaining value.
+ */
+export function returnedReceiptCost(item: CatalogItem, receipt: GoodsReceipt, terms: { rate: number; landedCost: number },
+  alreadyReturned: number, quantity: number) {
+  const stock = itemCost(item);
+  const available = costTotal(stock);
+  if (quantity >= item.onHand) return stock;
+  const freight = paise(terms.landedCost);
+  const freightShare = allocatePaise(freight, alreadyReturned + quantity, receipt.receivedQty) - allocatePaise(freight, alreadyReturned, receipt.receivedQty);
+  const target = Math.min(available, Math.max(0, paise(terms.rate * quantity) + freightShare));
+  return allocateCost(stock, target, available);
 }
 
 export function documentNumber(prefix: string, date: string, existing: string[]) {
@@ -374,9 +392,10 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
   if (action.quantity > availableStock(item)) throw new Error('There is not enough stock to return this quantity.');
 
   const reference = returnReference ?? documentNumber('DN', date, (data.purchaseReturns ?? []).map((entry) => entry.number));
-  const credit = purchaseReturnCredit({ ...receipt, unitPrice: receiptCostTerms(data, receipt.id).rate }, returned, action.quantity);
+  const terms = receiptCostTerms(data, receipt.id);
+  const credit = purchaseReturnCredit({ ...receipt, unitPrice: terms.rate }, returned, action.quantity);
   checkStockDate(data, date, [item.id]);
-  const valuation = valueMovement(item, 'out', action.quantity);
+  const valuation = valueMovement(item, 'out', action.quantity, returnedReceiptCost(item, receipt, terms, returned.quantity, action.quantity));
   const value = valuation.fields.totalValue;
   const variance = round(value - credit);
   const lines: JournalLine[] = [
@@ -398,7 +417,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     items: data.items.map((entry) => entry.id === item.id ? valuation.next : entry),
     stockMovements: [{
       id: 'mv-' + id, date, itemId: item.id, direction: 'out', unit: item.baseUnit, quantity: action.quantity,
-      ...valuation.fields, sourceType: 'purchase_return', sourceRef: reference, notes: receipt.grnNumber + ' · ' + action.reason.trim(),
+      ...valuation.fields, ...(action.quantity < item.onHand ? { receiptCosted: true as const } : {}), sourceType: 'purchase_return', sourceRef: reference, notes: receipt.grnNumber + ' · ' + action.reason.trim(),
     }, ...data.stockMovements],
     ...postJournal(reference, 'Purchase return against ' + receipt.grnNumber, lines),
   } };

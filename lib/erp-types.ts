@@ -299,6 +299,8 @@ export interface StockMovement {
   cost?: InventoryCost;
   costSourceMovementId?: string;
   reversesMovementId?: string;
+  /** Valued at its own receipt's cost (a purchase return), not at the running average. */
+  receiptCosted?: true;
 }
 
 export type ProductionStatus = 'draft' | 'pending_approval' | 'posted' | 'reversed';

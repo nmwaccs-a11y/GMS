@@ -134,6 +134,8 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
         correction = addCost(total, applied.correction, -1);
         returned.set(linkedId, { quantity, correction: total });
       }
+    } else if (move.receiptCosted) {
+      // A purchase return left at its own receipt's cost, so repricing other stock does not move it.
     } else if (!move.reversesMovementId && move.direction === 'out' && !empty(pool)) {
       if (!move.stockBefore || !move.stockAfter || !move.cost) throw new Error('The affected issue ' + move.sourceRef + ' has incomplete valuation history.');
       const before = addCost(move.stockBefore.cost, previous.get(move.id) ?? zeroCost());
