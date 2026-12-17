@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBlankLedger, createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { partyReconciliation } from './party-ledger';
+import { applyCashbookEntry } from './finance-registers';
 import { cancelParchi, createParchi, parchiOutstanding, parchiReminders, parchiReport, parchiStatus, reverseParchiSettlement, settleParchi } from './parchi';
 
 const today = '2026-12-07';
+
+/** Owner capital paid into a cash or bank account, so later payments have money to come from. */
+const withCapital = (data: ErpSeedData, cashCode: string, amount: number, on = '2026-12-01') =>
+  applyCashbookEntry(data, { kind: 'receipt', date: on, amount, cashCode, offsetCode: '3010', memo: 'Owner capital' }, 'capital-' + cashCode + '-' + data.journalEntries.length, on);
 
 function book(): ErpSeedData {
   const seed = createInitialSeedData();
@@ -56,15 +61,17 @@ test('an issued parchi to a supplier pays money out and lowers what we owe', () 
   const supplier = data.suppliers[0];
   data = createParchi(data, { direction: 'issued', partyType: 'supplier', partyId: supplier.id, amount: 25000,
     issueDate: '2026-12-02', dueDate: '2026-12-05' }, 'p2', 'owner_admin', today).data;
+  assert.throws(() => settleParchi(data, { parchiId: 'p2', amount: 10000, date: today, method: 'Cash' }, 's4', 'owner_admin', today), /Cash in Hand .* has PKR 0 left to spend/);
+  data = withCapital(data, '1010', 10000);
   data = settleParchi(data, { parchiId: 'p2', amount: 10000, date: today, method: 'Cash' }, 's4', 'owner_admin', today).data;
   assert.equal(data.suppliers.find(row => row.id === supplier.id)!.payableBalance, -10000);
-  assert.equal(cash(data), -10000);
+  assert.equal(cash(data), 0);
   assert.equal(partyReconciliation(data, 'ap', today).difference, 0);
 
   data = reverseParchiSettlement(data, { parchiId: 'p2', settlementId: 's4', reason: 'Cheque bounced' }, 'r1', 'owner_admin', today).data;
   assert.equal(parchiOutstanding(data.parchis![0]), 25000);
   assert.equal(data.suppliers.find(row => row.id === supplier.id)!.payableBalance, 0);
-  assert.equal(cash(data), 0);
+  assert.equal(cash(data), 10000);
   balanced(data);
   assert.equal(partyReconciliation(data, 'ap', today).difference, 0);
   data = cancelParchi(data, { parchiId: 'p2', reason: 'Replaced' }, 'owner_admin', today);

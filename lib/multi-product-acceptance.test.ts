@@ -16,6 +16,7 @@ import { buildEmployee, productionCrews } from './employee-records';
 import { createBlankLedger, type ErpSeedData } from './erp-seed';
 import type { BomRevision, ProductionRun } from './erp-types';
 import { paise } from './inventory-cost';
+import { applyCashbookEntry } from './finance-registers';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomReleaseIssue, buildConsumption, effectiveBom } from './manufacturing-boms';
 import { applyPieceRate, batchPieceRate } from './piece-rates';
@@ -199,10 +200,15 @@ test('multi-product month: washing machines, heaters and madhanis from setup to 
   assert.equal(sum(payroll.map(entry => entry.grossEarnings)), 8750);
   const payActor = { at: '2026-11-05T12:00:00Z', role: owner, today, id: 'theka' };
   data = applyThekaAction(data, { type: 'approve', payDate: '2026-11-05', lineIds: payroll.map(entry => entry.id) }, payActor);
+  // No cash has come in yet, so the payout is refused until the owner puts money in.
+  assert.throws(() => applyThekaAction(data, { type: 'pay', payDate: '2026-11-05', lineId: payroll[0].id, method: 'Cash', date: '2026-11-05' }, { ...payActor, id: 'theka-early' }),
+    /Cash in Hand.*PKR 0 left to spend on 2026-11-05/);
+  data = applyCashbookEntry(data, { kind: 'receipt', date: '2026-11-05', amount: 10000, cashCode: '1010', offsetCode: '3010', memo: 'Owner capital for payroll' }, 'capital', today);
   for (const [index, entry] of payroll.entries()) {
     data = applyThekaAction(data, { type: 'pay', payDate: '2026-11-05', lineId: entry.id, method: 'Cash', date: '2026-11-05' }, { ...payActor, id: 'theka-' + index });
   }
   assert.equal(balance(data, '2110'), 0);
+  assert.equal(balance(data, '1010'), 10000 - 8750);
   assertBooksIntegrity(data, 'theka paid', today);
 
   // ── 8. Sales, a return and a receipt ────────────────────────────────────

@@ -5,8 +5,13 @@ import { postCustomerPayment } from './customer-payments';
 import { agedBalances, openingBalanceDue, partyActivity, partyReconciliation, postSupplierPayment } from './party-ledger';
 import { changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, partyFieldError, partyOpening, postPartyOpening } from './party-master';
 import { nextItemSku } from './item-master';
+import { applyCashbookEntry } from './finance-registers';
 
 const today = '2026-12-07';
+
+/** Owner capital paid into a cash or bank account, so later payments have money to come from. */
+const withCapital = (data: ErpSeedData, cashCode: string, amount: number, on = '2026-11-01') =>
+  applyCashbookEntry(data, { kind: 'receipt', date: on, amount, cashCode, offsetCode: '3010', memo: 'Owner capital' }, 'capital-' + cashCode + '-' + data.journalEntries.length, on);
 
 function book(): ErpSeedData {
   const seed = createInitialSeedData();
@@ -81,6 +86,8 @@ test('supplier opening balances post to payables both ways and can be paid like 
 
   const opening = data.partyOpenings!.find(row => row.partyId === owed.id)!;
   assert.throws(() => postSupplierPayment(data, { invoiceId: opening.id, amount: 130000, method: 'Bank Transfer', date: today }, 'p0', 'owner_admin'));
+  assert.throws(() => postSupplierPayment(data, { invoiceId: opening.id, amount: 100000, method: 'Bank Transfer', date: today }, 'p0', 'owner_admin'), /has PKR 0 left to spend/);
+  data = withCapital(data, '1020', 100000);
   data = postSupplierPayment(data, { invoiceId: opening.id, amount: 100000, method: 'Bank Transfer', date: today }, 'p1', 'owner_admin').data;
   assert.equal(openingBalanceDue(data, opening), 20000);
   assert.equal(data.suppliers.find(row => row.id === owed.id)!.payableBalance, 20000);

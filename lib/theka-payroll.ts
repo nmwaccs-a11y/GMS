@@ -1,4 +1,5 @@
 import { batchLaborCost } from './cost-adjustments';
+import { requireFunds } from './cash-controls';
 import { appendJournal, requireOpenDate } from './accounting-controls';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, CrewSplitAllocation, Employee, JournalEntry, JournalLine, ProductionRun, ThekaPayrollLine, UserRole } from './erp-types';
@@ -253,8 +254,8 @@ export function applyThekaAction(data: ErpSeedData, action: ThekaAction, actor: 
   const paid = withLine({ ...data, payments: [payment, ...data.payments] }, {
     ...line, paymentStatus: action.method === 'Cash' ? 'paid_cash' : 'paid_bank', paidDate: action.date, paymentRef: voucherNo,
   });
-  return withJournal(paid, id + '-journal', action.date, voucherNo, 'Thursday piecework payout — ' + line.crewName, [
+  return requireFunds(data, withJournal(paid, id + '-journal', action.date, voucherNo, 'Thursday piecework payout — ' + line.crewName, [
     { ...payable, debit: line.netPay, credit: 0 },
     { accountCode: currency.code, accountName: currency.name, debit: 0, credit: line.netPay },
-  ]);
+  ]), action.date);
 }

@@ -240,8 +240,29 @@ Live UI run, against a local copy of the database, from a blank ledger:
 | Sales by product category | Washing machine 90,000 / 35,100 cost; Madhani 48,600 / 31,680; Room heater 30,000 / 20,520; total 168,600 / 87,300 |
 | Stock summary and trial balance | Finished goods 43,550 = 5 × 3,510 + 8 × 1,710 + 7 × 1,760; debits equal credits |
 
-Observation (not new): no payment checks the cash or bank balance first, so the theka payout in this run, with no
-cash put in, left Cash in Hand at −8,750. Supplier payments and expenses behave the same way.
+Observation from this run, since fixed (4g): no payment checked the cash or bank balance first, so the theka payout,
+with no cash put in, left Cash in Hand at −8,750.
+
+## 4g. Cash check (`lib/cash-controls.test.ts`)
+
+Every payment now checks the cash or bank account it draws from: supplier payments, expenses and other payments,
+corrections to them, Thursday theka payouts, parchi payments to suppliers and customer refunds. A payment is refused
+when it would take the account below zero on its date or on any later date, so a backdated payment cannot spend money
+that only arrived later or that a later payment already used. Receipts are never refused, and reversing a receipt
+(a bounced cheque) is still allowed.
+
+| Case | Expected |
+|---|---|
+| Pay 5,000.01 with 5,000 in hand | Refused: "Cash in Hand — Factory Counter has PKR 5,000 left to spend on …. This would take it PKR 0.01 below zero." Paying exactly 5,000 is allowed |
+| Backdate a payment before the money came in | Refused with PKR 0 left on that date |
+| Backdate 500 when 1,000 came in and 800 was paid the next day | Refused: 200 left to spend through the later date |
+| Raise a 600 payment to 1,200 with 1,000 received | Refused: 400 left to spend (the old 600 counts); raising it to 1,000 is allowed |
+| Account already overdrawn by old data | Receipts post; any further payment is refused: "… is already PKR X below zero" |
+| Supplier paid by bank with money only in cash | Refused on the bank account; paying by cash is allowed |
+| Theka payout with no cash (multi-product month) | Refused until owner capital is received into Cash in Hand |
+
+Checked in the app against the phase 4 ledger: an expense from the overdrawn cash account and one larger than the bank
+balance were refused with these messages; after owner capital came in, the same expense posted.
 
 ## 5. Manual checks before going live (on the real site)
 

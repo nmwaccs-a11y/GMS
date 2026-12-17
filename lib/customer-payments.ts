@@ -1,4 +1,5 @@
 import { appendJournal, requireOpenDate } from './accounting-controls';
+import { requireFunds } from './cash-controls';
 import type { CustomerReceipt, CustomerRefund, JournalEntry, UserRole } from './erp-types';
 import type { ErpSeedData } from './erp-seed';
 import { checkDate, documentNumber } from './procurement';
@@ -79,7 +80,7 @@ export function postCustomerRefund(data: ErpSeedData, input: Omit<CustomerRefund
   if (amount > -historical || amount > -paise(invoiceBalance(data, invoice))) throw new Error('The refund exceeds the available invoice credit.');
   const number = documentNumber('RFD', date, (data.customerRefunds ?? []).map(row => row.number));
   const cash = input.method === 'Cash' ? '1010' : '1020';
-  return { reference: number, data: appendJournal({ ...data,
+  return { reference: number, data: requireFunds(data, appendJournal({ ...data,
     customerRefunds: [{ ...input, id, number, date, reason }, ...(data.customerRefunds ?? [])],
     dealers: data.dealers.map(row => row.id === invoice.dealerId ? { ...row, outstandingBalance: (paise(row.outstandingBalance) + amount) / 100 } : row),
   }, { id: 'je-' + id, date, sourceRef: number, relatedRef: invoice.invoiceNumber, dealerId: invoice.dealerId,
@@ -88,5 +89,5 @@ export function postCustomerRefund(data: ErpSeedData, input: Omit<CustomerRefund
       { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: input.amount, credit: 0 },
       { accountCode: cash, accountName: data.accounts.find(row => row.code === cash)?.name ?? cash, debit: 0, credit: input.amount },
     ],
-  }) };
+  }), date) };
 }

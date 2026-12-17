@@ -1,4 +1,5 @@
 import { appendJournal } from './accounting-controls';
+import { requireFunds } from './cash-controls';
 import type { ErpSeedData } from './erp-seed';
 import type { JournalLine, PartyOpening, PaymentVoucher, PurchaseInvoice, SalesInvoice, UserRole } from './erp-types';
 import { paise } from './inventory-cost';
@@ -192,12 +193,12 @@ export function postSupplierPayment(data: ErpSeedData, input: {
   ];
   const voucher: PaymentVoucher = { id, method: input.method, date: input.date, amount: input.amount, voucherNo: reference,
     payeeType: 'supplier', payeeName: supplier.name, linkedRef, reconciled: false };
-  return { reference, data: appendJournal({ ...data, payments: [voucher, ...data.payments],
+  return { reference, data: requireFunds(data, appendJournal({ ...data, payments: [voucher, ...data.payments],
     purchaseInvoices: invoice ? data.purchaseInvoices.map(row => row.id === invoice.id ? { ...row,
       paidAmount: (paise(invoice.paidAmount) + paise(input.amount)) / 100,
       status: supplierInvoiceBalance(data, invoice) === input.amount ? 'paid' : 'partial' } : row) : data.purchaseInvoices,
     suppliers: data.suppliers.map(row => row.id === supplier.id ? { ...row, payableBalance: (paise(row.payableBalance) - paise(input.amount)) / 100 } : row),
   }, { id: 'je-' + id, date: input.date, sourceRef: reference, relatedRef: linkedRef, supplierId: supplier.id,
     description: 'Supplier payment · ' + supplier.name + (opening ? ' · opening balance' : ''), category: 'purchasing', lines,
-    entryNo: documentNumber('JV', input.date, data.journalEntries.map(entry => entry.entryNo)) }) };
+    entryNo: documentNumber('JV', input.date, data.journalEntries.map(entry => entry.entryNo)) }), input.date) };
 }

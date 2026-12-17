@@ -1,4 +1,5 @@
 import { appendJournal, requireOpenDate } from './accounting-controls';
+import { requireFunds } from './cash-controls';
 import type { ErpSeedData } from './erp-seed';
 import type { JournalLine, Parchi, ParchiSettlement, UserRole } from './erp-types';
 import { paise } from './inventory-cost';
@@ -136,6 +137,7 @@ export function settleParchi(data: ErpSeedData, input: SettlementInput, id: stri
     ...(parchi.partyType === 'customer' ? { dealerId: parchi.partyId } : { supplierId: parchi.partyId }),
     description: (into ? 'Parchi settlement received from ' : 'Parchi settlement paid to ') + party.name + ' · ' + parchi.number + ' (' + input.method + ')',
   });
+  if (!into) next = requireFunds(data, next, input.date);
   const remaining = money(outstanding - input.amount);
   return { reference: number, remaining, data: next };
 }

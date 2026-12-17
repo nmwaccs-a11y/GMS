@@ -19,6 +19,10 @@ import { applyThekaAction, weeklyThekaLines } from './theka-payroll';
 const date = '2026-12-05';
 const actor = { role: 'owner_admin' as const, at: date + 'T12:00:00Z' };
 
+/** Owner capital paid into a cash or bank account, so later payments have money to come from. */
+const withCapital = (data: ErpSeedData, cashCode: string, amount: number, on = '2026-12-01') =>
+  applyCashbookEntry(data, { kind: 'receipt', date: on, amount, cashCode, offsetCode: '3010', memo: 'Owner capital' }, 'capital-' + cashCode + '-' + data.journalEntries.length, on);
+
 function inventoryFixture(): ErpSeedData {
   const seed = createInitialSeedData();
   return { ...createBlankLedger(), items: seed.items.map(item => ({ ...item, onHand: 0, weightedAvgCost: 0 })),
@@ -149,7 +153,7 @@ test('a later payment reversal cannot make an earlier duplicate settlement eligi
 
   const supplierBill = original.purchaseInvoices[0];
   const supplierPayment = { invoiceId: supplierBill.id, amount: supplierBill.totalAmount, method: 'Cash' as const };
-  const supplierPaid = postSupplierPayment(original, { ...supplierPayment, date }, 'supplier-first-settlement', actor.role);
+  const supplierPaid = postSupplierPayment(withCapital(original, '1010', supplierBill.totalAmount), { ...supplierPayment, date }, 'supplier-first-settlement', actor.role);
   const supplierReversed = reversePosting(supplierPaid.data, { kind: 'supplier_payment', reference: supplierPaid.reference, date: later,
     reason: 'Returned supplier transfer' }, 'supplier-payment-reversed', actor.role).data;
   assert.throws(() => postSupplierPayment(supplierReversed, { ...supplierPayment, date: earlier }, 'supplier-duplicate-historic', actor.role), /settlement date precedes/);
@@ -260,7 +264,7 @@ test('profit detail and P&L use the same account classifications and integer amo
 test('party reconciliation exposes missing history and respects the payment cutoff', () => {
   const first = scenario();
   const invoice = first.purchaseInvoices[0];
-  const paid = postSupplierPayment(first, { invoiceId: invoice.id, date: '2026-12-06', method: 'Cash', amount: 25 }, 'reconcile-vendor', actor.role).data;
+  const paid = postSupplierPayment(withCapital(first, '1010', 25), { invoiceId: invoice.id, date: '2026-12-06', method: 'Cash', amount: 25 }, 'reconcile-vendor', actor.role).data;
   assert.deepEqual(partyReconciliation(paid, 'ap', date), { subtotal: 300000, control: 300000, difference: 0, undatedSettlements: 0 });
   assert.equal(partyReconciliation(paid, 'ap', '2026-12-06').subtotal, 299975);
   const missing = { ...paid, purchaseInvoices: [] };
@@ -309,7 +313,7 @@ test('posted selling price corrections change AR and revenue, preserve the origi
 test('supplier payment changes the party statement starting on its own posting date', () => {
   const original = scenario();
   const invoice = original.purchaseInvoices[0];
-  const paid = postSupplierPayment(original, { invoiceId: invoice.id, date: '2026-12-06', method: 'Bank Transfer', amount: 300.35 }, 'supplier-payment', actor.role).data;
+  const paid = postSupplierPayment(withCapital(original, '1020', 300.35), { invoiceId: invoice.id, date: '2026-12-06', method: 'Bank Transfer', amount: 300.35 }, 'supplier-payment', actor.role).data;
   const activity = partyActivity(paid, 'ap').get(invoice.supplierId)!;
   assert.equal(partyStatement(activity, date, date).closing, 300000);
   assert.equal(partyStatement(activity, date, '2026-12-06').closing, 299699.65);

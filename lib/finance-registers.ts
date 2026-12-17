@@ -3,6 +3,7 @@ import type { ErpSeedData } from './erp-seed';
 import type { AccountCategory, AccountHead, JournalEntry, JournalLine, UserRole } from './erp-types';
 import { applyJournalDelta } from './journal-balances';
 import { checkDate, documentNumber } from './procurement';
+import { cashbookKind, requireFunds } from './cash-controls';
 
 export const ACCOUNT_TYPES = ['Asset', 'Liability', 'Equity', 'Revenue', 'COGS', 'Expense'] as const;
 const categoryNames: Record<AccountHead['type'], string> = {
@@ -27,9 +28,7 @@ export function accountCategoryId(account: AccountHead) {
   return account.categoryId ?? 'type-' + account.type;
 }
 
-export function cashbookKind(account: AccountHead) {
-  return account.liquidity ?? (account.code === '1010' ? 'cash' : account.code === '1020' ? 'bank' : undefined);
-}
+export { cashbookKind } from './cash-controls';
 
 export function applyAccountSetup(data: ErpSeedData, input: AccountSetup, id: string): ErpSeedData {
   const name = input.name.trim();
@@ -125,7 +124,8 @@ export function applyCashbookEntry(data: ErpSeedData, input: CashbookInput, id: 
   };
   const expense = { id, voucherNo: sourceRef, date, category: offset.name,
     description: memo, amount, paymentStatus: 'paid' as const };
-  return appendJournal({ ...current, expenses: isExpense ? [expense, ...current.expenses] : current.expenses }, journal);
+  return requireFunds(data, appendJournal({ ...current, expenses: isExpense ? [expense, ...current.expenses] : current.expenses }, journal),
+    existing && existing.date < date ? existing.date : date);
 }
 
 export function cashbookDay(data: ErpSeedData, date: string, codes: string[]) {
