@@ -110,7 +110,7 @@ export function SalesView() {
                             <input
                               type="text"
                               aria-label={`Vehicle for ${dsp.dispatchNumber}`}
-                              placeholder="Vehicle number"
+                              placeholder="Vehicle (optional)"
                               value={veh}
                               onChange={(e) => setVehicleMap((m) => ({ ...m, [dsp.id]: e.target.value }))}
                               className="w-36 rounded-lg bg-surface-2 dark:bg-surface-2 border border-line dark:border-line px-2 py-1 text-xs"
@@ -118,7 +118,7 @@ export function SalesView() {
                             <input
                               type="text"
                               aria-label={`Transport receipt for ${dsp.dispatchNumber}`}
-                              placeholder="Receipt number"
+                              placeholder="Receipt (optional)"
                               value={blt}
                               onChange={(e) => setBiltyMap((m) => ({ ...m, [dsp.id]: e.target.value }))}
                               className="w-28 rounded-lg bg-surface-2 dark:bg-surface-2 border border-line dark:border-line px-2 py-1 text-xs font-mono"
@@ -126,8 +126,8 @@ export function SalesView() {
                           </div>
                         ) : (
                           <div className="text-xs">
-                            <div>{dsp.vehicleNumber}</div>
-                            <div className="font-mono text-[11px] text-fg-4">{dsp.biltyNumber}</div>
+                            <div>{dsp.vehicleNumber && dsp.vehicleNumber !== 'Pending Loading' ? dsp.vehicleNumber : '—'}</div>
+                            <div className="font-mono text-[11px] text-fg-4">{dsp.biltyNumber && dsp.biltyNumber !== 'Pending Gate Pass' ? dsp.biltyNumber : 'No transport receipt'}</div>
                           </div>
                         )}
                       </td>
@@ -174,24 +174,23 @@ export function SalesView() {
                   <input
                     type="text"
                     aria-label="Vehicle number"
-                    placeholder="Vehicle number"
+                    placeholder="Vehicle number (optional)"
                     value={openVehicle}
                     onChange={(e) => setVehicleMap((m) => ({ ...m, [openDispatch.id]: e.target.value }))}
-                    className={cn(inputClass, 'w-40')}
+                    className={cn(inputClass, 'w-48')}
                   />
                   <input
                     type="text"
                     aria-label="Transport receipt number"
-                    placeholder="Transport receipt"
+                    placeholder="Transport receipt (optional)"
                     value={openReceipt}
                     onChange={(e) => setBiltyMap((m) => ({ ...m, [openDispatch.id]: e.target.value }))}
-                    className={cn(inputClass, 'w-40 font-mono')}
+                    className={cn(inputClass, 'w-52 font-mono')}
                   />
                 </div>
                 <button
                   type="button"
                   className={primaryBtnClass}
-                  disabled={!openVehicle.trim() || !openReceipt.trim()}
                   onClick={() => advanceDispatchStatus(openDispatch.id, openVehicle, openReceipt)}
                 >
                   <Truck className="w-3.5 h-3.5" /> Mark dispatched

@@ -59,12 +59,14 @@ export function DispatchNotesModal({ invoice, onClose, footer }: { invoice: Sale
             </button>)}
       </div>
       <p className="text-sm text-fg-3 dark:text-fg-3">
-        {note ? 'Duplicate copy with lower unit prices. The invoice, stock and customer balance are not changed.'
+        {note ? 'Duplicate copy: prints like the original with ' + (note?.method === 'percent' ? note.percent + '% lower' : 'its own') + ' unit prices. The invoice, stock and customer balance are not changed.'
           : 'Original copy with the invoice unit prices.' + (notes.length ? '' : ' Use Duplicate dispatch note to make a copy with lower prices.')}
       </p>
       {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
     </div>} />;
 }
+
+const QUICK_PERCENTS = [5, 10, 15, 20, 25];
 
 function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; onCancel: () => void; onSaved: (id: string) => void }) {
   const { data, saveDuplicateDispatchNote } = useErp();
@@ -72,7 +74,10 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
   const [percent, setPercent] = useState('');
   const [prices, setPrices] = useState(() => invoice.lines.map(line => String(line.unitPrice)));
   const [error, setError] = useState('');
+  const [tried, setTried] = useState(false);
   const items = new Map(data.items.map(item => [item.id, item]));
+  const dealer = data.dealers.find(entry => entry.id === invoice.dealerId);
+  const reference = data.dispatches.find(entry => entry.invoiceNumber === invoice.invoiceNumber)?.dispatchNumber ?? invoice.invoiceNumber;
   const input: DuplicateDispatchInput = method === 'percent'
     ? { invoiceId: invoice.id, method, percent: percent.trim() === '' ? NaN : Number(percent) }
     : { invoiceId: invoice.id, method, unitPrices: prices.map(value => value.trim() === '' ? NaN : Number(value)) };
@@ -80,62 +85,98 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
   let problem = '';
   try { unitPrices = duplicateUnitPrices(invoice, input); } catch (failure) { problem = failure instanceof Error ? failure.message : String(failure); }
   const totals = duplicateTotals(invoice, unitPrices ?? invoice.lines.map(line => line.unitPrice));
+  const saving = unitPrices ? invoice.totalAmount - totals.total : 0;
+  const shownError = error || (tried || (method === 'price' && problem) ? problem : '');
+  const choose = (next: 'percent' | 'price') => { setMethod(next); setError(''); setTried(false); };
 
   function generate() {
-    if (problem) { setError(problem); return; }
+    setTried(true);
+    if (problem) return;
     const result = saveDuplicateDispatchNote(input);
     if ('error' in result) setError(result.error);
     else onSaved(result.id);
   }
 
-  return <Modal open maxWidth="max-w-3xl" title="Duplicate dispatch note" subtitle={invoice.invoiceNumber} onClose={onCancel}
-    footer={<div className="flex flex-wrap justify-end gap-2">
-      <button type="button" className={secondaryBtnClass} onClick={onCancel}>Back</button>
-      <button type="button" className={primaryBtnClass} onClick={generate}>Generate</button>
-    </div>}>
-    <div className="space-y-4">
-      <p className="text-sm text-fg-2 dark:text-fg-2">Print the dispatch note again with lower unit prices. It is saved as a duplicate; the original note, the invoice and the customer balance stay as they are.</p>
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium">Lower the unit prices</legend>
-        <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex items-center gap-2"><input type="radio" name="duplicate-method" checked={method === 'percent'} onChange={() => { setMethod('percent'); setError(''); }} /> By percentage</label>
-          <label className="flex items-center gap-2"><input type="radio" name="duplicate-method" checked={method === 'price'} onChange={() => { setMethod('price'); setError(''); }} /> Enter exact unit prices</label>
-        </div>
-      </fieldset>
-      {method === 'percent' && <label className="block max-w-48 space-y-1 text-sm">
-        <span>Reduce prices by (%)</span>
-        <input className={inputClass} inputMode="decimal" type="number" min="0" max="100" step="any" value={percent} autoFocus
-          onChange={event => { setPercent(event.target.value); setError(''); }} />
-      </label>}
-      <div className="overflow-x-auto rounded-lg border border-line dark:border-line">
-        <table className="w-full text-left text-sm tabular-nums">
-          <thead className="border-b border-line bg-surface-2 text-fg-3 dark:border-line dark:bg-surface dark:text-fg-3">
-            <tr>{['Product', 'Units', 'Original unit price', 'Duplicate unit price', 'Amount'].map(header =>
-              <th key={header} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">{header}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-line dark:divide-line">
-            {invoice.lines.map((line, index) => {
-              const name = items.get(line.itemId)?.name ?? 'Finished product';
-              return <tr key={index}>
-                <td className="px-3 py-2">{name}</td>
-                <td className="px-3 py-2">{formatQty(line.qty)}</td>
-                <td className="px-3 py-2">{money(line.unitPrice)}</td>
-                <td className="px-3 py-2">{method === 'price'
-                  ? <input className={cn(inputClass, 'w-32')} aria-label={'Duplicate unit price for ' + name} inputMode="decimal" type="number" min="0" step="any"
-                      value={prices[index]} onChange={event => { setPrices(prices.map((value, at) => at === index ? event.target.value : value)); setError(''); }} />
-                  : unitPrices ? money(unitPrices[index]) : '—'}</td>
-                <td className="px-3 py-2">{unitPrices ? money(totals.amounts[index]) : '—'}</td>
-              </tr>;
-            })}
-          </tbody>
-        </table>
+  const methodButton = (id: 'percent' | 'price', label: string, hint: string) =>
+    <button type="button" role="radio" aria-checked={method === id} onClick={() => choose(id)}
+      className={cn('flex-1 rounded-lg px-3 py-2 text-left transition-colors',
+        method === id ? 'bg-white shadow-sm ring-1 ring-line dark:bg-surface dark:ring-line' : 'text-fg-2 hover:text-fg dark:text-fg-3')}>
+      <span className="block text-sm font-medium">{label}</span>
+      <span className="block text-xs text-fg-3 dark:text-fg-3">{hint}</span>
+    </button>;
+
+  return <Modal open maxWidth="max-w-2xl" title="Duplicate dispatch note" subtitle={reference + ' · ' + (dealer?.name ?? invoice.invoiceNumber)} onClose={onCancel}
+    footer={<div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-xs text-fg-3 dark:text-fg-3">Prints exactly like the original note, with these prices.</p>
+      <div className="flex gap-2">
+        <button type="button" className={secondaryBtnClass} onClick={onCancel}>Back</button>
+        <button type="button" className={primaryBtnClass} onClick={generate} disabled={!unitPrices}>
+          <Copy className="size-4" aria-hidden="true" /> Generate duplicate
+        </button>
       </div>
-      <dl className="ml-auto grid max-w-xs grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums">
-        <dt className="text-fg-3 dark:text-fg-3">Original shipment value</dt><dd className="text-right">{money(invoice.totalAmount)}</dd>
-        {totals.discount > 0 && <><dt className="text-fg-3 dark:text-fg-3">Discount</dt><dd className="text-right">{unitPrices ? money(-totals.discount) : '—'}</dd></>}
-        <dt className="font-semibold">Duplicate shipment value</dt><dd className="text-right font-semibold">{unitPrices ? money(totals.total) : '—'}</dd>
+    </div>}>
+    <div className="space-y-5">
+      <div role="radiogroup" aria-label="How to lower the prices" className="flex gap-1 rounded-xl bg-surface-2 p-1 dark:bg-surface-2">
+        {methodButton('percent', 'By percentage', 'Lower every price by the same %')}
+        {methodButton('price', 'Exact unit prices', 'Type the price for each product')}
+      </div>
+
+      {method === 'percent' && <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">Reduce prices by</span>
+          <span className="relative block w-36">
+            <input className={cn(inputClass, 'pr-8 text-base tabular-nums')} inputMode="decimal" type="number" min="0" max="100" step="any" value={percent} autoFocus
+              placeholder="0" onChange={event => { setPercent(event.target.value); setError(''); }} />
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-fg-3">%</span>
+          </span>
+        </label>
+        <div className="flex flex-wrap gap-1.5" aria-label="Quick percentages" role="group">
+          {QUICK_PERCENTS.map(value => <button key={value} type="button" onClick={() => { setPercent(String(value)); setError(''); }}
+            className={cn('rounded-full border px-3 py-1.5 text-sm tabular-nums transition-colors',
+              Number(percent) === value ? 'border-[var(--accent-fill)] bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'border-line text-fg-2 hover:bg-surface-2 dark:border-line dark:text-fg-2')}>
+            {value}%</button>)}
+        </div>
+      </div>}
+
+      <ul className="divide-y divide-line rounded-xl border border-line dark:divide-line dark:border-line">
+        {invoice.lines.map((line, index) => {
+          const item = items.get(line.itemId);
+          const name = item?.name ?? 'Finished product';
+          const price = unitPrices?.[index];
+          const lowered = price !== undefined && price < line.unitPrice;
+          return <li key={index} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+              <p className="text-sm font-medium">{name}</p>
+              <p className="text-xs text-fg-3 dark:text-fg-3">{[item?.sku, formatQty(line.qty) + ' units'].filter(Boolean).join(' · ')}</p>
+            </div>
+            <div className="ml-auto flex items-center gap-3 tabular-nums">
+              <div className="text-right">
+                <p className="text-xs text-fg-3 dark:text-fg-3">Original</p>
+                <p className={cn('text-sm', lowered && 'text-fg-3 line-through dark:text-fg-3')}>{money(line.unitPrice)}</p>
+              </div>
+              <span aria-hidden="true" className="text-fg-4">→</span>
+              <div className="w-36 text-right">
+                <p className="text-xs text-fg-3 dark:text-fg-3">Duplicate</p>
+                {method === 'price'
+                  ? <input className={cn(inputClass, 'mt-0.5 h-8 text-right tabular-nums')} aria-label={'Duplicate unit price for ' + name} inputMode="decimal" type="number" min="0" step="any"
+                      value={prices[index]} onChange={event => { setPrices(prices.map((value, at) => at === index ? event.target.value : value)); setError(''); }} />
+                  : <p className="text-sm font-semibold">{price !== undefined ? money(price) : '—'}</p>}
+              </div>
+            </div>
+            <p className="w-full text-right text-xs text-fg-3 tabular-nums dark:text-fg-3">
+              Amount {price !== undefined ? money(totals.amounts[index]) : '—'}</p>
+          </li>;
+        })}
+      </ul>
+
+      <dl className="grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 bg-surface-2 p-4 tabular-nums dark:bg-surface-2">
+        <div><dt className="text-xs text-fg-3 dark:text-fg-3">Original value</dt><dd className="mt-1 text-sm font-medium">{money(invoice.totalAmount)}</dd></div>
+        <div><dt className="text-xs text-fg-3 dark:text-fg-3">Duplicate value</dt><dd className="mt-1 text-base font-semibold">{unitPrices ? money(totals.total) : '—'}</dd></div>
+        <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-fg-3 dark:text-fg-3">Lower by</dt><dd className="mt-1 text-sm font-medium">
+          {unitPrices && invoice.totalAmount > 0 ? money(saving) + ' (' + Math.round(saving / invoice.totalAmount * 1000) / 10 + '%)' : '—'}</dd></div>
       </dl>
-      {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
+      {totals.discount > 0 && unitPrices && <p className="text-xs text-fg-3 dark:text-fg-3">The invoice discount is lowered in step: {money(totals.discount)} on this copy.</p>}
+      {shownError && <p role="alert" className="text-sm text-[var(--erp-danger)]">{shownError}</p>}
     </div>
   </Modal>;
 }

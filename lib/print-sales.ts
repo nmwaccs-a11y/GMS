@@ -74,7 +74,7 @@ export function salesReturnDocument(data: ErpSeedData, rows: { entry: SalesRetur
   };
 }
 
-/** The dispatch note printed again with the duplicate's lower unit prices, marked as a duplicate. */
+/** The dispatch note printed again with the duplicate's unit prices; on paper it is the same as the original. */
 export function duplicateDispatchDocument(data: ErpSeedData, invoice: SalesInvoice, note: DuplicateDispatchNote): PurchaseDocument {
   const original = salesInvoiceDocument(data, invoice, true);
   const totals = duplicateTotals(invoice, note.unitPrices);
@@ -82,9 +82,6 @@ export function duplicateDispatchDocument(data: ErpSeedData, invoice: SalesInvoi
   if (totals.discount) breakdown.push(field('Discount', money(-totals.discount)));
   return {
     ...original,
-    title: 'Duplicate dispatch note',
-    reference: note.number,
-    details: [field('Original dispatch note', original.reference), ...original.details],
     lines: invoice.lines.map((line, index) => ({ ...printedLine(data, line.itemId, line.qty, note.unitPrices[index] ?? line.unitPrice, totals.amounts[index]),
       detail: line.orderId ? data.salesOrders?.find(order => order.id === line.orderId)?.number : line.externalOrderReference })),
     breakdown,

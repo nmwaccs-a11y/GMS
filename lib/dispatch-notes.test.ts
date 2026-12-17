@@ -15,8 +15,8 @@ const invoice: SalesInvoice = {
 };
 const ledger = () => ({ ...createBlankLedger(), salesInvoices: [invoice] });
 
-test('a percentage lowers every unit price and rounds to paisa', () => {
-  assert.deepEqual(duplicateUnitPrices(invoice, { invoiceId: 'inv-1', method: 'percent', percent: 10 }), [4500, 6599.7]);
+test('a percentage lowers every unit price to whole rupees', () => {
+  assert.deepEqual(duplicateUnitPrices(invoice, { invoiceId: 'inv-1', method: 'percent', percent: 10 }), [4500, 6600]);
   for (const percent of [0, 100, -5, NaN]) assert.throws(() => duplicateUnitPrices(invoice, { invoiceId: 'inv-1', method: 'percent', percent }), /above 0%/);
 });
 
@@ -54,17 +54,20 @@ test('duplicates are numbered, kept apart from the invoice, and synced like any 
   assert.deepEqual(buildLedger(index).duplicateDispatchNotes, both);
 });
 
-test('the duplicate prints as a duplicate with the lower prices and value', () => {
+test('on paper the duplicate is the original dispatch note with the lower prices', () => {
   const data = { ...ledger(), dispatches: [{ id: 'dsp', dispatchNumber: 'DN-0001', invoiceNumber: 'SI-0001', dealerId: 'd1', date: '2026-12-10', vehicleNumber: 'LES-1', biltyNumber: 'B-9', cartons: 14, status: 'dispatched' as const }] };
   const [note] = addDuplicateDispatchNote(data, { invoiceId: 'inv-1', method: 'percent', percent: 50 }, 'a', 'owner_admin', NOW);
   const original = salesInvoiceDocument(data, invoice, true);
   const copy = duplicateDispatchDocument(data, invoice, note);
-  assert.equal(copy.title, 'Duplicate dispatch note');
-  assert.equal(copy.reference, 'DDN-0001');
-  assert.deepEqual(copy.details[0], { label: 'Original dispatch note', value: 'DN-0001' });
+  assert.equal(copy.title, 'Dispatch note');
+  assert.equal(copy.reference, 'DN-0001');
+  assert.deepEqual(copy.details, original.details);
+  assert.deepEqual(copy.note, original.note);
+  assert.doesNotMatch(JSON.stringify(copy), /uplicate|DDN/);
   assert.ok('lines' in copy && 'lines' in original);
   assert.equal(copy.lines[0].rate, 'PKR 2,500');
+  assert.equal(copy.lines[1].rate, 'PKR 3,667');
   assert.equal(original.lines[0].rate, 'PKR 5,000');
-  assert.equal(copy.total.value, 'PKR 39,166');
+  assert.equal(copy.total.value, 'PKR 39,168');
   assert.equal(original.total.value, 'PKR 78,332');
 });

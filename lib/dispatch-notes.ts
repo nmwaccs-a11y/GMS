@@ -36,7 +36,8 @@ export function duplicateUnitPrices(invoice: Pick<SalesInvoice, 'lines'>, input:
   if (input.method === 'percent') {
     const percent = Number(input.percent);
     if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) throw new Error('Enter a reduction above 0% and below 100%.');
-    return invoice.lines.map(line => salesAmount(line.unitPrice * (100 - percent) / 100));
+    // Whole rupees, so the copy reads like a normal price list.
+    return invoice.lines.map(line => Math.round(line.unitPrice * (100 - percent) / 100));
   }
   if (input.unitPrices.length !== invoice.lines.length) throw new Error('Enter a unit price for every product.');
   return input.unitPrices.map((value, index) => {
@@ -52,7 +53,7 @@ export function duplicateUnitPrices(invoice: Pick<SalesInvoice, 'lines'>, input:
 export function duplicateTotals(invoice: Pick<SalesInvoice, 'lines' | 'subtotal' | 'discount'>, unitPrices: number[]) {
   const amounts = invoice.lines.map((line, index) => salesAmount(line.qty * (unitPrices[index] ?? line.unitPrice)));
   const subtotal = salesAmount(amounts.reduce((sum, amount) => sum + amount, 0));
-  const discount = invoice.subtotal > 0 ? Math.min(subtotal, salesAmount(invoice.discount * subtotal / invoice.subtotal)) : 0;
+  const discount = invoice.subtotal > 0 ? Math.min(subtotal, Math.round(invoice.discount * subtotal / invoice.subtotal)) : 0;
   return { amounts, subtotal, discount, total: salesAmount(subtotal - discount) };
 }
 

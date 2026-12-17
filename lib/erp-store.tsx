@@ -1060,10 +1060,13 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       const today = factoryDate();
       const dispatch = data.dispatches.find(entry => entry.id === dispatchId);
       if (!dispatch || dispatch.status === 'delivered' || currentData.current.salesInvoices.some(invoice => invoice.invoiceNumber === dispatch.invoiceNumber && invoice.voidedDate)) return;
-      if (dispatch.status === 'ready_to_ship' && (today < dispatch.date || !vehicleNumber.trim() || !biltyNumber.trim())) {
-        showToast('Dispatch could not be recorded', 'Check the invoice date and enter the vehicle and transport receipt numbers.', 'warning');
+      if (dispatch.status === 'ready_to_ship' && today < dispatch.date) {
+        showToast('Dispatch could not be recorded', 'A shipment cannot leave before its invoice date.', 'warning');
         return;
       }
+      // Vehicle and transport receipt are optional: keep what was typed, and any number recorded earlier.
+      const typedVehicle = vehicleNumber.trim();
+      const typedReceipt = biltyNumber.trim();
       setData((prev) => {
         const target = prev.dispatches.find((d) => d.id === dispatchId);
         if (!target || target.status === 'delivered') return prev;
@@ -1072,14 +1075,16 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           dispatches: prev.dispatches.map((d) =>
-            d.id === dispatchId ? { ...d, status: nextStatus, dispatchedDate: d.dispatchedDate ?? (d.status === 'ready_to_ship' ? today : d.date), vehicleNumber, biltyNumber } : d
+            d.id === dispatchId ? { ...d, status: nextStatus, dispatchedDate: d.dispatchedDate ?? (d.status === 'ready_to_ship' ? today : d.date),
+              vehicleNumber: typedVehicle || (d.vehicleNumber === 'Pending Loading' ? '' : d.vehicleNumber),
+              biltyNumber: typedReceipt || (d.biltyNumber === 'Pending Gate Pass' ? '' : d.biltyNumber) } : d
           ),
           salesInvoices: prev.salesInvoices.map((inv) =>
             inv.invoiceNumber === target.invoiceNumber ? { ...inv, dispatchStatus: nextStatus } : inv
           ),
         };
       });
-      showToast('Dispatch status updated', 'Gate pass and vehicle tracking recorded.');
+      showToast('Dispatch status updated', dispatch.status === 'ready_to_ship' ? 'Marked dispatched.' : 'Marked delivered.');
     },
     [data.dispatches, showToast, setData]
   );
