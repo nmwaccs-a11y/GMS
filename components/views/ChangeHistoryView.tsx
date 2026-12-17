@@ -1,5 +1,7 @@
 'use client';
 
+import { COLLECTION_LABELS, collectionLabel } from '@/lib/live-notice';
+
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown } from '@/components/ui/icons';
 import { Card, PageHeader, secondaryBtnClass } from '@/components/ui/Primitives';
@@ -15,17 +17,6 @@ type Fields = Record<string, unknown>;
 
 const PAGE = 50;
 
-const COLLECTIONS: Record<string, string> = {
-  items: 'Item', boms: 'Recipe', suppliers: 'Supplier', dealers: 'Customer', employees: 'Employee',
-  accounts: 'Account', accountCategories: 'Account category', purchaseOrders: 'Purchase order',
-  goodsReceipts: 'Goods receipt', purchaseInvoices: 'Supplier invoice', purchaseReturns: 'Purchase return',
-  stockMovements: 'Stock movement', productionRuns: 'Production batch', workShifts: 'Shift', attendance: 'Attendance',
-  leaveRequests: 'Leave request', pieceRates: 'Piece rate', thekaLines: 'Theka line', thekaExceptions: 'Theka exception',
-  salesOrders: 'Sales order', salesInvoices: 'Sales invoice', salesReturns: 'Sales return', dispatches: 'Dispatch',
-  customerReceipts: 'Customer receipt', customerRefunds: 'Customer refund', salesPriceNotes: 'Price note',
-  costAdjustments: 'Cost adjustment', expenses: 'Expense', payments: 'Payment', journalEntries: 'Journal entry',
-  parchis: 'Parchi', partyOpenings: 'Opening balance', entryCorrections: 'Entry correction', _settings: 'Setting',
-};
 const SETTING_LABELS: Record<string, string> = {
   factoryDetails: 'Factory details', accountingClosedThrough: 'Accounts closed through', accountingCloses: 'Accounting closes',
   deletedSalesDraftNumbers: 'Deleted sales drafts',
@@ -34,7 +25,7 @@ const ACTIONS = { insert: 'Added', update: 'Edited', delete: 'Deleted' } as cons
 const NAME_FIELDS = ['number', 'invoiceNumber', 'poNumber', 'grnNumber', 'receiptNumber', 'dispatchNumber', 'voucherNo',
   'entryNo', 'batchNumber', 'code', 'sku', 'name'];
 
-const labelOf = (collection: string) => COLLECTIONS[collection] ?? collection.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
+const labelOf = collectionLabel;
 
 function recordName(change: Change) {
   if (change.collection === '_settings') return SETTING_LABELS[change.record_key] ?? change.record_key;
@@ -102,7 +93,7 @@ export function ChangeHistoryView() {
       <div className="flex flex-wrap gap-2">
         <SearchableDropdown aria-label="Record type" className="w-56" value={collection}
           onChange={value => { setRows(null); setCollection(value); }}
-          options={[{ value: 'all', label: 'All record types' }, ...Object.entries(COLLECTIONS).map(([value, label]) => ({ value, label }))
+          options={[{ value: 'all', label: 'All record types' }, ...Object.entries(COLLECTION_LABELS).map(([value, label]) => ({ value, label }))
             .sort((a, b) => a.label.localeCompare(b.label))]} />
         <SearchableDropdown aria-label="Change type" className="w-40" value={action}
           onChange={value => { setRows(null); setAction(value); }}

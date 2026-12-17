@@ -36,7 +36,7 @@ const navigation = ERP_NAVIGATION;
 const salesTabs = new Set<SubPageId>(['sales_orders', 'sales_invoices', 'sales_returns', 'finished_goods_to_customers']);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, sharedLedger, darkMode, toggleDarkMode, setWalkthroughOpen, toast, dismissToast } = useErp();
+  const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, liveStatus, sharedLedger, darkMode, toggleDarkMode, setWalkthroughOpen, toast, dismissToast } = useErp();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsedGroup, setCollapsedGroup] = useState<NavSectionId | null>(null);
@@ -400,7 +400,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </div>
-          {sharedLedger && <SyncBadge status={syncStatus} />}
+          {sharedLedger && <SyncBadge status={syncStatus} live={liveStatus} />}
           {auth.enabled ? <UserMenu name={currentUser.name} title={currentUser.title} initials={currentUser.initials}
             email={auth.profile?.email ?? ''} onOpen={() => setPanel(null)} onSignOut={auth.signOut}
             onManageTeam={role === 'owner_admin' ? () => openPage('settings', 'users_roles') : undefined} />
@@ -490,14 +490,18 @@ function UserMenu({ name, title, initials, email, onOpen, onSignOut, onManageTea
   );
 }
 
-function SyncBadge({ status }: { status: 'loading' | 'saved' | 'saving' | 'offline' }) {
-  const label = status === 'offline' ? 'Offline, retrying' : status === 'saving' || status === 'loading' ? 'Saving…' : 'All changes saved';
+function SyncBadge({ status, live }: { status: 'loading' | 'saved' | 'saving' | 'offline'; live: 'connecting' | 'live' | 'down' }) {
+  const saved = status === 'saved';
+  const label = status === 'offline' ? 'Offline, retrying' : !saved ? 'Saving…' : live === 'live' ? 'Live' : 'Saved · reconnecting';
+  const title = status === 'offline' ? 'Changes are kept and saved when the connection returns.'
+    : live === 'live' ? 'All changes saved. Changes other people make appear here as soon as they save.'
+    : 'All changes saved. Reconnecting for live updates; meanwhile this page checks for changes every few seconds.';
   return (
-    <span role="status" title={status === 'offline' ? 'Changes are kept and saved when the connection returns.' : 'Saved to the shared database'}
+    <span role="status" title={title}
       className={cn('hidden shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs sm:inline-flex',
         status === 'offline' ? 'bg-warning-soft text-warning' : 'text-fg-3')}>
-      {status === 'saved'
-        ? <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+      {saved
+        ? <span aria-hidden="true" className={cn('size-1.5 rounded-full', live === 'live' ? 'bg-success' : 'bg-warning')} />
         : <Spinner className={cn('size-3.5', status === 'offline' ? 'text-warning' : 'text-accent')} />}
       {label}
     </span>

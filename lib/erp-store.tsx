@@ -3,7 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ERP_NAVIGATION, sectionForPage } from '@/components/shell/nav-config';
 import { useAuth } from './auth';
-import { LiveLedger, type SyncStatus } from './erp-live';
+import { LiveLedger, type LiveStatus, type SyncStatus } from './erp-live';
+import { remoteChangeNotice } from './live-notice';
 import { AppSkeleton } from '@/components/ui/Loading';
 import {
   getRolePermissions,
@@ -117,6 +118,8 @@ interface ErpContextValue {
   hasClearedLedgerBackup: boolean;
   /** 'saved' once every change is in Supabase; always 'saved' in local demo mode. */
   syncStatus: SyncStatus;
+  /** Whether other users' saves arrive here the moment they happen (shared ledger only). */
+  liveStatus: LiveStatus;
   /** True when the ledger is shared through Supabase rather than kept in this browser. */
   sharedLedger: boolean;
   /** Owner only: copies the ledger kept in this browser (before sign-in existed) into Supabase. */
@@ -188,6 +191,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const live = useRef<LiveLedger | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(auth.enabled ? 'loading' : 'saved');
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>('connecting');
   const [ledgerReady, setLedgerReady] = useState(!auth.enabled);
   const setData = useCallback((update: React.SetStateAction<ErpSeedData>, archive?: 'save' | 'restore') => {
     if (live.current) {
@@ -283,6 +287,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       },
       status: setSyncStatus,
       warn: (title, detail) => setToast({ id: `sync-${Date.now()}`, title, detail, tone: 'warning' }),
+      live: setLiveStatus,
+      remote: change => setToast({ id: `remote-${Date.now()}`, ...remoteChangeNotice(change), tone: 'info' }),
     });
     live.current = ledger;
     try {
@@ -1157,6 +1163,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         dismissToast: () => setToast(null),
         resetDemoData,
         syncStatus,
+        liveStatus,
         sharedLedger: auth.enabled,
         importBrowserLedger,
         browserLedgerAvailable,
