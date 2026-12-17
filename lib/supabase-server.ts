@@ -32,6 +32,18 @@ export async function requireOwner(request: Request) {
   return { admin, userId: user.id };
 }
 
+/** Resolves the caller from their access token and requires an active staff member with one of the roles. */
+export async function requireRole(request: Request, roles: UserRole[], refusal: string) {
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) throw new HttpError(401, 'Sign in again.');
+  const admin = adminClient();
+  const { data: { user } } = await admin.auth.getUser(token);
+  if (!user) throw new HttpError(401, 'Sign in again.');
+  const { data: staff } = await admin.from('staff').select('role, active').eq('user_id', user.id).maybeSingle();
+  if (!staff?.active || !roles.includes(staff.role as UserRole)) throw new HttpError(403, refusal);
+  return { userId: user.id };
+}
+
 export function cleanEmail(value: unknown) {
   const email = String(value ?? '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) throw new HttpError(400, 'Enter a valid email address.');
