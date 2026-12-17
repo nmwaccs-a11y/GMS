@@ -466,7 +466,9 @@ function openSalesOrders(ctx: ReportContext): ReportResult {
 }
 
 function dispatchReport(ctx: ReportContext): ReportResult {
-  const rows = ctx.data.dispatches.filter(entry => within(entry.date, ctx)).map(entry => ({ id: entry.id, values: {
+  // A voided invoice never leaves the factory, so its shipment is not part of the dispatch picture.
+  const voided = new Set(ctx.data.salesInvoices.filter(invoice => invoice.voidedDate).map(invoice => invoice.invoiceNumber));
+  const rows = ctx.data.dispatches.filter(entry => within(entry.date, ctx) && !voided.has(entry.invoiceNumber)).map(entry => ({ id: entry.id, values: {
     number: entry.dispatchNumber, date: entry.date, invoice: entry.invoiceNumber, customer: dealerName(ctx.data, entry.dealerId),
     vehicle: entry.vehicleNumber || null, bilty: entry.biltyNumber || null, cartons: entry.cartons, status: entry.status,
   } })).sort((a, b) => String(b.values.date).localeCompare(String(a.values.date)));
