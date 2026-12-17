@@ -1,7 +1,9 @@
+import { TERM_LIBRARY, fillEnglish, fillUrdu, libraryUrdu } from './term-library';
+
 /**
  * English to Urdu for price lists. Product words come from a glossary; other words are spelt in Urdu
  * letters by sound; model codes, sizes and abbreviations (AC, PCB) stay in English letters. Sentences
- * are only converted when they are one of the standard terms, whose Urdu is written out in full.
+ * are only converted when they are in the term library (lib/term-library.ts), whose Urdu is written out in full.
  */
 
 const GLOSSARY: Record<string, string> = {
@@ -71,8 +73,8 @@ const PUNCTUATION: Record<string, string> = { '.': '۔', ',': '،', '?': '؟', '
 export function toUrdu(text: string): string {
   if (!text.trim()) return '';
   if (/[\u0600-\u06FF]/.test(text)) return text;
-  const exact = STANDARD_TERMS.find(term => same(term.en, text));
-  if (exact) return exact.ur;
+  const sentence = libraryUrdu(text);
+  if (sentence) return sentence;
   const word = (part: string) => {
     const known = GLOSSARY[part.toLowerCase()];
     if (known) return known;
@@ -87,22 +89,12 @@ export function toUrdu(text: string): string {
   });
 }
 
-const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
+/** Whether `toUrdu` has a full translation of this sentence: it is a term from the term library. */
+export const hasStandardUrdu = (text: string) => Boolean(libraryUrdu(text));
 
-/** Whether `toUrdu` has a full translation of this sentence (rather than a word-by-word spelling). */
-export const hasStandardUrdu = (text: string) => STANDARD_TERMS.some(term => same(term.en, text));
-
-export const STANDARD_TERMS: { en: string; ur: string }[] = [
-  { en: 'All GMS fan motors carry a guarantee of pure copper winding.', ur: 'کمپنی اپنے تمام پنکھوں کی موٹر میں خالص تانبے کی وائنڈنگ کی گارنٹی دیتی ہے۔' },
-  { en: 'The PCB warranty of inverter fans is void if it is damaged by a wrong connection or faulty voltage.', ur: 'غلط کنکشن یا وولٹیج کی خرابی سے انورٹر پنکھے کا PCB خراب ہونے پر وارنٹی ختم ہو جائے گی۔' },
-  { en: 'No fan will be returned or replaced after the warranty period ends.', ur: 'وارنٹی کی مدت ختم ہونے کے بعد کوئی پنکھا واپس یا تبدیل نہیں کیا جائے گا۔' },
-  { en: 'Exhaust fans carry a warranty on the motor only.', ur: 'ایگزاسٹ فین پر صرف موٹر کی وارنٹی ہے۔' },
-  { en: 'For repair, send only the motor. There is no need to send the complete fan.', ur: 'مرمت کے لیے صرف موٹر بھیجیں، مکمل پنکھا بھیجنے کی ضرورت نہیں۔' },
-  { en: 'The warranty does not cover damage from misuse, water or breakage.', ur: 'غلط استعمال، پانی یا ٹوٹ پھوٹ سے ہونے والے نقصان پر وارنٹی لاگو نہیں ہوگی۔' },
-  { en: 'Install the fan only with the rod supplied by the company.', ur: 'پنکھا لگاتے وقت کمپنی کا دیا ہوا راڈ ہی استعمال کریں۔' },
-  { en: 'A smart / Wi-Fi remote is available for Rs 1,000 extra per fan.', ur: 'اسمارٹ / وائی فائی ریموٹ کی سہولت 1000 روپے فی پنکھا اضافی قیمت پر دستیاب ہے۔' },
-  { en: 'Fan prices do not include a dimmer.', ur: 'پنکھے کی قیمت میں ڈمر شامل نہیں ہے۔' },
-  { en: 'No extra discount will be given to any dealer for advertising.', ur: 'اشتہار بازی کی بنیاد پر کسی ڈیلر کو اضافی رعایت نہیں دی جائے گی۔' },
-  { en: "No discount may be given to mosques or religious institutions without the company's written permission.", ur: 'مساجد اور مذہبی اداروں کو کمپنی کی تحریری اجازت کے بغیر رعایت نہ دی جائے۔' },
-  { en: 'These prices take effect immediately and cancel all previous price lists.', ur: 'یہ قیمتیں فوری طور پر نافذ العمل ہیں اور سابقہ تمام پرائس لسٹیں منسوخ تصور ہوں گی۔' },
-];
+/** The 12 terms a new price list starts with, in printing order. */
+const STANDARD_ORDER = ['copper-winding', 'pcb-void', 'after-warranty', 'exhaust-motor', 'send-motor', 'misuse', 'company-rod', 'remote', 'no-dimmer', 'no-ad-discount', 'mosques', 'supersede'];
+export const STANDARD_TERMS: { en: string; ur: string }[] = STANDARD_ORDER.map(id => {
+  const term = TERM_LIBRARY.find(entry => entry.id === id)!;
+  return { en: fillEnglish(term), ur: fillUrdu(term) };
+});

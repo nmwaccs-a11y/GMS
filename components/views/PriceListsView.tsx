@@ -13,6 +13,7 @@ import {
   priceListMissingPrices, priceListRows, priceListTemplate,
   type PriceList, type PriceListInput, type PriceListLanguage, type PriceListRow, type PriceListSection, type PriceListTerm,
 } from '@/lib/price-lists';
+import { TERM_LIBRARY, fillEnglish, fillUrdu, matchTerm } from '@/lib/term-library';
 import { hasStandardUrdu, toUrdu } from '@/lib/urdu-text';
 import { cn } from '@/lib/utils';
 
@@ -58,6 +59,8 @@ function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string
 
 /** What the Urdu PDF prints for the English typed above: converted automatically, nothing to type. */
 const termUrdu = (text: string) => hasStandardUrdu(text) ? toUrdu(text) : '';
+
+const LIBRARY_OPTIONS = TERM_LIBRARY.map(term => ({ value: term.id, label: fillEnglish(term), detail: term.group }));
 
 function withoutKey<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> {
   const copy = { ...value };
@@ -283,6 +286,7 @@ function PricesDialog({ section, commit, onClose }: { section: PriceListSection;
 function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: Commit; onClose: () => void }) {
   const [form, setForm] = useState({ text: term?.text ?? '' });
   const [error, setError] = useState('');
+  const match = matchTerm(form.text);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!form.text.trim()) { setError('Write the term in English.'); return; }
@@ -292,10 +296,18 @@ function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: C
   return <Modal open onClose={onClose} title={term ? 'Edit term' : 'Add term'} subtitle="Printed on the back page of the price list." maxWidth="max-w-2xl"
     footer={<DialogFooter form="price-term" error={error} onClose={onClose} saveLabel={term ? 'Save term' : 'Add term'} />}>
     <form id="price-term" onSubmit={submit} noValidate className="space-y-3.5">
-      <Field label="Term">
-        <textarea autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
+      <Field label="Pick from the term library" hint={TERM_LIBRARY.length + ' terms with ready-written Urdu. You can change the numbers after picking one.'}>
+        <Select aria-label="Pick from the term library" placeholder="Search the term library" searchPlaceholder="Search, for example warranty or delivery"
+          value={match?.term.id ?? ''} options={LIBRARY_OPTIONS} onChange={id => {
+            const picked = TERM_LIBRARY.find(entry => entry.id === id);
+            if (picked) setForm({ text: fillEnglish(picked) });
+          }} />
       </Field>
-      <UrduPreview urdu={termUrdu(form.text)} empty={form.text.trim() ? 'A new sentence like this has no Urdu translation yet, so the Urdu PDF prints it in English.' : undefined} />
+      <Field label="Term">
+        <textarea aria-label="Term" autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
+      </Field>
+      <UrduPreview urdu={match ? fillUrdu(match.term, match.values) : ''}
+        empty={form.text.trim() ? 'This wording is not in the term library, so the Urdu PDF prints it in English. Pick the closest term from the library instead.' : undefined} />
     </form>
   </Modal>;
 }
@@ -539,7 +551,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
               <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-xs font-semibold tabular-nums text-red-700 dark:bg-red-950/50 dark:text-red-300">{index + 1}</span>
               <div className="min-w-0 flex-1 text-[13px]">
                 <p className="text-fg">{term.text}</p>
-                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu translation for this sentence, so the Urdu PDF prints it in English.</p>}
+                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">Not in the term library, so the Urdu PDF prints it in English. Edit it and pick a library term.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">
                 <button type="button" className={iconBtn} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
