@@ -4,11 +4,11 @@ import { createBlankLedger } from './erp-seed';
 import { diffLedger, buildLedger, type RowIndex } from './erp-sync';
 import {
   PRICE_LIST_GEOMETRY, copyPriceListInput, deletePriceListRecord, layoutPriceList, normalizePriceList, priceListColumnHeight,
-  priceListDateLabel, priceListMissingPrices, priceListTemplate, savePriceListRecord, type PriceListInput, type PriceListRow,
+  priceListDateLabel, priceListMissingPrices, priceListTemplate, savePriceListRecord, type PriceListInput, type PriceListRow, type PriceListSection,
 } from './price-lists';
 
 const NOW = '2026-12-17T10:00:00.000Z';
-const section = (rows: number, title = 'جی ایم ایس سیلنگ فین') => ({ id: '', title, subtitle: 'AC 220v',
+const section = (rows: number, title = 'GMS Ceiling Fan'): PriceListSection => ({ id: '', title, subtitle: 'AC 220v',
   rows: Array.from({ length: rows }, (_, i): PriceListRow => ({ id: '', description: 'ماڈل', model: 'GM ' + (1000 + i), size: '56" (1400 MM)', price: 9000 + i })) });
 
 test('the template holds every catalogue product with no prices, the GMS address and the Urdu terms', () => {
@@ -46,10 +46,10 @@ test('saving numbers lists, keeps the number on edit, and refuses duplicate name
 test('normalising trims text, drops blank rows and checks prices', () => {
   const base: PriceListInput = { ...priceListTemplate('2026-12-17'), sections: [section(2)] };
   base.sections[0].rows.push({ id: '', description: '  ', model: '', size: '', price: null });
-  base.sections[0].rows[0].description = '  سپریم   ماڈل ';
+  base.sections[0].rows[0].description = '  Supreme   Model ';
   const clean = normalizePriceList(base);
   assert.equal(clean.sections[0].rows.length, 2);
-  assert.equal(clean.sections[0].rows[0].description, 'سپریم ماڈل');
+  assert.equal(clean.sections[0].rows[0].description, 'Supreme Model');
   assert.ok(clean.sections[0].id && clean.sections[0].rows[0].id);
 
   const bad = (mutate: (draft: PriceListInput) => void, message: RegExp) => {
@@ -64,7 +64,7 @@ test('normalising trims text, drops blank rows and checks prices', () => {
   bad(d => { d.sections = []; }, /at least one product/);
   bad(d => { d.name = ''; }, /name/);
   bad(d => { d.dateLabel = ''; }, /date to print/);
-  bad(d => { d.terms = Array(17).fill('شرط'); }, /at most 16 terms/);
+  bad(d => { d.terms = Array.from({ length: 17 }, (_, i) => ({ id: 't' + i, text: 'Term' })); }, /at most 16 terms/);
   bad(d => { d.sections[0].rows[0].model = 'X'.repeat(21); }, /model number can be at most 20/);
 });
 
@@ -122,18 +122,51 @@ test('price lists sync record by record like every other list', () => {
   assert.deepEqual(buildLedger(index).priceLists, lists);
 });
 
-test('the printed sheet escapes text, shows a dash for missing prices and prints the terms box', async () => {
-  const { priceListPagesMarkup, priceListPaperHtml, priceListFileName } = await import('./price-list-paper');
-  const list = { ...priceListTemplate('2026-04-01'), sections: [section(2)] };
+test('the printed sheet escapes text, shows a dash for missing prices and prints the terms box in either language', async () => {
+  const { priceListPagesMarkup, priceListPaperHtml, priceListFileName, termsWithoutUrdu } = await import('./price-list-paper');
+  const list = { ...priceListTemplate('2026-04-01'), sections: [section(2, 'GMS Ceiling Fan')] };
   list.sections[0].rows[0].description = '<b>x</b>';
   list.sections[0].rows[1].price = null;
-  const html = priceListPagesMarkup(list);
-  assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;') && !html.includes('<b>x</b>'));
-  assert.ok(html.includes('>—</td>'));
-  assert.ok(html.includes('شرائط و ضوابط'));
-  assert.ok(html.includes('Apr-2026'));
-  assert.equal((html.match(/class="pl-page"/g) ?? []).length, 2);
-  assert.ok(priceListPaperHtml(list).startsWith('<!doctype html><html lang="ur" dir="rtl">'));
-  assert.equal(priceListFileName(list), 'GMS-price-list-Apr-2026.pdf');
-  assert.ok(!priceListPagesMarkup({ ...list, terms: [] }).includes('شرائط و ضوابط'));
+  list.sections[0].rows[1].description = 'Supreme Model';
+  const english = priceListPagesMarkup(list, 'en');
+  assert.ok(english.includes('&lt;b&gt;x&lt;/b&gt;') && !english.includes('<b>x</b>'));
+  assert.ok(english.includes('>—</td>'));
+  assert.ok(english.includes('TERMS &amp; CONDITIONS') && english.includes('GMS Ceiling Fan') && english.includes('Supreme Model'));
+  assert.ok(english.includes('class="pl-banner"') && english.includes('/price-list/gms-logo.png'));
+  assert.ok(english.includes('Apr-2026'));
+  assert.equal((english.match(/class="pl-page"/g) ?? []).length, 2);
+
+  const urdu = priceListPagesMarkup(list, 'ur');
+  assert.ok(urdu.includes('شرائط و ضوابط') && urdu.includes('جی ایم ایس سیلنگ فین') && urdu.includes('سپریم ماڈل'));
+  assert.ok(urdu.includes('ایگزاسٹ فین پر صرف موٹر کی وارنٹی ہے۔'));
+  list.sections[0].titleUr = 'ہاتھ سے لکھا';
+  list.terms = [{ id: 'a', text: 'Delivery within 3 days.' }, { id: 'b', text: 'Prices are net.', textUr: 'قیمتیں نیٹ ہیں۔' }];
+  const custom = priceListPagesMarkup(list, 'ur');
+  assert.ok(custom.includes('ہاتھ سے لکھا') && custom.includes('Delivery within 3 days.') && custom.includes('قیمتیں نیٹ ہیں۔'));
+  assert.equal(termsWithoutUrdu(list), 1);
+
+  assert.ok(priceListPaperHtml(list, 'ur').startsWith('<!doctype html><html lang="ur" dir="rtl">'));
+  assert.ok(priceListPaperHtml(list, 'en').startsWith('<!doctype html><html lang="en" dir="ltr">'));
+  assert.equal(priceListFileName(list, 'en'), 'GMS-price-list-Apr-2026-English.pdf');
+  assert.equal(priceListFileName(list, 'ur'), 'GMS-price-list-Apr-2026-Urdu.pdf');
+  assert.ok(!priceListPagesMarkup({ ...list, terms: [] }, 'en').includes('TERMS'));
+});
+
+test('English converts to Urdu: catalogue words, codes kept, standard terms in full, others spelt by sound', async () => {
+  const { toUrdu, transliterate, hasStandardUrdu, STANDARD_TERMS } = await import('./urdu-text');
+  assert.equal(toUrdu('GMS Exhaust Fan - Plastic Body'), 'جی ایم ایس ایگزاسٹ فین - پلاسٹک باڈی');
+  assert.equal(toUrdu('Prince Golden Model'), 'پرنس گولڈن ماڈل');
+  assert.equal(toUrdu('Inverter Fan AC/DC 56"'), 'انورٹر فین AC/DC 56"');
+  assert.equal(toUrdu('BLDC motor GM-1600'), 'BLDC موٹر GM-1600');
+  assert.equal(toUrdu(''), '');
+  assert.equal(toUrdu('پہلے سے اردو'), 'پہلے سے اردو');
+  for (const term of STANDARD_TERMS) { assert.equal(toUrdu(term.en), term.ur); assert.ok(hasStandardUrdu(term.en.toUpperCase())); }
+  assert.ok(!hasStandardUrdu('Delivery within 3 days.'));
+  // Unknown names come out in Urdu letters, never left in English.
+  for (const word of ['Breeze', 'Shine', 'Turbo', 'Venus', 'Comfort']) assert.match(transliterate(word), /^[\u0600-\u06FF]+$/);
+  assert.equal(transliterate('Shine'), 'شین');
+  // Every word of the catalogue template has an Urdu word, so the Urdu PDF holds no English letters there.
+  const template = priceListTemplate('2026-12-17');
+  for (const text of [...template.sections.map(s => s.title), ...template.sections.flatMap(s => s.rows.map(r => r.description))])
+    assert.doesNotMatch(toUrdu(text), /[A-Za-z]/, text);
 });

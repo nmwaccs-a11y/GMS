@@ -1,16 +1,23 @@
 import type { ErpSeedData } from './erp-seed';
 import type { UserRole } from './erp-types';
+import { STANDARD_TERMS } from './urdu-text';
 
 /**
- * Customer price lists: sections of products (Urdu heading, voltage line, rows of description, model,
- * size and price), the company's contact details and the terms printed on the back page.
+ * Customer price lists: sections of products (heading, voltage line, rows of description, model, size and
+ * price), the company's contact details and the terms printed on the back page. Text is written in
+ * English; each heading, description and term can also carry its own Urdu, used by the Urdu PDF in place
+ * of the automatic conversion.
  */
+
+export type PriceListLanguage = 'en' | 'ur';
 
 export interface PriceListRow {
   id: string;
   /** The ERP item the row was picked from, if any. The printed text is the row's own. */
   itemId?: string;
   description: string;
+  /** Urdu written by hand. Empty: the Urdu PDF converts the English description. */
+  descriptionUr?: string;
   model: string;
   size: string;
   /** Whole rupees. Null while the price is not decided yet. */
@@ -20,8 +27,15 @@ export interface PriceListRow {
 export interface PriceListSection {
   id: string;
   title: string;
+  titleUr?: string;
   subtitle: string;
   rows: PriceListRow[];
+}
+
+export interface PriceListTerm {
+  id: string;
+  text: string;
+  textUr?: string;
 }
 
 export interface PriceListCompany {
@@ -40,7 +54,7 @@ export interface PriceList {
   dateLabel: string;
   effectiveDate: string;
   company: PriceListCompany;
-  terms: string[];
+  terms: PriceListTerm[];
   sections: PriceListSection[];
   createdAt: string;
   updatedAt: string;
@@ -60,20 +74,7 @@ export const DEFAULT_PRICE_LIST_COMPANY: PriceListCompany = {
   links: '',
 };
 
-export const DEFAULT_PRICE_LIST_TERMS = [
-  'کمپنی اپنے تمام پنکھوں کی موٹر میں خالص تانبے کی وائنڈنگ کی گارنٹی دیتی ہے۔',
-  'غلط کنکشن یا وولٹیج کی خرابی سے انورٹر پنکھے کا PCB خراب ہونے پر وارنٹی ختم ہو جائے گی۔',
-  'وارنٹی کی مدت ختم ہونے کے بعد کوئی پنکھا واپس یا تبدیل نہیں کیا جائے گا۔',
-  'ایگزاسٹ فین پر صرف موٹر کی وارنٹی ہے۔',
-  'مرمت کے لیے صرف موٹر بھیجیں، مکمل پنکھا بھیجنے کی ضرورت نہیں۔',
-  'غلط استعمال، پانی یا ٹوٹ پھوٹ سے ہونے والے نقصان پر وارنٹی لاگو نہیں ہوگی۔',
-  'پنکھا لگاتے وقت کمپنی کا دیا ہوا راڈ ہی استعمال کریں۔',
-  'اسمارٹ / وائی فائی ریموٹ کی سہولت 1000 روپے فی پنکھا اضافی قیمت پر دستیاب ہے۔',
-  'پنکھے کی قیمت میں ڈمر شامل نہیں ہے۔',
-  'اشتہار بازی کی بنیاد پر کسی ڈیلر کو اضافی رعایت نہیں دی جائے گی۔',
-  'مساجد اور مذہبی اداروں کو کمپنی کی تحریری اجازت کے بغیر رعایت نہ دی جائے۔',
-  'یہ قیمتیں فوری طور پر نافذ العمل ہیں اور سابقہ تمام پرائس لسٹیں منسوخ تصور ہوں گی۔',
-];
+export const defaultPriceListTerms = (): PriceListTerm[] => STANDARD_TERMS.map(term => ({ id: newId('plt'), text: term.en }));
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -88,28 +89,28 @@ const row = (description: string, model: string, size: string): Omit<PriceListRo
 
 /** The products in the GMS catalogue, grouped the way a dealer price list is read. Prices start empty. */
 const GMS_TEMPLATE: { title: string; subtitle: string; rows: Omit<PriceListRow, 'id'>[] }[] = [
-  { title: 'جی ایم ایس سیلنگ فین', subtitle: 'AC 220v', rows: [
-    row('جی ایم ماڈل', 'GM 1010', size56), row('جی ایم ماڈل', 'GM 1012', size56), row('جی ایم ماڈل', 'GM 1014', size56),
-    row('جی ایم ماڈل', 'GM 1016', '36" (900 MM)'),
-    row('سی ایم ماڈل', 'CM 1013', size56), row('سی ایم ماڈل', 'CM 1015', size56),
-    row('ایس پی ماڈل', 'SP 1012', size56), row('ایس پی ماڈل', 'SP 1013', size56), row('ایس پی ماڈل', 'SP 1014', size56),
-    row('ایس ایم ماڈل', 'SM 1018', size56), row('اے ڈی ماڈل', 'AD 1018', size56),
-    row('سمائل ماڈل', 'SMILE 1016', size56), row('سمائل ماڈل', 'SMILE 1017', size56),
-    row('ہورائزن ماڈل', 'HORIZONE 1018', size56), row('آئیکون ماڈل', 'ICON 1019', size56), row('میگنم ماڈل', 'MAGNUM 1019', size56),
-    row('پرنس گولڈن ماڈل', 'PRINCE-G 1019', size56), row('پرنس سلور ماڈل', 'PRINCE-S 1020', size56),
-    row('سپریم ماڈل', 'SUPREME 1020', size56), row('ڈیلکس ماڈل', 'DELUXE 1021', size56), row('ٹیولپ ماڈل', 'TULIP 1022', size56),
+  { title: 'GMS Ceiling Fan', subtitle: 'AC 220v', rows: [
+    row('GM Model', 'GM 1010', size56), row('GM Model', 'GM 1012', size56), row('GM Model', 'GM 1014', size56),
+    row('GM Model', 'GM 1016', '36" (900 MM)'),
+    row('CM Model', 'CM 1013', size56), row('CM Model', 'CM 1015', size56),
+    row('SP Model', 'SP 1012', size56), row('SP Model', 'SP 1013', size56), row('SP Model', 'SP 1014', size56),
+    row('SM Model', 'SM 1018', size56), row('AD Model', 'AD 1018', size56),
+    row('Smile Model', 'SMILE 1016', size56), row('Smile Model', 'SMILE 1017', size56),
+    row('Horizone Model', 'HORIZONE 1018', size56), row('Icon Model', 'ICON 1019', size56), row('Magnum Model', 'MAGNUM 1019', size56),
+    row('Prince Golden Model', 'PRINCE-G 1019', size56), row('Prince Silver Model', 'PRINCE-S 1020', size56),
+    row('Supreme Model', 'SUPREME 1020', size56), row('Deluxe Model', 'DELUXE 1021', size56), row('Tulip Model', 'TULIP 1022', size56),
   ] },
-  { title: 'جی ایم ایس پیڈسٹل فین', subtitle: 'AC 220v', rows: [row('ہیوی ڈیوٹی موٹر', 'PEDESTAL', '24" (600 MM)')] },
-  { title: 'جی ایم ایس بریکٹ فین', subtitle: 'AC 220v', rows: [row('میگا بریکٹ فین', 'MEGA', '24" (600 MM)')] },
-  { title: 'جی ایم ایس ایگزاسٹ فین - پلاسٹک باڈی', subtitle: 'AC 220v', rows: [
-    row('پلاسٹک باڈی', '', '8" (200 MM)'), row('پلاسٹک باڈی', '', '10" (250 MM)'), row('پلاسٹک باڈی', '', '12" (300 MM)'),
+  { title: 'GMS Pedestal Fan', subtitle: 'AC 220v', rows: [row('Heavy Duty Motor', 'PEDESTAL', '24" (600 MM)')] },
+  { title: 'GMS Bracket Fan', subtitle: 'AC 220v', rows: [row('Mega Bracket Fan', 'MEGA', '24" (600 MM)')] },
+  { title: 'GMS Exhaust Fan - Plastic Body', subtitle: 'AC 220v', rows: [
+    row('Plastic Body', '', '8" (200 MM)'), row('Plastic Body', '', '10" (250 MM)'), row('Plastic Body', '', '12" (300 MM)'),
   ] },
-  { title: 'جی ایم ایس ایگزاسٹ فین - میٹل باڈی', subtitle: 'AC 220v', rows: [
-    row('میٹل باڈی', '', '10" (250 MM)'), row('میٹل باڈی', '', '12" (300 MM)'), row('میٹل باڈی', '', '14" (350 MM)'),
-    row('میٹل باڈی', '', '16" (400 MM)'), row('میٹل باڈی', '', '18" (450 MM)'), row('میٹل باڈی', '', '24" (600 MM)'),
+  { title: 'GMS Exhaust Fan - Metal Body', subtitle: 'AC 220v', rows: [
+    row('Metal Body', '', '10" (250 MM)'), row('Metal Body', '', '12" (300 MM)'), row('Metal Body', '', '14" (350 MM)'),
+    row('Metal Body', '', '16" (400 MM)'), row('Metal Body', '', '18" (450 MM)'), row('Metal Body', '', '24" (600 MM)'),
   ] },
-  { title: 'جی ایم ایس واشنگ مشین', subtitle: 'AC 220v', rows: [row('واشنگ مشین', 'GM-1600', ''), row('ڈرائر مشین', 'GM-1610', '')] },
-  { title: 'جی ایم ایس برقی مدھانی', subtitle: 'AC 220v', rows: [row('برقی مدھانی', '', '')] },
+  { title: 'GMS Washing Machine', subtitle: 'AC 220v', rows: [row('Washing Machine', 'GM-1600', ''), row('Dryer Machine', 'GM-1610', '')] },
+  { title: 'GMS Electric Madhani', subtitle: 'AC 220v', rows: [row('Electric Madhani', '', '')] },
 ];
 
 const newId = (prefix: string) => prefix + '-' + (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2));
@@ -119,7 +120,7 @@ export function priceListTemplate(today: string): PriceListInput {
   const dateLabel = priceListDateLabel(today);
   return {
     name: 'Retail price list ' + dateLabel, heading: 'RETAIL PRICE LIST', dateLabel, effectiveDate: today,
-    company: { ...DEFAULT_PRICE_LIST_COMPANY }, terms: [...DEFAULT_PRICE_LIST_TERMS],
+    company: { ...DEFAULT_PRICE_LIST_COMPANY }, terms: defaultPriceListTerms(),
     sections: GMS_TEMPLATE.map(section => ({ id: newId('pls'), title: section.title, subtitle: section.subtitle,
       rows: section.rows.map(entry => ({ ...entry, id: newId('plr') })) })),
   };
@@ -129,7 +130,7 @@ export function priceListTemplate(today: string): PriceListInput {
 export function copyPriceListInput(list: PriceList, today: string): PriceListInput {
   const dateLabel = priceListDateLabel(today);
   return {
-    name: list.name + ' (copy)', heading: list.heading, dateLabel, effectiveDate: today, company: { ...list.company }, terms: [...list.terms],
+    name: list.name + ' (copy)', heading: list.heading, dateLabel, effectiveDate: today, company: { ...list.company }, terms: list.terms.map(term => ({ ...term, id: newId('plt') })),
     sections: list.sections.map(section => ({ ...section, id: newId('pls'), rows: section.rows.map(entry => ({ ...entry, id: newId('plr') })) })),
   };
 }
@@ -149,30 +150,36 @@ export function normalizePriceList(input: PriceListInput): PriceListInput {
   if (!dateLabel) throw new Error('Enter the date to print on the list, for example ' + (priceListDateLabel(input.effectiveDate) || 'Apr-2026') + '.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveDate ?? '')) throw new Error('Choose the date the prices start.');
   const L = PRICE_LIST_LIMITS;
-  const terms = (input.terms ?? []).map(clean).filter(Boolean);
+  const terms = (input.terms ?? []).map((term, index) => {
+    const text = within('Term ' + (index + 1), clean(term.text), L.term);
+    const textUr = within('Term ' + (index + 1) + ' in Urdu', clean(term.textUr), L.term);
+    return { id: term.id || newId('plt'), text: text || textUr, ...(textUr ? { textUr } : {}) };
+  }).filter(term => term.text);
   if (terms.length > L.terms) throw new Error('A price list can print at most ' + L.terms + ' terms.');
-  terms.forEach((term, index) => within('Term ' + (index + 1), term, L.term));
 
   const sections = (input.sections ?? []).map((section, s) => {
     const where = 'Section ' + (s + 1);
     const rows = (section.rows ?? []).map((entry, r) => {
       const at = where + ', row ' + (r + 1);
       const description = within(at + ': the description', clean(entry.description), L.description);
+      const descriptionUr = within(at + ': the Urdu description', clean(entry.descriptionUr), L.description);
       const model = within(at + ': the model number', clean(entry.model), L.model);
       const size = within(at + ': the size', clean(entry.size), L.size);
       const price = entry.price === null || entry.price === undefined || (entry.price as unknown) === '' ? null : Number(entry.price);
       if (price !== null && (!Number.isInteger(price) || price < 0 || price > L.price))
         throw new Error(at + ': the price must be whole rupees between 0 and ' + L.price.toLocaleString('en-US') + '.');
-      return { id: entry.id || newId('plr'), ...(entry.itemId ? { itemId: entry.itemId } : {}), description, model, size, price };
-    }).filter(entry => entry.description || entry.model || entry.size || entry.price !== null);
+      return { id: entry.id || newId('plr'), ...(entry.itemId ? { itemId: entry.itemId } : {}), description,
+        ...(descriptionUr ? { descriptionUr } : {}), model, size, price };
+    }).filter(entry => entry.description || entry.descriptionUr || entry.model || entry.size || entry.price !== null);
     rows.forEach((entry, r) => {
-      if (!entry.description && !entry.model) throw new Error(where + ', row ' + (r + 1) + ': enter a description or a model number.');
+      if (!entry.description && !entry.descriptionUr && !entry.model) throw new Error(where + ', row ' + (r + 1) + ': enter a description or a model number.');
     });
     const title = within(where + ': the heading', clean(section.title), L.title);
+    const titleUr = within(where + ': the Urdu heading', clean(section.titleUr), L.title);
     const subtitle = within(where + ': the line under the heading', clean(section.subtitle), L.subtitle);
-    if (rows.length && !title) throw new Error(where + ': enter a heading, for example جی ایم ایس سیلنگ فین.');
-    return { id: section.id || newId('pls'), title, subtitle, rows };
-  }).filter(section => section.rows.length || section.title);
+    if (rows.length && !title && !titleUr) throw new Error(where + ': enter a heading, for example GMS Ceiling Fan.');
+    return { id: section.id || newId('pls'), title, ...(titleUr ? { titleUr } : {}), subtitle, rows };
+  }).filter(section => section.rows.length || section.title || section.titleUr);
 
   if (sections.length > L.sections) throw new Error('A price list can have at most ' + L.sections + ' sections.');
   const rowCount = sections.reduce((sum, section) => sum + section.rows.length, 0);
@@ -220,8 +227,12 @@ export const priceListMissingPrices = (list: Pick<PriceList, 'sections'>) =>
 /* ---------- Page layout ---------- */
 
 /** Sizes in millimetres on an A4 landscape page; the printed sheet uses the same numbers. */
-export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, columns: 4, header: 15, tableHead: 6.5, row: 6.6, sectionGap: 3.5 };
-export const priceListColumnHeight = () => PRICE_LIST_GEOMETRY.pageHeight - 2 * PRICE_LIST_GEOMETRY.margin;
+export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, columns: 4, banner: 17, bannerGap: 3, header: 15, tableHead: 6.5, row: 6.6, sectionGap: 3.5 };
+/** Product pages carry the logo banner above the columns. */
+export const priceListColumnHeight = () => {
+  const g = PRICE_LIST_GEOMETRY;
+  return g.pageHeight - 2 * g.margin - g.banner - g.bannerGap;
+};
 
 export interface PlacedSection { section: number; from: number; to: number; continued: boolean }
 export type PriceListColumn = PlacedSection[];
