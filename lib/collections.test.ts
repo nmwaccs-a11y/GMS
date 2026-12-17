@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createInitialSeedData } from './erp-seed';
-import { collectionStatus, collectionStatusLabel, collectionSummary, collectionsByCustomer, pendingCollections } from './collections';
+import { collectionReminder, collectionStatus, collectionStatusLabel, collectionSummary, collectionsByCustomer, pendingCollections, whatsappLink, whatsappNumber } from './collections';
 import { applySale, collectionDays, invoiceBalance } from './sales';
 
 test('a new invoice is due after its customer collection period, or 30 days without one', () => {
@@ -42,4 +42,23 @@ test('collections list every unpaid posted invoice once, by customer, and drop i
   const paid = open[0];
   const settled = { ...data, salesInvoices: data.salesInvoices.map(invoice => invoice.id === paid.id ? { ...invoice, paidAmount: invoice.totalAmount } : invoice) };
   assert.ok(!pendingCollections(settled, today).some(row => row.id === paid.id));
+});
+
+test('WhatsApp numbers and reminder messages', () => {
+  assert.equal(whatsappNumber('0300-1234567'), '923001234567');
+  assert.equal(whatsappNumber('+92 300 1234567'), '923001234567');
+  assert.equal(whatsappNumber('0092 300 1234567'), '923001234567');
+  assert.equal(whatsappNumber('300 1234567'), '923001234567');
+  assert.equal(whatsappNumber('042-37221199'), '924237221199');
+  assert.equal(whatsappNumber(''), '');
+  assert.equal(whatsappNumber('12345'), '');
+  assert.equal(whatsappLink('0300-1234567', 'Pay 5 & 6'), 'https://wa.me/923001234567?text=Pay%205%20%26%206');
+  const row = { id: 'a', kind: 'invoice' as const, reference: 'INV-1', customerId: 'c', date: '2026-11-01', dueDate: '2026-12-01', termDays: 30,
+    total: 300000, collected: 100000, balance: 200000, daysPastDue: 9, status: 'overdue' as const };
+  const message = collectionReminder(row, 'Lahore Mart', 'GMS Fans', [row, { ...row, id: 'b', reference: 'INV-2', balance: 50000 }]);
+  assert.match(message, /Assalam-o-Alaikum Lahore Mart/);
+  assert.match(message, /invoice INV-1 dated 1 Nov 2026/);
+  assert.match(message, /Amount due: PKR 200,000/);
+  assert.match(message, /was due on 1 Dec 2026 and is now 9 days overdue/);
+  assert.match(message, /INV-2 \(PKR 50,000\)\. Total overdue with us: PKR 250,000/);
 });

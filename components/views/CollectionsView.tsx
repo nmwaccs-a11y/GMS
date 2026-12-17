@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Banknote, CalendarClock, Clock, Printer, TriangleAlert, Users, Wallet } from '@/components/ui/icons';
+import { Banknote, CalendarClock, Clock, Printer, TriangleAlert, Users, Wallet, WhatsApp } from '@/components/ui/icons';
 import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
+import { CollectionDetail } from './CollectionDetail';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
@@ -47,6 +48,7 @@ export function CollectionsView() {
   const [filter, setFilter] = useState<Filter>(initial);
   const [search, setSearch] = useState('');
   const [preview, setPreview] = useState<PurchaseDocument | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const [payment, setPayment] = useState<{ customerId: string; invoiceNumber: string; amount?: number } | 'new' | null>(null);
   const rows = pendingCollections(data, today);
   const summary = collectionSummary(rows);
@@ -108,8 +110,9 @@ export function CollectionsView() {
                 {group.rows.map(row => {
                   const invoice = row.kind === 'invoice' ? data.salesInvoices.find(entry => entry.id === row.id) : undefined;
                   const share = row.total > 0 ? Math.min(100, Math.round(row.collected / row.total * 100)) : 0;
-                  return <tr key={row.id}>
-                    <td className="whitespace-nowrap px-4 py-2.5"><strong className="font-mono text-xs">{row.reference}</strong>
+                  return <tr key={row.id} className={cn('transition-colors hover:bg-surface-2', row.status === 'overdue' && 'bg-danger-soft/40')}>
+                    <td className="whitespace-nowrap px-4 py-2.5"><button type="button" onClick={() => setDetail(row.id)}
+                      className="rounded font-mono text-xs font-semibold text-accent-ink underline decoration-accent-ink/30 underline-offset-2 hover:decoration-accent-ink">{row.reference}</button>
                       <div className="text-xs text-fg-3">{row.kind === 'opening' ? 'Opening balance' : row.termDays + '-day period'}</div></td>
                     <td className="whitespace-nowrap px-4 py-2.5">{showDate(row.date)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5">{showDate(row.dueDate)}</td>
@@ -123,6 +126,8 @@ export function CollectionsView() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold">{money(row.balance)}</td>
                     <td className="px-4 py-2.5"><div className="flex items-center justify-end gap-1">
+                      <IconAction icon={WhatsApp} label={'Details and WhatsApp reminder for ' + row.reference} hint="Details and WhatsApp"
+                        className="text-[#1f8f4e] hover:bg-[#1f8f4e]/10" onClick={() => setDetail(row.id)} />
                       {invoice && <IconAction icon={Printer} label={'View ' + row.reference} hint="View invoice" className="text-teal-800 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950"
                         onClick={() => setPreview(salesInvoiceDocument(data, invoice))} />}
                       <button type="button" className={cn(secondaryBtnClass, 'h-8 whitespace-nowrap')}
@@ -142,6 +147,7 @@ export function CollectionsView() {
     <p className="flex items-center gap-2 text-xs text-fg-3"><Users className="size-3.5" aria-hidden="true" />
       Change a customer&apos;s collection period on the Customers page. New invoices use it for their due date.</p>
 
+    {detail && <CollectionDetail rowId={detail} onClose={() => setDetail(null)} />}
     {preview && <PurchasePrintPreview record={preview} company={data.factoryDetails ?? DEFAULT_FACTORY_DETAILS} onClose={() => setPreview(null)} />}
     {payment && <CustomerPaymentForm preset={payment === 'new' ? undefined : payment} onClose={() => setPayment(null)} />}
   </div>;

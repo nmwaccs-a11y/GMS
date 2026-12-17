@@ -72,6 +72,9 @@ import {
   Wallet as PWallet,
   Warning,
   WarningCircle,
+  WhatsappLogo,
+  Phone as PPhone,
+  PaperPlaneTilt,
   X as PX,
 } from '@phosphor-icons/react/dist/ssr';
 
@@ -133,6 +136,9 @@ export const LayoutGrid = duo(SquaresFour, 'LayoutGrid');
 export const Lock = duo(PLock, 'Lock');
 export const Map = duo(MapTrifold, 'Map');
 export const MessageCircle = duo(ChatCircle, 'MessageCircle');
+export const WhatsApp = duo(WhatsappLogo, 'WhatsApp');
+export const Phone = duo(PPhone, 'Phone');
+export const Send = duo(PaperPlaneTilt, 'Send');
 export const Moon = duo(PMoon, 'Moon');
 export const LogOut = duo(PSignOut, 'LogOut');
 export const Package = duo(PPackage, 'Package');

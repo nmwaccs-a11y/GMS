@@ -1025,7 +1025,7 @@ export function createInitialSeedData(): ErpSeedData {
       creditLimit: 3500000,
       outstandingBalance: 840000,
       overdueAmount: 0,
-      phone: '',
+      phone: '0300-0000101',
     },
     {
       id: 'dlr-karachi',
@@ -1036,7 +1036,7 @@ export function createInitialSeedData(): ErpSeedData {
       creditLimit: 4000000,
       outstandingBalance: 1420000,
       overdueAmount: 385000,
-      phone: '',
+      phone: '0321-0000102',
     },
     {
       id: 'dlr-pindi',
@@ -1047,7 +1047,7 @@ export function createInitialSeedData(): ErpSeedData {
       creditLimit: 2200000,
       outstandingBalance: 510000,
       overdueAmount: 145000,
-      phone: '',
+      phone: '0333-0000103',
     },
     {
       id: 'dlr-faisalabad',
@@ -1126,7 +1126,7 @@ export function createInitialSeedData(): ErpSeedData {
       invoiceNumber: 'INV-2026-307',
       dealerId: 'dlr-pindi',
       date: '2026-11-24',
-      dueDate: '2026-12-24',
+      dueDate: '2026-12-09',
       lines: [
         {
           itemId: 'item-fan-56e',

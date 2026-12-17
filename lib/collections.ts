@@ -101,3 +101,48 @@ export function collectionStatusLabel(row: Pick<CollectionRow, 'status' | 'daysP
   const left = -row.daysPastDue;
   return 'Due in ' + left + (left === 1 ? ' day' : ' days');
 }
+
+/**
+ * A phone number in the international digits WhatsApp links need, or '' when it cannot be one.
+ * Pakistani numbers are written many ways: 0300-1234567, 300 1234567, +92 300 1234567 and 0092… all become 923001234567.
+ */
+export function whatsappNumber(phone: string | undefined) {
+  let digits = (phone ?? '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  else if (digits.startsWith('0')) digits = '92' + digits.slice(1);
+  else if (digits.length === 10 && digits.startsWith('3')) digits = '92' + digits;
+  return digits.length >= 10 && digits.length <= 15 ? digits : '';
+}
+
+/** A link that opens WhatsApp (desktop app or web) with the message typed in, ready to send. */
+export function whatsappLink(phone: string | undefined, message: string) {
+  const number = whatsappNumber(phone);
+  return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
+}
+
+const reminderDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const reminderMoney = (value: number) => 'PKR ' + value.toLocaleString('en-PK', { maximumFractionDigits: 2 });
+
+/** A polite payment reminder for one invoice or opening balance, ready to send on WhatsApp. */
+export function collectionReminder(row: CollectionRow, customer: string, company: string, others: CollectionRow[] = []) {
+  const showDate = (date: string) => reminderDate.format(new Date(date + 'T00:00:00Z'));
+  const what = row.kind === 'invoice' ? 'invoice ' + row.reference + ' dated ' + showDate(row.date) : 'opening balance ' + row.reference;
+  const when = row.status === 'overdue' ? 'was due on ' + showDate(row.dueDate) + ' and is now ' + collectionStatusLabel(row)
+    : row.status === 'due_today' ? 'is due today' : 'is due on ' + showDate(row.dueDate);
+  const lines = [
+    'Assalam-o-Alaikum ' + customer + ',',
+    '',
+    'This is a payment reminder from ' + company + ' for ' + what + '.',
+    '',
+    '• Amount due: ' + reminderMoney(row.balance),
+  ];
+  if (row.collected > 0) lines.push('• Invoice total: ' + reminderMoney(row.total) + ', received ' + reminderMoney(row.collected));
+  lines.push('• The payment ' + when + '.');
+  const rest = others.filter(other => other.id !== row.id && other.status === 'overdue');
+  if (rest.length) {
+    const total = rest.reduce((sum, other) => sum + other.balance, 0) + row.balance;
+    lines.push('', 'Other overdue: ' + rest.map(other => other.reference + ' (' + reminderMoney(other.balance) + ')').join(', ') + '. Total overdue with us: ' + reminderMoney(total) + '.');
+  }
+  lines.push('', 'Kindly arrange the payment at your earliest. If you have already paid, please share the payment details so we can update our records.', '', 'Thank you,', company);
+  return lines.join('\n');
+}
