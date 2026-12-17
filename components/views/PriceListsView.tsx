@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Spinner } from '@/components/ui/Loading';
 import { ArrowLeft, ChevronDown, ChevronUp, Copy, Download, FileText, Pencil, Plus, Printer, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import { factoryDate } from '@/lib/procurement';
@@ -16,12 +16,16 @@ import {
 import { hasStandardUrdu, toUrdu } from '@/lib/urdu-text';
 import { cn } from '@/lib/utils';
 
-const urduInput = cn(inputClass, 'font-[GMS_Urdu,serif] text-[15px] leading-8 placeholder:text-fg-3/70');
+const urduInput = cn(inputClass, 'font-[GMS_Urdu,serif] text-[15px] leading-8 placeholder:text-fg-4');
 const uid = (prefix: string) => prefix + '-' + crypto.randomUUID();
-const blankRow = (): PriceListRow => ({ id: uid('plr'), description: '', model: '', size: '', price: null });
-const blankSection = (): PriceListSection => ({ id: uid('pls'), title: '', subtitle: 'AC 220v', rows: [blankRow()] });
-const formatDate = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const iconBtn = 'grid size-9 shrink-0 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg disabled:pointer-events-none disabled:opacity-30';
+const formatDate = (value: string) => {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  return year && month && day ? new Date(year, month - 1, day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : value;
+};
+const savedAt = (value: string) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const rupees = (value: number) => 'Rs ' + value.toLocaleString('en-US');
+const iconBtn = 'grid size-8 shrink-0 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg disabled:pointer-events-none disabled:opacity-30';
+const dangerIconBtn = cn(iconBtn, 'hover:text-[var(--erp-danger)]');
 
 function move<T>(list: T[], index: number, step: -1 | 1) {
   const target = index + step;
@@ -30,29 +34,34 @@ function move<T>(list: T[], index: number, step: -1 | 1) {
   [next[index], next[target]] = [next[target], next[index]];
   return next;
 }
-const insertAfter = <T,>(list: T[], index: number, value: T) => [...list.slice(0, index + 1), value, ...list.slice(index + 1)];
+
+const asInput = (list: PriceList): PriceListInput => structuredClone(list);
 
 function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
-  return <label className={cn('block min-w-0 space-y-1 text-sm font-medium', className)}>
-    <span className="block">{label}</span>
-    {children}
-    {hint && <span className="block text-xs font-normal text-fg-3">{hint}</span>}
-  </label>;
+  return <div className={cn('min-w-0 space-y-1', className)}>
+    <label className="block space-y-1 text-sm font-medium">
+      <span className="block">{label}</span>
+      {children}
+    </label>
+    {hint && <p className="text-xs text-fg-3">{hint}</p>}
+  </div>;
 }
 
-/** Urdu box under an English field: empty means "use the automatic Urdu", shown as the placeholder. */
-function UrduField({ label, english, value, onChange, max, multiline }: {
-  label: string; english: string; value?: string; onChange: (value: string) => void; max: number; multiline?: boolean;
-}) {
-  const auto = multiline ? (hasStandardUrdu(english) ? toUrdu(english) : '') : toUrdu(english);
-  const props = { 'aria-label': label, dir: 'rtl' as const, lang: 'ur', maxLength: max, value: value ?? '', placeholder: auto || (multiline ? 'اردو یہاں لکھیں' : ''),
-    onChange: (event: { target: { value: string } }) => onChange(event.target.value) };
-  return <div className="mt-1.5">
-    {multiline ? <textarea {...props} rows={2} className={cn(urduInput, 'min-h-[76px] py-1.5 leading-9')} /> : <input {...props} className={urduInput} />}
-    <span className="mt-0.5 block text-[11px] text-fg-3">
-      {value ? 'Urdu written by hand' : auto ? 'Automatic Urdu. Type over it to change.' : 'No automatic Urdu for this sentence: type it, or the Urdu PDF prints the English.'}
-    </span>
+/** Footer for the small edit dialogs: the error, Cancel and the save buttons. */
+function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string; error: string; onClose: () => void; saveLabel: string; extra?: ReactNode }) {
+  return <div className="flex flex-wrap items-center justify-end gap-2">
+    {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
+    <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
+    {extra}
+    <button type="submit" form={form} className={primaryBtnClass}>{saveLabel}</button>
   </div>;
+}
+
+/** Hint under an optional Urdu box: what the Urdu PDF prints when the box is left empty. */
+function UrduHint({ auto }: { auto: string }) {
+  return <span className="block text-xs font-normal text-fg-3">
+    {auto ? 'Optional. Leave empty to print the automatic Urdu shown in grey.' : 'Optional. Without Urdu here, the Urdu PDF prints this term in English.'}
+  </span>;
 }
 
 /* ---------- Preview, print and PDF ---------- */
@@ -141,277 +150,518 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
   </Modal>;
 }
 
-/* ---------- Editor ---------- */
+/* ---------- Edit dialogs ---------- */
 
-function SectionEditor({ section, index, count, items, showUrdu, onChange, onMove, onRemove, onAddBelow }: {
-  section: PriceListSection; index: number; count: number; showUrdu: boolean;
-  items: { value: string; label: string; detail?: string }[];
-  onChange: (next: PriceListSection) => void; onMove: (step: -1 | 1) => void; onRemove: () => void; onAddBelow: () => void;
-}) {
+type Commit = (change: (input: PriceListInput) => PriceListInput) => string | undefined;
+
+function RowDialog({ section, row, commit, onClose }: { section: PriceListSection; row?: PriceListRow; commit: Commit; onClose: () => void }) {
   const { data } = useErp();
-  const setRow = (rowIndex: number, patch: Partial<PriceListRow>) =>
-    onChange({ ...section, rows: section.rows.map((row, i) => i === rowIndex ? { ...row, ...patch } : row) });
-  const addItem = (itemId: string) => {
-    const item = data.items.find(entry => entry.id === itemId);
-    if (!item) return;
-    onChange({ ...section, rows: [...section.rows, { ...blankRow(), itemId, description: item.name.slice(0, PRICE_LIST_LIMITS.description), model: item.sku.slice(0, PRICE_LIST_LIMITS.model) }] });
-  };
-  const missing = section.rows.filter(row => row.price === null).length;
-  const name = section.title || 'Section ' + (index + 1);
+  const blank = { description: '', descriptionUr: '', model: '', size: '', price: '' };
+  const [form, setForm] = useState(row ? { description: row.description, descriptionUr: row.descriptionUr ?? '', model: row.model, size: row.size, price: row.price === null ? '' : String(row.price) } : blank);
+  const [itemId, setItemId] = useState(row?.itemId);
+  const [error, setError] = useState('');
+  const [added, setAdded] = useState(0);
+  const first = useRef<HTMLInputElement>(null);
+  const items = useMemo(() => data.items.filter(item => item.role === 'finished_good' && item.status !== 'inactive')
+    .map(item => ({ value: item.id, label: item.name, detail: item.sku })), [data.items]);
+  const set = (patch: Partial<typeof form>) => setForm(previous => ({ ...previous, ...patch }));
 
-  return <Card className="p-4 sm:p-5">
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h3 className="text-[13px] font-semibold text-fg">{name}</h3>
-        <p className="text-xs text-fg-3">Section {index + 1} of {count} · {section.rows.length} {section.rows.length === 1 ? 'row' : 'rows'}{missing ? ` · ${missing} without a price` : ''}</p>
-      </div>
-      <div className="flex items-center gap-1">
-        <button type="button" className={iconBtn} disabled={index === 0} onClick={() => onMove(-1)} aria-label={'Move ' + name + ' up'}><ChevronUp className="size-4" aria-hidden="true" /></button>
-        <button type="button" className={iconBtn} disabled={index === count - 1} onClick={() => onMove(1)} aria-label={'Move ' + name + ' down'}><ChevronDown className="size-4" aria-hidden="true" /></button>
-        <button type="button" className={cn(secondaryBtnClass, 'text-[var(--erp-danger)]')} onClick={onRemove}><Trash2 className="size-4" aria-hidden="true" /> Remove section</button>
-      </div>
-    </div>
-    <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-      <Field label="Heading" hint="Printed in red above the table, for example GMS Ceiling Fan.">
-        <input aria-label={`Section ${index + 1} heading`} className={inputClass} maxLength={PRICE_LIST_LIMITS.title} value={section.title} onChange={event => onChange({ ...section, title: event.target.value })} />
-        {showUrdu && <UrduField label={name + ' heading in Urdu'} english={section.title} value={section.titleUr} max={PRICE_LIST_LIMITS.title} onChange={value => onChange({ ...section, titleUr: value })} />}
+  function save(another: boolean) {
+    const next: PriceListRow = { id: row?.id ?? uid('plr'), ...(itemId ? { itemId } : {}), description: form.description, descriptionUr: form.descriptionUr,
+      model: form.model, size: form.size, price: form.price ? Number(form.price) : null };
+    const result = commit(input => ({ ...input, sections: input.sections.map(entry => entry.id !== section.id ? entry
+      : { ...entry, rows: row ? entry.rows.map(current => current.id === row.id ? next : current) : [...entry.rows, next] }) }));
+    if (result) { setError(result); return; }
+    if (!another) { onClose(); return; }
+    setAdded(count => count + 1);
+    setForm(blank);
+    setItemId(undefined);
+    setError('');
+    first.current?.focus();
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const another = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-another') === 'true';
+    save(another);
+  }
+
+  return <Modal open onClose={onClose} title={row ? 'Edit product' : 'Add product'} subtitle={(section.title || 'Section') + (added ? ` · ${added} added` : '')} maxWidth="max-w-2xl"
+    footer={<DialogFooter form="price-row" error={error} onClose={onClose} saveLabel={row ? 'Save product' : 'Add product'}
+      extra={!row && <button type="submit" form="price-row" data-another="true" className={secondaryBtnClass}>Add and add another</button>} />}>
+    <form id="price-row" onSubmit={submit} noValidate className="grid gap-3.5 sm:grid-cols-2">
+      {items.length > 0 && <Field label="Fill from an ERP item" hint="Optional. Copies the item's name and code; you can change them." className="sm:col-span-2">
+        <Select aria-label="Fill from an ERP item" placeholder="Choose a finished product" searchPlaceholder="Search products" value={itemId ?? ''} options={items} onChange={id => {
+          const item = data.items.find(entry => entry.id === id);
+          if (!item) return;
+          setItemId(id);
+          set({ description: item.name.slice(0, PRICE_LIST_LIMITS.description), model: item.sku.slice(0, PRICE_LIST_LIMITS.model) });
+        }} />
+      </Field>}
+      <Field label="Description" hint="For example Supreme Model or Heavy Duty Motor." className="sm:col-span-2">
+        <input ref={first} autoFocus className={inputClass} maxLength={PRICE_LIST_LIMITS.description} value={form.description} onChange={event => set({ description: event.target.value })} />
+      </Field>
+      <Field label="Model number">
+        <input className={inputClass} maxLength={PRICE_LIST_LIMITS.model} placeholder="GM 1010" value={form.model} onChange={event => set({ model: event.target.value })} />
+      </Field>
+      <Field label="Size">
+        <input className={inputClass} maxLength={PRICE_LIST_LIMITS.size} placeholder={'56" (1400 MM)'} value={form.size} onChange={event => set({ size: event.target.value })} />
+      </Field>
+      <Field label="Price, Rs" hint="Whole rupees. Leave empty if not decided yet.">
+        <input className={cn(inputClass, 'tabular-nums')} inputMode="numeric" value={form.price} onChange={event => set({ price: event.target.value.replace(/[^\d]/g, '').slice(0, 7) })} />
+      </Field>
+      <Field label="Description in Urdu" className="sm:col-span-2">
+        <input dir="rtl" lang="ur" className={urduInput} maxLength={PRICE_LIST_LIMITS.description} placeholder={toUrdu(form.description)} value={form.descriptionUr} onChange={event => set({ descriptionUr: event.target.value })} />
+        <UrduHint auto={toUrdu(form.description)} />
+      </Field>
+    </form>
+  </Modal>;
+}
+
+function SectionDialog({ section, after, commit, onClose }: { section?: PriceListSection; after?: number; commit: Commit; onClose: () => void }) {
+  const [form, setForm] = useState({ title: section?.title ?? '', titleUr: section?.titleUr ?? '', subtitle: section?.subtitle ?? 'AC 220v' });
+  const [error, setError] = useState('');
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!section && !form.title.trim()) { setError('Enter a heading for the section.'); return; }
+    const result = commit(input => {
+      if (section) return { ...input, sections: input.sections.map(entry => entry.id === section.id ? { ...entry, ...form } : entry) };
+      const created: PriceListSection = { id: uid('pls'), ...form, rows: [] };
+      const at = after === undefined ? input.sections.length : after + 1;
+      return { ...input, sections: [...input.sections.slice(0, at), created, ...input.sections.slice(at)] };
+    });
+    if (result) setError(result); else onClose();
+  }
+  return <Modal open onClose={onClose} title={section ? 'Edit section' : 'Add section'} subtitle={section ? section.title : 'A new group of products, for example GMS Room Heater.'} maxWidth="max-w-xl"
+    footer={<DialogFooter form="price-section" error={error} onClose={onClose} saveLabel={section ? 'Save section' : 'Add section'} />}>
+    <form id="price-section" onSubmit={submit} noValidate className="space-y-3.5">
+      <Field label="Heading" hint="Printed on the red band above the table.">
+        <input autoFocus className={inputClass} maxLength={PRICE_LIST_LIMITS.title} placeholder="GMS Ceiling Fan" value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} />
       </Field>
       <Field label="Line under the heading" hint="Voltage and watts, for example AC 220v (30 Watt). Printed as typed in both languages.">
-        <input className={inputClass} maxLength={PRICE_LIST_LIMITS.subtitle} value={section.subtitle} onChange={event => onChange({ ...section, subtitle: event.target.value })} />
+        <input className={inputClass} maxLength={PRICE_LIST_LIMITS.subtitle} value={form.subtitle} onChange={event => setForm({ ...form, subtitle: event.target.value })} />
       </Field>
-    </div>
-    <div className="relative mt-4 overflow-x-auto">
-      <table className="w-full min-w-[700px] text-[13px]">
-        <thead className="text-left text-[11.5px] text-fg-3">
-          <tr><th className="w-8 pb-1.5 font-medium">#</th><th className="pb-1.5 font-medium">Description</th><th className="w-[18%] pb-1.5 font-medium">Model no.</th>
-            <th className="w-[18%] pb-1.5 font-medium">Size</th><th className="w-[13%] pb-1.5 font-medium">Price, Rs</th><th className="w-[148px] pb-1.5"><span className="sr-only">Row actions</span></th></tr>
-        </thead>
-        <tbody>
-          {section.rows.map((row, rowIndex) => <tr key={row.id} className="align-top">
-            <td className="py-1 pr-2 pt-3 text-xs tabular-nums text-fg-3">{rowIndex + 1}</td>
-            <td className="py-1 pr-2">
-              <input aria-label={`${name} row ${rowIndex + 1} description`} className={inputClass} maxLength={PRICE_LIST_LIMITS.description} value={row.description} onChange={event => setRow(rowIndex, { description: event.target.value })} />
-              {showUrdu && <UrduField label={`${name} row ${rowIndex + 1} description in Urdu`} english={row.description} value={row.descriptionUr} max={PRICE_LIST_LIMITS.description} onChange={value => setRow(rowIndex, { descriptionUr: value })} />}
-            </td>
-            <td className="py-1 pr-2"><input aria-label={`${name} row ${rowIndex + 1} model`} className={inputClass} maxLength={PRICE_LIST_LIMITS.model} value={row.model} onChange={event => setRow(rowIndex, { model: event.target.value })} /></td>
-            <td className="py-1 pr-2"><input aria-label={`${name} row ${rowIndex + 1} size`} className={inputClass} maxLength={PRICE_LIST_LIMITS.size} placeholder={'56" (1400 MM)'} value={row.size} onChange={event => setRow(rowIndex, { size: event.target.value })} /></td>
-            <td className="py-1 pr-2"><input aria-label={`${name} row ${rowIndex + 1} price`} className={cn(inputClass, 'text-right tabular-nums', row.price === null && 'border-amber-300 dark:border-amber-700')} inputMode="numeric" placeholder="Price"
-              value={row.price ?? ''} onChange={event => {
-                const digits = event.target.value.replace(/[^\d]/g, '').slice(0, 7);
-                setRow(rowIndex, { price: digits ? Number(digits) : null });
-              }} /></td>
-            <td className="py-1"><div className="flex justify-end gap-0.5">
-              <button type="button" className={iconBtn} onClick={() => onChange({ ...section, rows: insertAfter(section.rows, rowIndex, blankRow()) })} aria-label={`Add a row below row ${rowIndex + 1}`} title="Add a row below"><Plus className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={iconBtn} disabled={rowIndex === 0} onClick={() => onChange({ ...section, rows: move(section.rows, rowIndex, -1) })} aria-label={`Move row ${rowIndex + 1} up`}><ChevronUp className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={iconBtn} disabled={rowIndex === section.rows.length - 1} onClick={() => onChange({ ...section, rows: move(section.rows, rowIndex, 1) })} aria-label={`Move row ${rowIndex + 1} down`}><ChevronDown className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={cn(iconBtn, 'hover:text-[var(--erp-danger)]')} onClick={() => onChange({ ...section, rows: section.rows.filter((_, i) => i !== rowIndex) })} aria-label={`Remove row ${rowIndex + 1}`}><Trash2 className="size-4" aria-hidden="true" /></button>
-            </div></td>
+      <Field label="Heading in Urdu">
+        <input dir="rtl" lang="ur" className={urduInput} maxLength={PRICE_LIST_LIMITS.title} placeholder={toUrdu(form.title)} value={form.titleUr} onChange={event => setForm({ ...form, titleUr: event.target.value })} />
+        <UrduHint auto={toUrdu(form.title)} />
+      </Field>
+    </form>
+  </Modal>;
+}
+
+function PricesDialog({ section, commit, onClose }: { section: PriceListSection; commit: Commit; onClose: () => void }) {
+  const [prices, setPrices] = useState(() => Object.fromEntries(section.rows.map(row => [row.id, row.price === null ? '' : String(row.price)])));
+  const [error, setError] = useState('');
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = commit(input => ({ ...input, sections: input.sections.map(entry => entry.id !== section.id ? entry
+      : { ...entry, rows: entry.rows.map(row => ({ ...row, price: prices[row.id] ? Number(prices[row.id]) : null })) }) }));
+    if (result) setError(result); else onClose();
+  }
+  return <Modal open onClose={onClose} title="Update prices" subtitle={section.title + ' · ' + section.rows.length + ' products'} maxWidth="max-w-2xl"
+    footer={<DialogFooter form="price-prices" error={error} onClose={onClose} saveLabel="Save prices" />}>
+    <form id="price-prices" onSubmit={submit} noValidate>
+      <table className="w-full text-[13px]">
+        <thead className="text-left text-[11.5px] text-fg-3"><tr><th className="pb-2 font-medium">Product</th><th className="pb-2 font-medium">Size</th><th className="w-36 pb-2 text-right font-medium">Price, Rs</th></tr></thead>
+        <tbody className="divide-y divide-line">
+          {section.rows.map((row, index) => <tr key={row.id}>
+            <td className="py-1.5 pr-3"><span className="font-medium text-fg">{row.description || row.model}</span>{row.description && row.model && <span className="block text-xs text-fg-3">{row.model}</span>}</td>
+            <td className="py-1.5 pr-3 text-fg-3">{row.size || '—'}</td>
+            <td className="py-1.5"><input autoFocus={index === 0} aria-label={'Price of ' + (row.description || row.model) + ' ' + row.model} inputMode="numeric"
+              className={cn(inputClass, 'text-right tabular-nums', !prices[row.id] && 'border-amber-300 dark:border-amber-700')} value={prices[row.id]}
+              onChange={event => setPrices({ ...prices, [row.id]: event.target.value.replace(/[^\d]/g, '').slice(0, 7) })} /></td>
           </tr>)}
         </tbody>
       </table>
-    </div>
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <button type="button" className={secondaryBtnClass} onClick={() => onChange({ ...section, rows: [...section.rows, blankRow()] })}><Plus className="size-4" aria-hidden="true" /> Add row</button>
-      {items.length > 0 && <Select className="w-full sm:w-72" aria-label={'Add a product from items to ' + name} placeholder="Add a product from items" searchPlaceholder="Search products" value="" options={items} onChange={addItem} />}
-      <button type="button" className={cn(secondaryBtnClass, 'sm:ml-auto')} onClick={onAddBelow}><Plus className="size-4" aria-hidden="true" /> Add section below</button>
-    </div>
-  </Card>;
+    </form>
+  </Modal>;
 }
 
-function TermsEditor({ terms, showUrdu, onChange }: { terms: PriceListTerm[]; showUrdu: boolean; onChange: (terms: PriceListTerm[]) => void }) {
-  const setTerm = (index: number, patch: Partial<PriceListTerm>) => onChange(terms.map((term, i) => i === index ? { ...term, ...patch } : term));
-  const full = terms.length >= PRICE_LIST_LIMITS.terms;
-  return <Card className="p-4 sm:p-5">
-    <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="text-[13px] font-semibold text-fg">Terms and conditions</h2>
-        <p className="text-xs text-fg-3">Printed on the back page between dashed lines, up to {PRICE_LIST_LIMITS.terms}. The standard terms have their Urdu written in; for new ones, type the Urdu with Show Urdu.</p>
-      </div>
-      <button type="button" className={secondaryBtnClass} onClick={() => {
-        if (terms.length && !window.confirm('Replace these terms with the 12 standard terms?')) return;
-        onChange(defaultPriceListTerms());
-      }}>Use the standard terms</button>
-    </div>
-    <ol className="space-y-2">
-      {terms.map((term, index) => <li key={term.id} className="flex items-start gap-2">
-        <span className="w-6 shrink-0 pt-2.5 text-right text-xs tabular-nums text-fg-3">{index + 1}</span>
-        <div className="min-w-0 flex-1">
-          <textarea aria-label={`Term ${index + 1}`} rows={2} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[56px] resize-y py-2 leading-5')} value={term.text} onChange={event => setTerm(index, { text: event.target.value })} />
-          {showUrdu && <UrduField multiline label={`Term ${index + 1} in Urdu`} english={term.text} value={term.textUr} max={PRICE_LIST_LIMITS.term} onChange={value => setTerm(index, { textUr: value })} />}
-        </div>
-        <div className="flex shrink-0 gap-0.5 pt-0.5">
-          <button type="button" className={iconBtn} disabled={full} onClick={() => onChange(insertAfter(terms, index, { id: uid('plt'), text: '' }))} aria-label={`Add a term below term ${index + 1}`} title="Add a term below"><Plus className="size-4" aria-hidden="true" /></button>
-          <button type="button" className={iconBtn} disabled={index === 0} onClick={() => onChange(move(terms, index, -1))} aria-label={`Move term ${index + 1} up`}><ChevronUp className="size-4" aria-hidden="true" /></button>
-          <button type="button" className={iconBtn} disabled={index === terms.length - 1} onClick={() => onChange(move(terms, index, 1))} aria-label={`Move term ${index + 1} down`}><ChevronDown className="size-4" aria-hidden="true" /></button>
-          <button type="button" className={cn(iconBtn, 'hover:text-[var(--erp-danger)]')} onClick={() => onChange(terms.filter((_, i) => i !== index))} aria-label={`Remove term ${index + 1}`}><Trash2 className="size-4" aria-hidden="true" /></button>
-        </div>
-      </li>)}
-    </ol>
-    <button type="button" className={cn(secondaryBtnClass, 'mt-3')} disabled={full} onClick={() => onChange([...terms, { id: uid('plt'), text: '' }])}>
-      <Plus className="size-4" aria-hidden="true" /> Add term
-    </button>
-  </Card>;
-}
-
-function PriceListEditor({ list, initial, first, onDone }: { list?: PriceList; initial: PriceListInput; first?: boolean; onDone: () => void }) {
-  const { data, savePriceList } = useErp();
-  const [draft, setDraft] = useState<PriceListInput>(initial);
-  const [showUrdu, setShowUrdu] = useState(false);
+function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: Commit; onClose: () => void }) {
+  const [form, setForm] = useState({ text: term?.text ?? '', textUr: term?.textUr ?? '' });
   const [error, setError] = useState('');
+  const auto = hasStandardUrdu(form.text) ? toUrdu(form.text) : '';
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!form.text.trim()) { setError('Write the term in English.'); return; }
+    const result = commit(input => ({ ...input, terms: term ? input.terms.map(entry => entry.id === term.id ? { ...entry, ...form } : entry) : [...input.terms, { id: uid('plt'), ...form }] }));
+    if (result) setError(result); else onClose();
+  }
+  return <Modal open onClose={onClose} title={term ? 'Edit term' : 'Add term'} subtitle="Printed on the back page of the price list." maxWidth="max-w-2xl"
+    footer={<DialogFooter form="price-term" error={error} onClose={onClose} saveLabel={term ? 'Save term' : 'Add term'} />}>
+    <form id="price-term" onSubmit={submit} noValidate className="space-y-3.5">
+      <Field label="Term">
+        <textarea autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
+      </Field>
+      <Field label="Term in Urdu">
+        <textarea dir="rtl" lang="ur" rows={2} maxLength={PRICE_LIST_LIMITS.term} className={cn(urduInput, 'min-h-[84px] py-1.5 leading-9')} placeholder={auto} value={form.textUr} onChange={event => setForm({ ...form, textUr: event.target.value })} />
+        <UrduHint auto={auto} />
+      </Field>
+    </form>
+  </Modal>;
+}
+
+function DetailsDialog({ list, commit, onClose }: { list: PriceList; commit: Commit; onClose: () => void }) {
+  const [form, setForm] = useState({ name: list.name, effectiveDate: list.effectiveDate, dateLabel: list.dateLabel, heading: list.heading,
+    companyName: list.company.name, address: list.company.address, contact: list.company.contact, links: list.company.links });
+  const [error, setError] = useState('');
+  const set = (patch: Partial<typeof form>) => setForm(previous => ({ ...previous, ...patch }));
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const { companyName, address, contact, links, ...details } = form;
+    const result = commit(input => ({ ...input, ...details, company: { name: companyName, address, contact, links } }));
+    if (result) setError(result); else onClose();
+  }
+  return <Modal open onClose={onClose} title="Edit list details" subtitle={list.number + ' · ' + list.name} maxWidth="max-w-3xl"
+    footer={<DialogFooter form="price-details" error={error} onClose={onClose} saveLabel="Save details" />}>
+    <form id="price-details" onSubmit={submit} noValidate className="grid gap-3.5 sm:grid-cols-2">
+      <Field label="List name" hint="For your register, for example Retail Dec-2026." className="sm:col-span-2">
+        <input autoFocus className={inputClass} maxLength={80} value={form.name} onChange={event => set({ name: event.target.value })} />
+      </Field>
+      <Field label="Prices start on">
+        <input type="date" className={inputClass} value={form.effectiveDate} onChange={event => {
+          const label = priceListDateLabel(event.target.value);
+          set({ effectiveDate: event.target.value, ...(label && form.dateLabel === priceListDateLabel(form.effectiveDate) ? { dateLabel: label } : {}) });
+        }} />
+      </Field>
+      <Field label="Date printed on the list" hint="Shown in the red badge, for example Dec-2026.">
+        <input className={inputClass} maxLength={20} value={form.dateLabel} onChange={event => set({ dateLabel: event.target.value })} />
+      </Field>
+      <Field label="Heading">
+        <input className={inputClass} maxLength={40} value={form.heading} onChange={event => set({ heading: event.target.value })} />
+      </Field>
+      <Field label="Company name">
+        <input className={inputClass} maxLength={80} value={form.companyName} onChange={event => set({ companyName: event.target.value })} />
+      </Field>
+      <Field label="Address" className="sm:col-span-2">
+        <input className={inputClass} maxLength={120} value={form.address} onChange={event => set({ address: event.target.value })} />
+      </Field>
+      <Field label="Contact numbers" className="sm:col-span-2">
+        <input className={inputClass} maxLength={120} value={form.contact} onChange={event => set({ contact: event.target.value })} />
+      </Field>
+      <Field label="Website, email and social links" hint="One per line, up to 4." className="sm:col-span-2">
+        <textarea className={cn(inputClass, 'min-h-[76px] py-2')} value={form.links} onChange={event => set({ links: event.target.value })} />
+      </Field>
+    </form>
+  </Modal>;
+}
+
+/* ---------- One price list: overview, products, terms and details ---------- */
+
+type Dialog =
+  | { kind: 'row'; section: PriceListSection; row?: PriceListRow }
+  | { kind: 'section'; section?: PriceListSection; after?: number }
+  | { kind: 'prices'; section: PriceListSection }
+  | { kind: 'term'; term?: PriceListTerm }
+  | { kind: 'details' };
+
+type Tab = 'overview' | 'products' | 'terms' | 'details';
+
+function Stat({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: 'warn' }) {
+  return <Card className="p-4">
+    <p className="text-xs font-medium text-fg-3">{label}</p>
+    <p className={cn('mt-1 text-[22px] font-semibold tracking-[-0.02em] tabular-nums', tone === 'warn' ? 'text-amber-700 dark:text-amber-400' : 'text-fg')}>{value}</p>
+    {detail && <p className="mt-0.5 text-xs text-fg-3">{detail}</p>}
+  </Card>;
+}
+
+const priceRange = (rows: PriceListRow[]) => {
+  const prices = rows.map(row => row.price).filter((price): price is number => price !== null);
+  return prices.length ? { low: Math.min(...prices), high: Math.max(...prices) } : null;
+};
+
+function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: () => void; onOpen: (id: string) => void }) {
+  const { data, role, savePriceList, deletePriceList } = useErp();
+  const canEdit = canEditPriceLists(role);
+  const [tab, setTab] = useState<Tab>('overview');
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [preview, setPreview] = useState(false);
-  const [dirty, setDirty] = useState(!list);
-  const errorRef = useRef<HTMLParagraphElement>(null);
-  const update = (patch: Partial<PriceListInput>) => { setDraft(previous => ({ ...previous, ...patch })); setDirty(true); };
-  const items = useMemo(() => data.items.filter(item => item.role === 'finished_good' && item.status !== 'inactive')
-    .map(item => ({ value: item.id, label: item.name, detail: item.sku })), [data.items]);
-  const setSection = (index: number, next: PriceListSection) => update({ sections: draft.sections.map((section, i) => i === index ? next : section) });
-  const rows = priceListRows(draft);
-  const missing = priceListMissingPrices(draft);
+  const [message, setMessage] = useState('');
+  const rows = priceListRows(list);
+  const missing = priceListMissingPrices(list);
+  const range = priceRange(list.sections.flatMap(section => section.rows));
+  const lists = data.priceLists ?? [];
 
-  function save() {
-    const result = savePriceList(draft, list?.id);
-    if ('error' in result) {
-      setError(result.error);
-      requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-      return;
-    }
-    setDirty(false);
-    onDone();
+  const commit: Commit = change => {
+    const result = savePriceList(change(asInput(list)), list.id);
+    return 'error' in result ? result.error : undefined;
+  };
+  const quick = (change: (input: PriceListInput) => PriceListInput) => setMessage(commit(change) ?? '');
+  const mapSections = (change: (sections: PriceListSection[]) => PriceListSection[]) => quick(input => ({ ...input, sections: change(input.sections) }));
+  const mapRows = (sectionId: string, change: (rows: PriceListRow[]) => PriceListRow[]) =>
+    mapSections(sections => sections.map(section => section.id === sectionId ? { ...section, rows: change(section.rows) } : section));
+
+  function copy() {
+    const input = copyPriceListInput(list, factoryDate());
+    const result = savePriceList({ ...input, name: uniqueName(input.name, lists) });
+    if ('error' in result) setMessage(result.error); else onOpen(result.id);
   }
 
-  function leave() {
-    if (dirty && !window.confirm('Leave without saving this price list? Your changes will be lost.')) return;
-    onDone();
-  }
+  const tabs = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'products', label: 'Products', count: rows },
+    { id: 'terms', label: 'Terms & conditions', count: list.terms.length },
+    { id: 'details', label: 'Company & details' },
+  ];
 
-  const actions = <>
-    <button type="button" aria-pressed={showUrdu} onClick={() => setShowUrdu(value => !value)} className={cn(secondaryBtnClass, showUrdu && 'border-[var(--accent)] text-[var(--accent)]')}>
-      <span className="font-[GMS_Urdu,serif] text-[15px] leading-none">اردو</span> {showUrdu ? 'Hide Urdu' : 'Show Urdu'}
-    </button>
-    <button type="button" className={secondaryBtnClass} onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</button>
-    <button type="button" className={primaryBtnClass} onClick={save}>Save price list</button>
-  </>;
-
-  return <div className="space-y-5 pb-20">
-    {!first && <button type="button" onClick={leave} className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] text-fg-3 transition-colors hover:text-fg">
+  return <div className="space-y-5">
+    <button type="button" onClick={onBack} className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] text-fg-3 transition-colors hover:text-fg">
       <ArrowLeft className="size-3.5" aria-hidden="true" /> Price lists
-    </button>}
-    <PageHeader title={first ? 'Price lists' : list ? 'Edit ' + list.number : 'New price list'}
-      subtitle={(first ? 'Your first price list is ready below, filled in from the GMS catalogue. Add the prices, change anything, then save. ' : '')
-        + `${draft.sections.length} sections, ${rows} products${missing ? `, ${missing} still without a price` : ', all priced'}. Type in English; the Urdu PDF is converted automatically.`}
-      actions={actions} />
-    {error && <p ref={errorRef} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-[var(--erp-danger)] dark:border-red-900 dark:bg-red-950/40">{error}</p>}
-
-    <Card className="p-4 sm:p-5">
-      <h2 className="mb-4 text-[13px] font-semibold text-fg">List details</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="List name" hint="For your register, for example Retail Dec-2026." className="lg:col-span-2">
-          <input className={inputClass} maxLength={80} value={draft.name} onChange={event => update({ name: event.target.value })} />
-        </Field>
-        <Field label="Prices start on">
-          <input type="date" className={inputClass} value={draft.effectiveDate} onChange={event => {
-            const label = priceListDateLabel(event.target.value);
-            update({ effectiveDate: event.target.value, ...(label && draft.dateLabel === priceListDateLabel(draft.effectiveDate) ? { dateLabel: label } : {}) });
-          }} />
-        </Field>
-        <Field label="Date printed on the list" hint="Shown in red beside the heading.">
-          <input className={inputClass} maxLength={20} value={draft.dateLabel} onChange={event => update({ dateLabel: event.target.value })} />
-        </Field>
-        <Field label="Heading">
-          <input className={inputClass} maxLength={40} value={draft.heading} onChange={event => update({ heading: event.target.value })} />
-        </Field>
-        <Field label="Company name">
-          <input className={inputClass} maxLength={80} value={draft.company.name} onChange={event => update({ company: { ...draft.company, name: event.target.value } })} />
-        </Field>
-        <Field label="Address" className="lg:col-span-2">
-          <input className={inputClass} maxLength={120} value={draft.company.address} onChange={event => update({ company: { ...draft.company, address: event.target.value } })} />
-        </Field>
-        <Field label="Contact numbers" className="lg:col-span-2">
-          <input className={inputClass} maxLength={120} value={draft.company.contact} onChange={event => update({ company: { ...draft.company, contact: event.target.value } })} />
-        </Field>
-        <Field label="Website, email and social links" hint="One per line, up to 4." className="lg:col-span-2">
-          <textarea className={cn(inputClass, 'min-h-[72px] py-2')} value={draft.company.links} onChange={event => update({ company: { ...draft.company, links: event.target.value } })} />
-        </Field>
-      </div>
-    </Card>
-
-    {draft.sections.map((section, index) => <SectionEditor key={section.id} section={section} index={index} count={draft.sections.length} items={items} showUrdu={showUrdu}
-      onChange={next => setSection(index, next)} onMove={step => update({ sections: move(draft.sections, index, step) })}
-      onAddBelow={() => update({ sections: insertAfter(draft.sections, index, blankSection()) })}
-      onRemove={() => {
-        if (section.rows.length && !window.confirm('Remove ' + (section.title || 'section ' + (index + 1)) + ' and its ' + section.rows.length + ' rows?')) return;
-        update({ sections: draft.sections.filter((_, i) => i !== index) });
-      }} />)}
-    <button type="button" className={secondaryBtnClass} onClick={() => update({ sections: [...draft.sections, blankSection()] })}>
-      <Plus className="size-4" aria-hidden="true" /> Add section
     </button>
+    <PageHeader title={list.name}
+      subtitle={`${list.number} · Prices from ${formatDate(list.effectiveDate)} · Printed as ${list.dateLabel} · Last saved ${savedAt(list.updatedAt)}`}
+      actions={<>
+        {canEdit && <>
+          <button type="button" className={secondaryBtnClass} onClick={copy}><Copy className="size-4" aria-hidden="true" /> Copy as new list</button>
+          <button type="button" className={cn(secondaryBtnClass, 'text-[var(--erp-danger)]')} onClick={() => {
+            if (!window.confirm('Delete ' + list.number + ' ' + list.name + '? This cannot be undone.')) return;
+            const error = deletePriceList(list.id);
+            if (error) setMessage(error); else onBack();
+          }}><Trash2 className="size-4" aria-hidden="true" /> Delete</button>
+        </>}
+        <button type="button" className={primaryBtnClass} onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</button>
+      </>} />
+    {message && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-[var(--erp-danger)] dark:border-red-900 dark:bg-red-950/40">{message}</p>}
+    <PageTabs label="Price list views" tabs={tabs} active={tab} onChange={id => setTab(id as Tab)} />
 
-    <TermsEditor terms={draft.terms} showUrdu={showUrdu} onChange={terms => update({ terms })} />
+    {tab === 'overview' && <div className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Products" value={String(rows)} detail={`in ${list.sections.length} ${list.sections.length === 1 ? 'section' : 'sections'}`} />
+        <Stat label="Without a price" value={String(missing)} detail={missing ? 'Print as a dash until priced' : 'Every product is priced'} tone={missing ? 'warn' : undefined} />
+        <Stat label="Price range" value={range ? rupees(range.low) : '—'} detail={range ? 'up to ' + rupees(range.high) : 'No prices yet'} />
+        <Stat label="Terms" value={String(list.terms.length)} detail={termsWithoutUrdu(list) ? termsWithoutUrdu(list) + ' without Urdu' : 'All have Urdu'} />
+      </div>
+      {missing > 0 && canEdit && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <span className="mr-auto">{missing} {missing === 1 ? 'product has' : 'products have'} no price yet. Use Update prices on each section to fill them in.</span>
+        <button type="button" className={secondaryBtnClass} onClick={() => setTab('products')}>Go to products</button>
+      </div>}
+      <Card className="overflow-hidden">
+        <div className="border-b border-line px-5 py-3.5"><h2 className="text-[13px] font-semibold text-fg">Sections</h2></div>
+        {list.sections.length === 0 ? <EmptyState title="No sections yet" description="Add a section on the Products tab, then add its products." />
+          : <div className="overflow-x-auto"><table className="w-full text-left text-[13px]">
+            <thead className="border-b border-line bg-surface-2 text-[11.5px] text-fg-3"><tr>
+              <th className="px-5 py-2.5 font-medium">Section</th><th className="px-4 py-2.5 font-medium">Line under heading</th>
+              <th className="px-4 py-2.5 text-right font-medium">Products</th><th className="px-4 py-2.5 text-right font-medium">Without a price</th>
+              <th className="px-5 py-2.5 text-right font-medium">Price range</th></tr></thead>
+            <tbody className="divide-y divide-line">
+              {list.sections.map(section => {
+                const sectionRange = priceRange(section.rows);
+                const sectionMissing = section.rows.filter(row => row.price === null).length;
+                return <tr key={section.id} className="hover:bg-surface-2/60">
+                  <td className="px-5 py-2.5"><button type="button" className="text-left font-medium text-fg hover:underline" onClick={() => setTab('products')}>{section.title}</button></td>
+                  <td className="px-4 py-2.5 text-fg-3">{section.subtitle || '—'}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{section.rows.length}</td>
+                  <td className={cn('px-4 py-2.5 text-right tabular-nums', sectionMissing ? 'text-amber-700 dark:text-amber-400' : 'text-fg-3')}>{sectionMissing || '—'}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums">{sectionRange ? (sectionRange.low === sectionRange.high ? rupees(sectionRange.low) : rupees(sectionRange.low) + ' – ' + sectionRange.high.toLocaleString('en-US')) : '—'}</td>
+                </tr>;
+              })}
+            </tbody>
+          </table></div>}
+      </Card>
+    </div>}
 
-    <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-line bg-surface/95 p-3 shadow-(--overlay-shadow) backdrop-blur">
-      <span className="mr-auto text-xs text-fg-3">{dirty ? 'Unsaved changes' : 'Saved'}</span>
-      {!first && <button type="button" className={secondaryBtnClass} onClick={leave}>Cancel</button>}
-      <button type="button" className={secondaryBtnClass} onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</button>
-      <button type="button" className={primaryBtnClass} onClick={save}>Save price list</button>
-    </div>
-    {preview && <PriceListPreview list={{ ...draft, number: list?.number }} onClose={() => setPreview(false)} />}
+    {tab === 'products' && <div className="space-y-4">
+      {canEdit && <div className="flex justify-end"><button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'section' })}><Plus className="size-4" aria-hidden="true" /> Add section</button></div>}
+      {list.sections.length === 0 && <Card><EmptyState title="No sections yet" description="Sections group your products, for example GMS Ceiling Fan or GMS Exhaust Fan."
+        actionLabel={canEdit ? 'Add section' : undefined} onAction={canEdit ? () => setDialog({ kind: 'section' }) : undefined} /></Card>}
+      {list.sections.map((section, index) => {
+        const sectionMissing = section.rows.filter(row => row.price === null).length;
+        return <Card key={section.id} className="overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[14px] font-semibold text-fg">{section.title}</h2>
+                {section.subtitle && <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[11.5px] font-medium text-fg-2">{section.subtitle}</span>}
+              </div>
+              <p className="text-xs text-fg-3">{section.rows.length} {section.rows.length === 1 ? 'product' : 'products'}{sectionMissing ? ` · ${sectionMissing} without a price` : ''}</p>
+            </div>
+            {canEdit && <div className="flex flex-wrap items-center gap-1.5">
+              <button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'row', section })}><Plus className="size-4" aria-hidden="true" /> Add product</button>
+              {section.rows.length > 0 && <button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'prices', section })}>Update prices</button>}
+              <button type="button" className={iconBtn} aria-label={'Edit section ' + section.title} title="Edit section" onClick={() => setDialog({ kind: 'section', section })}><Pencil className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={iconBtn} aria-label={'Move ' + section.title + ' up'} disabled={index === 0} onClick={() => mapSections(sections => move(sections, index, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={iconBtn} aria-label={'Move ' + section.title + ' down'} disabled={index === list.sections.length - 1} onClick={() => mapSections(sections => move(sections, index, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={dangerIconBtn} aria-label={'Delete section ' + section.title} onClick={() => {
+                if (!window.confirm('Delete ' + section.title + (section.rows.length ? ' and its ' + section.rows.length + ' products' : '') + '?')) return;
+                mapSections(sections => sections.filter(entry => entry.id !== section.id));
+              }}><Trash2 className="size-4" aria-hidden="true" /></button>
+            </div>}
+          </div>
+          {section.rows.length === 0 ? <p className="px-5 py-6 text-center text-sm text-fg-3">No products in this section yet.{canEdit && <> <button type="button" className="font-medium text-[var(--accent)] hover:underline" onClick={() => setDialog({ kind: 'row', section })}>Add a product</button></>}</p>
+            : <div className="overflow-x-auto"><table className="w-full text-left text-[13px]">
+              <thead className="bg-surface-2 text-[11.5px] text-fg-3"><tr>
+                <th className="w-10 py-2 pl-5 pr-2 font-medium">#</th><th className="px-3 py-2 font-medium">Description</th><th className="px-3 py-2 font-medium">Model no.</th>
+                <th className="px-3 py-2 font-medium">Size</th><th className="px-3 py-2 text-right font-medium">Price</th>{canEdit && <th className="w-[140px] py-2 pr-4"><span className="sr-only">Actions</span></th>}</tr></thead>
+              <tbody className="divide-y divide-line">
+                {section.rows.map((row, rowIndex) => <tr key={row.id} className="group hover:bg-surface-2/60">
+                  <td className="py-2 pl-5 pr-2 text-xs tabular-nums text-fg-3">{rowIndex + 1}</td>
+                  <td className="px-3 py-2"><span className="text-fg">{row.description || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-2 font-medium">{row.model || '—'}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-fg-2">{row.size || '—'}</td>
+                  <td className={cn('whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums', row.price === null && 'font-normal text-amber-700 dark:text-amber-400')}>{row.price === null ? 'No price' : rupees(row.price)}</td>
+                  {canEdit && <td className="py-1.5 pr-4"><div className="flex justify-end gap-0.5">
+                    <button type="button" className={iconBtn} aria-label={'Edit ' + (row.description || row.model) + ' ' + row.model} title="Edit" onClick={() => setDialog({ kind: 'row', section, row })}><Pencil className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={iconBtn} aria-label={'Move row ' + (rowIndex + 1) + ' up'} disabled={rowIndex === 0} onClick={() => mapRows(section.id, list => move(list, rowIndex, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={iconBtn} aria-label={'Move row ' + (rowIndex + 1) + ' down'} disabled={rowIndex === section.rows.length - 1} onClick={() => mapRows(section.id, list => move(list, rowIndex, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={dangerIconBtn} aria-label={'Delete ' + (row.description || row.model) + ' ' + row.model} onClick={() => {
+                      if (!window.confirm('Delete ' + [row.description, row.model].filter(Boolean).join(' ') + ' from this list?')) return;
+                      mapRows(section.id, list => list.filter(entry => entry.id !== row.id));
+                    }}><Trash2 className="size-4" aria-hidden="true" /></button>
+                  </div></td>}
+                </tr>)}
+              </tbody>
+            </table></div>}
+          {canEdit && <div className="flex justify-end border-t border-line px-5 py-2">
+            <button type="button" className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-fg-3 hover:bg-surface-3 hover:text-fg" onClick={() => setDialog({ kind: 'section', after: index })}>
+              <Plus className="size-3.5" aria-hidden="true" /> Add section below
+            </button>
+          </div>}
+        </Card>;
+      })}
+    </div>}
+
+    {tab === 'terms' && <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+        <div><h2 className="text-[14px] font-semibold text-fg">Terms and conditions</h2>
+          <p className="text-xs text-fg-3">{list.terms.length} of {PRICE_LIST_LIMITS.terms}. Printed on the back page.</p></div>
+        {canEdit && <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={secondaryBtnClass} onClick={() => {
+            if (list.terms.length && !window.confirm('Replace these terms with the 12 standard terms?')) return;
+            quick(input => ({ ...input, terms: defaultPriceListTerms() }));
+          }}>Use the standard terms</button>
+          <button type="button" className={primaryBtnClass} disabled={list.terms.length >= PRICE_LIST_LIMITS.terms} onClick={() => setDialog({ kind: 'term' })}><Plus className="size-4" aria-hidden="true" /> Add term</button>
+        </div>}
+      </div>
+      {list.terms.length === 0 ? <EmptyState title="No terms" description="The back page prints without a terms box." />
+        : <ol className="divide-y divide-line">
+          {list.terms.map((term, index) => {
+            const urdu = Boolean(term.textUr) || hasStandardUrdu(term.text);
+            return <li key={term.id} className="flex items-start gap-3 px-5 py-3">
+              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-xs font-semibold tabular-nums text-red-700 dark:bg-red-950/50 dark:text-red-300">{index + 1}</span>
+              <div className="min-w-0 flex-1 text-[13px]">
+                <p className="text-fg">{term.text}</p>
+                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu yet: the Urdu PDF prints this term in English.</p>}
+              </div>
+              {canEdit && <div className="flex shrink-0 gap-0.5">
+                <button type="button" className={iconBtn} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={iconBtn} aria-label={'Move term ' + (index + 1) + ' up'} disabled={index === 0} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, -1) }))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={iconBtn} aria-label={'Move term ' + (index + 1) + ' down'} disabled={index === list.terms.length - 1} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, 1) }))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={dangerIconBtn} aria-label={'Delete term ' + (index + 1)} onClick={() => {
+                  if (!window.confirm('Delete term ' + (index + 1) + '?')) return;
+                  quick(input => ({ ...input, terms: input.terms.filter(entry => entry.id !== term.id) }));
+                }}><Trash2 className="size-4" aria-hidden="true" /></button>
+              </div>}
+            </li>;
+          })}
+        </ol>}
+    </Card>}
+
+    {tab === 'details' && <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+        <div><h2 className="text-[14px] font-semibold text-fg">Company and list details</h2><p className="text-xs text-fg-3">Printed in the page header and on the back page.</p></div>
+        {canEdit && <button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'details' })}><Pencil className="size-4" aria-hidden="true" /> Edit details</button>}
+      </div>
+      <dl className="grid gap-x-8 gap-y-4 px-5 py-5 text-[13px] sm:grid-cols-2">
+        {([
+          ['List name', list.name], ['Number', list.number], ['Prices start on', formatDate(list.effectiveDate)], ['Date printed on the list', list.dateLabel],
+          ['Heading', list.heading], ['Company name', list.company.name], ['Address', list.company.address], ['Contact numbers', list.company.contact],
+          ['Website, email and social links', list.company.links.split('\n').filter(Boolean).join(' · ')], ['Last saved', savedAt(list.updatedAt)],
+        ] as const).map(([label, value]) => <div key={label}>
+          <dt className="text-xs font-medium text-fg-3">{label}</dt>
+          <dd className="mt-0.5 text-fg">{value || <span className="text-fg-4">Not set</span>}</dd>
+        </div>)}
+      </dl>
+    </Card>}
+
+    {dialog?.kind === 'row' && <RowDialog key={dialog.row?.id ?? 'new'} section={list.sections.find(entry => entry.id === dialog.section.id) ?? dialog.section} row={dialog.row} commit={commit} onClose={() => setDialog(null)} />}
+    {dialog?.kind === 'section' && <SectionDialog section={dialog.section} after={dialog.after} commit={commit} onClose={() => setDialog(null)} />}
+    {dialog?.kind === 'prices' && <PricesDialog section={dialog.section} commit={commit} onClose={() => setDialog(null)} />}
+    {dialog?.kind === 'term' && <TermDialog term={dialog.term} commit={commit} onClose={() => setDialog(null)} />}
+    {dialog?.kind === 'details' && <DetailsDialog list={list} commit={commit} onClose={() => setDialog(null)} />}
+    {preview && <PriceListPreview list={list} onClose={() => setPreview(false)} />}
   </div>;
 }
 
 /* ---------- Register ---------- */
 
+function uniqueName(name: string, lists: PriceList[]) {
+  const taken = new Set(lists.map(list => list.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  for (let n = 2; ; n++) if (!taken.has((name + ' (' + n + ')').toLowerCase())) return name + ' (' + n + ')';
+}
+
 export function PriceListsView() {
-  const { data, role, deletePriceList } = useErp();
+  const { data, role, savePriceList } = useErp();
   const lists = data.priceLists ?? [];
   const canEdit = canEditPriceLists(role);
-  const [editing, setEditing] = useState<{ list?: PriceList; initial: PriceListInput } | null>(null);
-  const [starter] = useState(() => priceListTemplate(factoryDate()));
+  const [openId, setOpenId] = useState<string | null>(null);
   const [preview, setPreview] = useState<PriceList | null>(null);
   const [message, setMessage] = useState('');
+  const open = lists.find(list => list.id === openId);
 
-  if (editing) return <PriceListEditor key={editing.list?.id ?? 'new'} list={editing.list} initial={editing.initial} onDone={() => setEditing(null)} />;
-  // With no lists yet, the page opens on a ready-made list to fill in.
-  if (!lists.length && canEdit) return <PriceListEditor key="first" first initial={starter} onDone={() => undefined} />;
-  const startNew = () => setEditing({ initial: priceListTemplate(factoryDate()) });
+  if (open) return <PriceListDetail key={open.id} list={open} onBack={() => setOpenId(null)} onOpen={setOpenId} />;
+
+  function create() {
+    const input = priceListTemplate(factoryDate());
+    const result = savePriceList({ ...input, name: uniqueName(input.name, lists) });
+    if ('error' in result) setMessage(result.error); else setOpenId(result.id);
+  }
 
   return <div className="space-y-5">
     <PageHeader title="Price lists"
-      subtitle="Dealer and retail price lists with terms and conditions. Print them or download a PDF in English or Urdu to send on WhatsApp."
-      actions={canEdit && <button type="button" className={primaryBtnClass} onClick={startNew}><Plus className="size-4" aria-hidden="true" /> New price list</button>} />
+      subtitle="Dealer and retail price lists with terms and conditions. Open a list to review or change it, then print it or download a PDF in English or Urdu."
+      actions={canEdit && <button type="button" className={primaryBtnClass} onClick={create}><Plus className="size-4" aria-hidden="true" /> New price list</button>} />
     {message && <p role="alert" className="text-sm text-[var(--erp-danger)]">{message}</p>}
     <Card className="overflow-hidden">
-      {lists.length === 0 ? <EmptyState title="No price lists yet" description="The owner or an accounts officer can create price lists." />
-        : <div className="overflow-x-auto"><table className="w-full text-left text-[13px]">
+      {lists.length === 0 ? <EmptyState title="No price lists yet"
+        description={canEdit ? 'Create one and it starts filled in from the GMS catalogue: 7 sections and 35 products with the standard terms. Then add the prices.' : 'The owner or an accounts officer can create price lists.'}
+        actionLabel={canEdit ? 'Create price list' : undefined} onAction={canEdit ? create : undefined} />
+        : <>
+        <ul className="divide-y divide-line sm:hidden">
+          {lists.map(list => {
+            const missing = priceListMissingPrices(list);
+            return <li key={list.id} className="px-4 py-3.5">
+              <button type="button" onClick={() => setOpenId(list.id)} className="block w-full text-left">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate font-medium text-fg">{list.name}</span>
+                  <span className="shrink-0 font-mono text-xs text-fg-3">{list.number}</span>
+                </span>
+                <span className="mt-0.5 block text-xs text-fg-3">
+                  From {formatDate(list.effectiveDate)} · {list.sections.length} sections · {priceListRows(list)} products
+                  {missing > 0 && <span className="text-amber-700 dark:text-amber-400"> · {missing} without a price</span>}
+                </span>
+              </button>
+              <div className="mt-2.5 flex gap-1.5">
+                <button type="button" className={secondaryBtnClass} onClick={() => setOpenId(list.id)}>Open</button>
+                <button type="button" className={secondaryBtnClass} onClick={() => setPreview(list)}><FileText className="size-4" aria-hidden="true" /> PDF</button>
+              </div>
+            </li>;
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block"><table className="w-full text-left text-[13px]">
           <thead className="border-b border-line bg-surface-2 text-[11.5px] text-fg-3">
-            <tr><th className="px-5 py-3 font-medium">Number</th><th className="px-4 py-3 font-medium">Name</th><th className="px-4 py-3 font-medium">Prices from</th>
-              <th className="px-4 py-3 text-right font-medium">Products</th><th className="px-4 py-3 font-medium">Last saved</th><th className="px-5 py-3 text-right font-medium">Actions</th></tr>
+            <tr><th className="whitespace-nowrap px-5 py-3 font-medium">Number</th><th className="px-4 py-3 font-medium">Name</th><th className="px-4 py-3 font-medium">Prices from</th>
+              <th className="px-4 py-3 text-right font-medium">Sections</th><th className="px-4 py-3 text-right font-medium">Products</th><th className="px-4 py-3 font-medium">Last saved</th><th className="px-5 py-3 text-right font-medium"><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody className="divide-y divide-line">
             {lists.map(list => {
               const missing = priceListMissingPrices(list);
-              const edit = () => setEditing({ list, initial: structuredClone(list) });
-              return <tr key={list.id} className="hover:bg-surface-2/60">
-                <td className="px-5 py-3 font-mono text-xs">{list.number}</td>
-                <td className="px-4 py-3">{canEdit ? <button type="button" onClick={edit} className="text-left font-medium text-fg hover:underline">{list.name}</button> : <span className="font-medium text-fg">{list.name}</span>}
+              return <tr key={list.id} className="cursor-pointer hover:bg-surface-2/60" onClick={() => setOpenId(list.id)}>
+                <td className="whitespace-nowrap px-5 py-3 font-mono text-xs">{list.number}</td>
+                <td className="px-4 py-3"><button type="button" onClick={event => { event.stopPropagation(); setOpenId(list.id); }} className="text-left font-medium text-fg hover:underline">{list.name}</button>
                   <span className="block text-xs text-fg-3">{list.dateLabel}</span></td>
-                <td className="px-4 py-3 tabular-nums">{formatDate(list.effectiveDate)}</td>
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDate(list.effectiveDate)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{list.sections.length}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{priceListRows(list)}{missing > 0 && <span className="block text-xs text-amber-700 dark:text-amber-400">{missing} without a price</span>}</td>
-                <td className="px-4 py-3 text-fg-3">{formatDate(list.updatedAt)}</td>
-                <td className="px-5 py-3"><div className="flex flex-wrap justify-end gap-1.5">
-                  <button type="button" className={secondaryBtnClass} onClick={() => setPreview(list)}><FileText className="size-4" aria-hidden="true" /> PDF</button>
-                  {canEdit && <>
-                    <button type="button" className={secondaryBtnClass} onClick={edit}><Pencil className="size-4" aria-hidden="true" /> Edit</button>
-                    <button type="button" className={secondaryBtnClass} onClick={() => setEditing({ initial: copyPriceListInput(list, factoryDate()) })}><Copy className="size-4" aria-hidden="true" /> Copy</button>
-                    <button type="button" className={cn(secondaryBtnClass, 'text-[var(--erp-danger)]')} aria-label={'Delete ' + list.name} onClick={() => {
-                      if (!window.confirm('Delete ' + list.number + ' ' + list.name + '? This cannot be undone.')) return;
-                      setMessage(deletePriceList(list.id) ?? '');
-                    }}><Trash2 className="size-4" aria-hidden="true" /></button>
-                  </>}
+                <td className="px-4 py-3 text-fg-3">{savedAt(list.updatedAt)}</td>
+                <td className="px-5 py-3"><div className="flex justify-end gap-1.5">
+                  <button type="button" className={secondaryBtnClass} onClick={event => { event.stopPropagation(); setPreview(list); }}><FileText className="size-4" aria-hidden="true" /> PDF</button>
+                  <button type="button" className={secondaryBtnClass} onClick={event => { event.stopPropagation(); setOpenId(list.id); }}>Open</button>
                 </div></td>
               </tr>;
             })}
           </tbody>
-        </table></div>}
+        </table></div></>}
     </Card>
     {preview && <PriceListPreview list={preview} onClose={() => setPreview(null)} />}
   </div>;

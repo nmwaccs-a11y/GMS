@@ -78,7 +78,7 @@ test('a copy has new ids, the new date and the same prices', () => {
 
 test('layout fills columns right to left, never strands a heading and splits long sections', () => {
   const g = PRICE_LIST_GEOMETRY;
-  const perColumn = Math.floor((priceListColumnHeight() - g.header - g.tableHead) / g.row);
+  const perColumn = Math.floor((priceListColumnHeight() - g.frame - g.header - g.tableHead) / g.row);
   const pages = layoutPriceList({ sections: [section(perColumn + 3), section(4), section(2)] });
   assert.equal(pages.length, 2);
   assert.equal(pages[0].kind, 'products');
@@ -92,14 +92,14 @@ test('layout fills columns right to left, never strands a heading and splits lon
   assert.equal(placed, perColumn + 9);
   // Each column fits its height.
   for (const column of pages.flatMap(p => p.columns)) {
-    const used = column.reduce((h, s, i) => h + (i ? g.sectionGap : 0) + g.header + g.tableHead + (s.to - s.from) * g.row, 0);
+    const used = column.reduce((h, s, i) => h + (i ? g.sectionGap : 0) + g.frame + g.header + g.tableHead + (s.to - s.from) * g.row, 0);
     assert.ok(used <= priceListColumnHeight() + 1e-9);
   }
 });
 
 test('a fifth column goes on the back page; more adds product pages', () => {
   const g = PRICE_LIST_GEOMETRY;
-  const perColumn = Math.floor((priceListColumnHeight() - g.header - g.tableHead) / g.row);
+  const perColumn = Math.floor((priceListColumnHeight() - g.frame - g.header - g.tableHead) / g.row);
   const five = layoutPriceList({ sections: Array.from({ length: 5 }, () => section(perColumn)) });
   assert.deepEqual(five.map(p => p.kind), ['products', 'back']);
   assert.equal(five[1].columns[0][0].section, 4);
@@ -131,7 +131,7 @@ test('the printed sheet escapes text, shows a dash for missing prices and prints
   const english = priceListPagesMarkup(list, 'en');
   assert.ok(english.includes('&lt;b&gt;x&lt;/b&gt;') && !english.includes('<b>x</b>'));
   assert.ok(english.includes('>—</td>'));
-  assert.ok(english.includes('TERMS &amp; CONDITIONS') && english.includes('GMS Ceiling Fan') && english.includes('Supreme Model'));
+  assert.ok(english.includes('Terms &amp; Conditions') && english.includes('GMS Ceiling Fan') && english.includes('Supreme Model'));
   assert.ok(english.includes('class="pl-banner"') && english.includes('/price-list/gms-logo.png'));
   assert.ok(english.includes('Apr-2026'));
   assert.equal((english.match(/class="pl-page"/g) ?? []).length, 2);

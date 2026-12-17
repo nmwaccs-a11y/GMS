@@ -227,7 +227,7 @@ export const priceListMissingPrices = (list: Pick<PriceList, 'sections'>) =>
 /* ---------- Page layout ---------- */
 
 /** Sizes in millimetres on an A4 landscape page; the printed sheet uses the same numbers. */
-export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, columns: 4, banner: 17, bannerGap: 3, header: 15, tableHead: 6.5, row: 6.6, sectionGap: 3.5 };
+export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, columns: 4, banner: 17, bannerGap: 3, header: 15, tableHead: 6.5, row: 6.6, sectionGap: 3.5, frame: 0.8 };
 /** Product pages carry the logo banner above the columns. */
 export const priceListColumnHeight = () => {
   const g = PRICE_LIST_GEOMETRY;
@@ -247,7 +247,7 @@ export interface PriceListPage { kind: 'products' | 'back'; columns: PriceListCo
 export function layoutPriceList(list: Pick<PriceList, 'sections'>): PriceListPage[] {
   const g = PRICE_LIST_GEOMETRY;
   const height = priceListColumnHeight();
-  const block = (rows: number) => g.header + g.tableHead + rows * g.row;
+  const block = (rows: number) => g.frame + g.header + g.tableHead + rows * g.row;
   const columns: PriceListColumn[] = [[]];
   let used = 0;
   list.sections.forEach((section, index) => {
@@ -255,7 +255,7 @@ export function layoutPriceList(list: Pick<PriceList, 'sections'>): PriceListPag
     let from = 0;
     while (from < total) {
       const gap = columns[columns.length - 1].length ? g.sectionGap : 0;
-      const room = Math.floor((height - used - gap - g.header - g.tableHead) / g.row);
+      const room = Math.floor((height - used - gap - g.frame - g.header - g.tableHead) / g.row);
       const needed = Math.min(2, total - from);
       if (room < needed) { columns.push([]); used = 0; continue; }
       const take = Math.min(room, total - from);
