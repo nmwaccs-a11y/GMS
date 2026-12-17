@@ -16,7 +16,6 @@ import {
 import { hasStandardUrdu, toUrdu } from '@/lib/urdu-text';
 import { cn } from '@/lib/utils';
 
-const urduInput = cn(inputClass, 'font-[GMS_Urdu,serif] text-[15px] leading-8 placeholder:text-fg-4');
 const uid = (prefix: string) => prefix + '-' + crypto.randomUUID();
 const formatDate = (value: string) => {
   const [year, month, day] = value.slice(0, 10).split('-').map(Number);
@@ -57,11 +56,21 @@ function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string
   </div>;
 }
 
-/** Hint under an optional Urdu box: what the Urdu PDF prints when the box is left empty. */
-function UrduHint({ auto }: { auto: string }) {
-  return <span className="block text-xs font-normal text-fg-3">
-    {auto ? 'Optional. Leave empty to print the automatic Urdu shown in grey.' : 'Optional. Without Urdu here, the Urdu PDF prints this term in English.'}
-  </span>;
+/** What the Urdu PDF prints for the English typed above: converted automatically, nothing to type. */
+const termUrdu = (text: string) => hasStandardUrdu(text) ? toUrdu(text) : '';
+
+function withoutKey<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> {
+  const copy = { ...value };
+  delete copy[key];
+  return copy;
+}
+
+function UrduPreview({ urdu, empty = 'Type in English above and the Urdu appears here.' }: { urdu: string; empty?: string }) {
+  return <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+    <p className="text-xs font-medium text-fg-3">In the Urdu PDF</p>
+    {urdu ? <p dir="rtl" lang="ur" className="font-[GMS_Urdu,serif] text-[15px] leading-9 text-fg">{urdu}</p>
+      : <p className="text-xs text-fg-3">{empty}</p>}
+  </div>;
 }
 
 /* ---------- Preview, print and PDF ---------- */
@@ -156,8 +165,8 @@ type Commit = (change: (input: PriceListInput) => PriceListInput) => string | un
 
 function RowDialog({ section, row, commit, onClose }: { section: PriceListSection; row?: PriceListRow; commit: Commit; onClose: () => void }) {
   const { data } = useErp();
-  const blank = { description: '', descriptionUr: '', model: '', size: '', price: '' };
-  const [form, setForm] = useState(row ? { description: row.description, descriptionUr: row.descriptionUr ?? '', model: row.model, size: row.size, price: row.price === null ? '' : String(row.price) } : blank);
+  const blank = { description: '', model: '', size: '', price: '' };
+  const [form, setForm] = useState(row ? { description: row.description, model: row.model, size: row.size, price: row.price === null ? '' : String(row.price) } : blank);
   const [itemId, setItemId] = useState(row?.itemId);
   const [error, setError] = useState('');
   const [added, setAdded] = useState(0);
@@ -167,7 +176,7 @@ function RowDialog({ section, row, commit, onClose }: { section: PriceListSectio
   const set = (patch: Partial<typeof form>) => setForm(previous => ({ ...previous, ...patch }));
 
   function save(another: boolean) {
-    const next: PriceListRow = { id: row?.id ?? uid('plr'), ...(itemId ? { itemId } : {}), description: form.description, descriptionUr: form.descriptionUr,
+    const next: PriceListRow = { id: row?.id ?? uid('plr'), ...(itemId ? { itemId } : {}), description: form.description,
       model: form.model, size: form.size, price: form.price ? Number(form.price) : null };
     const result = commit(input => ({ ...input, sections: input.sections.map(entry => entry.id !== section.id ? entry
       : { ...entry, rows: row ? entry.rows.map(current => current.id === row.id ? next : current) : [...entry.rows, next] }) }));
@@ -210,22 +219,19 @@ function RowDialog({ section, row, commit, onClose }: { section: PriceListSectio
       <Field label="Price, Rs" hint="Whole rupees. Leave empty if not decided yet.">
         <input className={cn(inputClass, 'tabular-nums')} inputMode="numeric" value={form.price} onChange={event => set({ price: event.target.value.replace(/[^\d]/g, '').slice(0, 7) })} />
       </Field>
-      <Field label="Description in Urdu" className="sm:col-span-2">
-        <input dir="rtl" lang="ur" className={urduInput} maxLength={PRICE_LIST_LIMITS.description} placeholder={toUrdu(form.description)} value={form.descriptionUr} onChange={event => set({ descriptionUr: event.target.value })} />
-        <UrduHint auto={toUrdu(form.description)} />
-      </Field>
+      <div className="sm:col-span-2"><UrduPreview urdu={toUrdu(form.description)} /></div>
     </form>
   </Modal>;
 }
 
 function SectionDialog({ section, after, commit, onClose }: { section?: PriceListSection; after?: number; commit: Commit; onClose: () => void }) {
-  const [form, setForm] = useState({ title: section?.title ?? '', titleUr: section?.titleUr ?? '', subtitle: section?.subtitle ?? 'AC 220v' });
+  const [form, setForm] = useState({ title: section?.title ?? '', subtitle: section?.subtitle ?? 'AC 220v' });
   const [error, setError] = useState('');
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!section && !form.title.trim()) { setError('Enter a heading for the section.'); return; }
     const result = commit(input => {
-      if (section) return { ...input, sections: input.sections.map(entry => entry.id === section.id ? { ...entry, ...form } : entry) };
+      if (section) return { ...input, sections: input.sections.map(entry => entry.id === section.id ? { ...withoutKey(entry, 'titleUr'), ...form } : entry) };
       const created: PriceListSection = { id: uid('pls'), ...form, rows: [] };
       const at = after === undefined ? input.sections.length : after + 1;
       return { ...input, sections: [...input.sections.slice(0, at), created, ...input.sections.slice(at)] };
@@ -241,10 +247,7 @@ function SectionDialog({ section, after, commit, onClose }: { section?: PriceLis
       <Field label="Line under the heading" hint="Voltage and watts, for example AC 220v (30 Watt). Printed as typed in both languages.">
         <input className={inputClass} maxLength={PRICE_LIST_LIMITS.subtitle} value={form.subtitle} onChange={event => setForm({ ...form, subtitle: event.target.value })} />
       </Field>
-      <Field label="Heading in Urdu">
-        <input dir="rtl" lang="ur" className={urduInput} maxLength={PRICE_LIST_LIMITS.title} placeholder={toUrdu(form.title)} value={form.titleUr} onChange={event => setForm({ ...form, titleUr: event.target.value })} />
-        <UrduHint auto={toUrdu(form.title)} />
-      </Field>
+      <div className="sm:col-span-2"><UrduPreview urdu={toUrdu(form.title)} /></div>
     </form>
   </Modal>;
 }
@@ -278,13 +281,12 @@ function PricesDialog({ section, commit, onClose }: { section: PriceListSection;
 }
 
 function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: Commit; onClose: () => void }) {
-  const [form, setForm] = useState({ text: term?.text ?? '', textUr: term?.textUr ?? '' });
+  const [form, setForm] = useState({ text: term?.text ?? '' });
   const [error, setError] = useState('');
-  const auto = hasStandardUrdu(form.text) ? toUrdu(form.text) : '';
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!form.text.trim()) { setError('Write the term in English.'); return; }
-    const result = commit(input => ({ ...input, terms: term ? input.terms.map(entry => entry.id === term.id ? { ...entry, ...form } : entry) : [...input.terms, { id: uid('plt'), ...form }] }));
+    const result = commit(input => ({ ...input, terms: term ? input.terms.map(entry => entry.id === term.id ? { ...withoutKey(entry, 'textUr'), ...form } : entry) : [...input.terms, { id: uid('plt'), ...form }] }));
     if (result) setError(result); else onClose();
   }
   return <Modal open onClose={onClose} title={term ? 'Edit term' : 'Add term'} subtitle="Printed on the back page of the price list." maxWidth="max-w-2xl"
@@ -293,10 +295,7 @@ function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: C
       <Field label="Term">
         <textarea autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
       </Field>
-      <Field label="Term in Urdu">
-        <textarea dir="rtl" lang="ur" rows={2} maxLength={PRICE_LIST_LIMITS.term} className={cn(urduInput, 'min-h-[84px] py-1.5 leading-9')} placeholder={auto} value={form.textUr} onChange={event => setForm({ ...form, textUr: event.target.value })} />
-        <UrduHint auto={auto} />
-      </Field>
+      <UrduPreview urdu={termUrdu(form.text)} empty={form.text.trim() ? 'A new sentence like this has no Urdu translation yet, so the Urdu PDF prints it in English.' : undefined} />
     </form>
   </Modal>;
 }
@@ -535,12 +534,12 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
       {list.terms.length === 0 ? <EmptyState title="No terms" description="The back page prints without a terms box." />
         : <ol className="divide-y divide-line">
           {list.terms.map((term, index) => {
-            const urdu = Boolean(term.textUr) || hasStandardUrdu(term.text);
+            const urdu = Boolean(term.textUr || termUrdu(term.text));
             return <li key={term.id} className="flex items-start gap-3 px-5 py-3">
               <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-xs font-semibold tabular-nums text-red-700 dark:bg-red-950/50 dark:text-red-300">{index + 1}</span>
               <div className="min-w-0 flex-1 text-[13px]">
                 <p className="text-fg">{term.text}</p>
-                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu yet: the Urdu PDF prints this term in English.</p>}
+                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu translation for this sentence, so the Urdu PDF prints it in English.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">
                 <button type="button" className={iconBtn} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
