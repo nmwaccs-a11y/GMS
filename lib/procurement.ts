@@ -1,6 +1,6 @@
 import { requireOpenDate } from './accounting-controls';
 import { receiptCostTerms } from './cost-adjustments';
-import { allocateCost, allocatePaise, checkStockDate, costIn, costTotal, itemCost, paise, valueMovement } from './inventory-cost';
+import { allocateCost, allocatePaise, checkStockDate, costIn, costTotal, itemCost, paise, valueMovement, zeroCost } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import type { BaseUnit, CatalogItem, GoodsReceipt, JournalLine, ManualReturnReference, OrderLineReference, PurchaseOrder, StockMovement } from './erp-types';
 import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, stockAsset, validQuantity } from './item-master';
@@ -94,13 +94,17 @@ export function purchaseReturnCredit(receipt: GoodsReceipt, returned: ReturnType
  */
 export function returnedReceiptCost(item: CatalogItem, receipt: GoodsReceipt, terms: { rate: number; landedCost: number },
   alreadyReturned: number, quantity: number) {
-  const stock = itemCost(item);
-  const available = costTotal(stock);
-  if (quantity >= item.onHand) return stock;
   const freight = paise(terms.landedCost);
   const freightShare = allocatePaise(freight, alreadyReturned + quantity, receipt.receivedQty) - allocatePaise(freight, alreadyReturned, receipt.receivedQty);
-  const target = Math.min(available, Math.max(0, paise(terms.rate * quantity) + freightShare));
-  return allocateCost(stock, target, available);
+  return stockAtValue(item, quantity, paise(terms.rate * quantity) + freightShare);
+}
+
+/** Takes `quantity` out of stock at a set value in paise (capped at the stock value); the last units take all of it. */
+export function stockAtValue(item: CatalogItem, quantity: number, value: number) {
+  const stock = itemCost(item);
+  const available = costTotal(stock);
+  if (quantity >= item.onHand || available <= 0) return quantity >= item.onHand ? stock : zeroCost();
+  return allocateCost(stock, Math.min(available, Math.max(0, value)), available);
 }
 
 export function documentNumber(prefix: string, date: string, existing: string[]) {
@@ -186,7 +190,8 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
     if (quantity > availableStock(item)) throw new Error('There is not enough stock to return this quantity.');
     const credit = round(manual.rate * quantity);
     checkStockDate(data, date, [item.id]);
-    const valuation = valueMovement(item, 'out', quantity);
+    // The supplier credits what was paid, so the goods leave stock at that rate, not the running average.
+    const valuation = valueMovement(item, 'out', quantity, stockAtValue(item, quantity, paise(credit)));
     const value = valuation.fields.totalValue;
     if (!Number.isFinite(credit) || !Number.isFinite(value)) throw new Error('The return amount is too large.');
     const variance = round(value - credit);
@@ -203,7 +208,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       items: data.items.map(entry => entry.id === item.id ? valuation.next : entry),
       stockMovements: [{
         id: 'mv-' + id, date, itemId: item.id, direction: 'out', quantity, unit: item.baseUnit,
-        ...valuation.fields, sourceType: 'purchase_return', sourceRef: reference,
+        ...valuation.fields, ...(quantity < item.onHand ? { receiptCosted: true as const } : {}), sourceType: 'purchase_return', sourceRef: reference,
         notes: manual.reference + ' · ' + reason,
       }, ...data.stockMovements],
       ...postJournal(reference, 'Purchase return against ' + manual.reference, lines),

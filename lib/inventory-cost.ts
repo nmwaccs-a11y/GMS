@@ -35,6 +35,12 @@ export function itemCost(item: CatalogItem) {
   return item.inventoryCost ?? costIn(item.role === 'raw_material' ? 'materials' : 'unclassified', paise(item.onHand * item.weightedAvgCost));
 }
 
+/** The running average, or with none in stock the last unit cost on record, so an empty store does not price at 0. */
+export function lastKnownCost(item: CatalogItem, movements: StockMovement[]) {
+  if (item.onHand > 0) return item.weightedAvgCost;
+  return movements.find(move => move.itemId === item.id && move.unitCost > 0)?.unitCost ?? 0;
+}
+
 export function inventoryValue(item: CatalogItem) {
   return costTotal(itemCost(item)) / 100;
 }

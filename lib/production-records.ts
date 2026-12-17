@@ -1,11 +1,11 @@
 import { lockedThekaBatch } from './theka-payroll';
-import type { CatalogItem, ProductionRun, ProductionScrapLine, ProductionStatus } from './erp-types';
+import type { CatalogItem, ProductionRun, ProductionScrapLine, ProductionStatus, StockMovement } from './erp-types';
 import type { ErpSeedData } from './erp-seed';
 import { documentNumber } from './procurement';
 import { bomReleaseIssue, effectiveBom, standardComponentQty } from './manufacturing-boms';
 import { availableStock, itemKind, roundQuantity, validQuantity } from './item-master';
 import { calculateProductionCosting, productionValue } from './erp-engine';
-import { valueMovement } from './inventory-cost';
+import { lastKnownCost, valueMovement } from './inventory-cost';
 
 export type ProductionInput = Pick<ProductionRun, 'stage' | 'outputItemId' | 'bomId' | 'crewId' | 'crewName' |
   'plannedQty' | 'goodQty' | 'rejectQty' | 'plannedCopperKg' | 'actualCopperKg' | 'consumptionLines' | 'pieceRate' | 'notes' | 'varianceReason'> & {
@@ -98,7 +98,7 @@ export function prepareProduction(data: ErpSeedData, batch: ProductionRun, posti
   const copper = consumptionLines.filter(line => items.some(item => item.id === line.itemId && itemKind(item) === 'wire'));
   const plannedCopperKg = roundQuantity(copper.reduce((sum, line) => sum + line.proposedQty, 0), 'kg');
   const actualCopperKg = roundQuantity(copper.reduce((sum, line) => sum + line.actualQty, 0), 'kg');
-  const scrapLines = priceProductionScrap(items, batchScrapLines(batch, items));
+  const scrapLines = priceProductionScrap(items, batchScrapLines(batch, items), data.stockMovements);
   const isCopper = (item: CatalogItem) => (item.profile?.specs.material ?? item.name).toLowerCase().includes('copper');
   const recovered = scrapLines.filter(line => line.unit === 'kg' && items.some(item => item.id === line.itemId && isCopper(item)))
     .reduce((sum, line) => sum + line.quantity, 0);
@@ -123,13 +123,13 @@ export function batchScrapLines(run: ProductionRun, items: CatalogItem[]): Produ
     ? [{ itemId: copper.id, quantity: run.recoverableScrapKg!, unit: 'kg', unitCost: run.scrapCredit / run.recoverableScrapKg! }] : [];
 }
 
-export function priceProductionScrap(items: CatalogItem[], entries: NonNullable<ProductionInput['scrap']>): ProductionScrapLine[] {
+export function priceProductionScrap(items: CatalogItem[], entries: NonNullable<ProductionInput['scrap']>, movements: StockMovement[] = []): ProductionScrapLine[] {
   if (new Set(entries.map(entry => entry.itemId)).size !== entries.length) throw new Error('Add each scrap item once.');
   return entries.map(({ itemId, quantity }) => {
     const item = items.find(entry => entry.id === itemId && entry.role === 'recoverable_scrap' && entry.status === 'active');
     if (!item) throw new Error('Select an active recoverable scrap item from the catalog.');
     if (quantity <= 0 || !validQuantity(quantity, item.baseUnit)) throw new Error('Enter a valid quantity for ' + item.name + '.');
-    return { itemId, quantity, unit: item.baseUnit, unitCost: item.weightedAvgCost };
+    return { itemId, quantity, unit: item.baseUnit, unitCost: lastKnownCost(item, movements) };
   });
 }
 

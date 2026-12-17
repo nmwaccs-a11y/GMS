@@ -299,7 +299,7 @@ export interface StockMovement {
   cost?: InventoryCost;
   costSourceMovementId?: string;
   reversesMovementId?: string;
-  /** Valued at its own receipt's cost (a purchase return), not at the running average. */
+  /** A supplier return valued at what was paid for the goods (receipt cost or credited rate), not at the running average. */
   receiptCosted?: true;
 }
 

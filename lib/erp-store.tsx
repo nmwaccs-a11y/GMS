@@ -737,7 +737,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         ...entry, id, date, batchNumber: existing?.batchNumber ?? nextProductionNumber(previous.productionRuns, entry.stage, date),
         pieceRate: batchPieceRate(previous, entry.stage, entry.outputItemId, date, existing),
         status: targetStatus, materialCost: 0, directLaborCost: 0, scrapCredit: 0, unitOutputCost: 0,
-        scrapLines: priceProductionScrap(previous.items, scrap),
+        scrapLines: priceProductionScrap(previous.items, scrap, previous.stockMovements),
       };
       if (posting && !getRolePermissions(role).canApproveProduction) throw new Error('A production approver must post this batch.');
       if (posting && lockedThekaBatch(previous, run)) throw new Error('This crew’s payroll is approved for the batch week. Review payroll before posting.');

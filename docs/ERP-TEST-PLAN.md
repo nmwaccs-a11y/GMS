@@ -88,6 +88,10 @@ The integrity invariants are re-checked at five cut-off dates (2, 4, 10 and 16 N
 | 8 | Production → crews | **Critical.** Production crews were the four demo crews built into the code, and no screen could put an employee in a crew. On a fresh live ledger, theka showed "This crew has no members assigned" and **Approve ready crews** stayed disabled, so piece-rate pay could never be approved or paid. | **Fixed:** the Employee form now has *Production crew* and *Share of crew pay (%)* for piece-rate workers. Production lists the crews that exist (winding crews for Motor Winding staff, assembly crews for the rest). Blank shares split the rest of 100% equally |
 | 9 | Employees | Editing only an employee's crew fields was not saved: the store's change list left those fields out. | **Fixed** |
 | 10 | Costing → purchase returns | A purchase return took the goods out at the item's running average, not at what that purchase cost. Example: 50 kg at 3,000 + 100 kg at 3,300 (average 3,200); returning 50 kg of the second lot left the rest at 3,200 instead of 3,150 and booked a false 5,000 gain to 5130. | **Fixed:** returns leave stock at their receipt's cost (bill rate + freight share); the freight share is written off to 5130. Cost corrections replayed after a return leave it at that cost. Tests: `lib/purchase-return-cost.test.ts` |
+| 11 | Costing → manual supplier returns | A return not linked to a receipt left stock at the running average, the same false gain as #10. | **Fixed:** goods leave at the credited rate |
+| 12 | Costing → manual customer returns | With no fans in stock the average is 0, so a manual customer return brought fans back at zero cost and did not reduce cost of sales. | **Fixed:** uses the last unit cost on record |
+| 13 | Costing → scrap | Scrap credit priced from the scrap item's average fell to 0 once the scrap store was empty. | **Fixed:** uses the last unit cost on record (still 0 for scrap never stocked; see #4) |
+| 14 | Costing → supplier returns | A return after the stock value had been used up while units remained threw an allocation error. | **Fixed** |
 | 7 | Seed / demo data | Found earlier: the demo data's trial balance is off and some balances don't match their journals (see `supabase/README.md`). The live ledger starts empty, so this does not affect real data. | Do not use demo data for figures |
 
 ## 4a. Live UI run (every workflow through the screens)
@@ -131,6 +135,26 @@ Notes from the UI run:
 
 - P&L, COGS, aging and stock value open on the last closed month. Pick the current period to see this month's figures.
 - The "Paid" label in the bill register (finding #6) shows as Paid 106,000 = 100,000 payment + 6,000 return credit.
+
+## 4b. Costing audit
+
+Every place stock leaves and comes back was checked with stock bought at different prices:
+
+| Flow | Cost used | Result |
+|---|---|---|
+| Supplier return from a receipt | That receipt's rate + freight share | Correct (fixed, #10) |
+| Supplier return without a receipt | Credited rate | Correct (fixed, #11) |
+| Customer return from an invoice | Cost the fans left at | Correct |
+| Customer return without an invoice | Current average, or last cost when none in stock | Correct (fixed, #12) |
+| Invoice void | Cost the fans left at | Correct |
+| Document reversal (receipt, returns, payments) | Exact value of the reversed movement | Correct |
+| Production issue, stock loss, sale | Running average | Correct |
+| Production reversal | Exact batch values; refused if components moved since | Correct |
+| Purchase price correction after use | Split between stock left and what was used | Correct |
+| Freight across bill lines, discounts across invoice lines | Exact to the paisa | Correct |
+| Theka crew split | Exact to the paisa | Correct |
+
+`lib/cost-fuzz.test.ts` runs 300 random sequences (3,000 were run once) of bills, traced and manual supplier returns, stock losses and gains, sales, customer returns, voids and reversals. After every step it checks each item's value against an independent calculation, the movement log and the ledger.
 
 ## 5. Manual checks before going live (on the real site)
 

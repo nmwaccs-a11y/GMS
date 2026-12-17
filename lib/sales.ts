@@ -1,6 +1,6 @@
 import { appendJournal, requireOpenDate } from './accounting-controls';
 import { adjustedMovementCost } from './cost-adjustments';
-import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, paise, valueMovement, zeroCost } from './inventory-cost';
+import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, lastKnownCost, paise, valueMovement, zeroCost } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import { availableStock, roundQuantity } from './item-master';
 import type { JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesOrderLine, UserRole } from './erp-types';
@@ -265,7 +265,8 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     if (!reason) throw new Error('Enter a reason for the return.');
     let credit = salesAmount((manual?.rate ?? 0) * quantity);
     checkStockDate(data, date, [item.id]);
-    let returnCost = costIn('unclassified', paise(item.weightedAvgCost * quantity));
+    // With no invoice to trace, fans return at the current average, or at the last cost on record when none are in stock.
+    let returnCost = costIn('unclassified', paise(lastKnownCost(item, data.stockMovements) * quantity));
     if (!manual) {
       const dispatched = invoice && dispatchDate(data, invoice);
       if (!invoice || !line || !dispatched) throw new Error('Choose a finished fan from a dispatched invoice.');
