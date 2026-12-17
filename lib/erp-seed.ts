@@ -1,4 +1,5 @@
 import type { PriceList } from './price-lists';
+import type { DuplicateDispatchNote } from './dispatch-notes';
 import type { EntryCorrection } from './entry-edits';
 import type {
   AccountHead,
@@ -54,6 +55,7 @@ export interface ErpSeedData {
   entryCorrections?: EntryCorrection[];
   salesOrders?: SalesOrder[];
   priceLists?: PriceList[];
+  duplicateDispatchNotes?: DuplicateDispatchNote[];
   deletedSalesDraftNumbers?: string[];
   salesReturns?: SalesReturn[];
   purchaseReturns?: PurchaseReturn[];

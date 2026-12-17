@@ -1,23 +1,38 @@
 'use client';
 
 import { Bone, Spinner } from '@/components/ui/Loading';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MessageCircle, Printer } from '@/components/ui/icons';
 import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { purchasePaperHtml, purchasePdfFile } from '@/lib/purchase-paper';
 import type { PurchaseDocument } from '@/lib/print-purchase';
 import { cn } from '@/lib/utils';
 
-export function PurchasePrintPreview({ record, company, onClose }: {
+export function PurchasePrintPreview({ record, company, onClose, title, subtitle, extraActions, before, footer }: {
   record: PurchaseDocument;
   company: { name: string; address: string };
   onClose: () => void;
+  /** Dialog heading; defaults to the document's own title and reference. */
+  title?: string;
+  subtitle?: string;
+  /** Buttons shown before WhatsApp PDF and Print. */
+  extraActions?: ReactNode;
+  /** Content shown above the document, such as a choice of copies. */
+  before?: ReactNode;
+  footer?: ReactNode;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pdfRef = useRef<File | null>(null);
   const [ready, setReady] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const html = purchasePaperHtml(record, company);
+  const [shownHtml, setShownHtml] = useState(html);
+  if (shownHtml !== html) {
+    setShownHtml(html);
+    setFeedback('');
+  }
+  useEffect(() => { pdfRef.current = null; }, [html]);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -79,8 +94,9 @@ export function PurchasePrintPreview({ record, company, onClose }: {
     }
   }
 
-  return <Modal open compact maxWidth="max-w-3xl" bodyClassName="p-3 sm:p-4" title={record.title} subtitle={record.reference} onClose={onClose}
+  return <Modal open compact maxWidth="max-w-3xl" bodyClassName="p-3 sm:p-4" title={title ?? record.title} subtitle={subtitle ?? record.reference} onClose={onClose} footer={footer}
     headerActions={<>
+      {extraActions}
       <button type="button" onClick={sharePdf} disabled={sharing || !ready}
         className={cn(secondaryBtnClass, 'border-emerald-200 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950')}>
         {sharing ? <Spinner label="Preparing PDF" /> : <MessageCircle className="size-4" aria-hidden="true" />} WhatsApp PDF
@@ -89,6 +105,7 @@ export function PurchasePrintPreview({ record, company, onClose }: {
         <Printer className="size-4" aria-hidden="true" /> Print
       </button>
     </>}>
+    {before}
     {feedback && <p role="status" className="mb-3 text-sm text-fg-2 dark:text-fg-2">{feedback}</p>}
     <div className="relative">
       {!ready && (
@@ -99,7 +116,7 @@ export function PurchasePrintPreview({ record, company, onClose }: {
           {Array.from({ length: 4 }, (_, index) => <Bone key={index} className="h-7 w-full" />)}
         </div>
       )}
-      <iframe ref={frameRef} srcDoc={purchasePaperHtml(record, company)} onLoad={() => setReady(true)}
+      <iframe ref={frameRef} srcDoc={html} onLoad={() => setReady(true)}
         title={record.title + ' ' + record.reference + ' document'} className={cn('block w-full rounded-lg border border-line bg-white', ready ? 'min-h-28' : 'min-h-72')} />
     </div>
   </Modal>;

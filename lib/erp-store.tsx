@@ -31,6 +31,7 @@ import { periodContaining } from './erp-periods';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
+import { addDuplicateDispatchNote, deleteDuplicateDispatchNote, type DuplicateDispatchInput, type DuplicateDispatchNote } from './dispatch-notes';
 import { deletePriceListRecord, savePriceListRecord, type PriceList, type PriceListInput } from './price-lists';
 import { withCurrentAccountNames } from './account-names';
 import { departmentList, saveDepartment as saveDepartmentRecord, saveWorkOperation as saveOperationRecord, type WorkListInput } from './work-lists';
@@ -129,6 +130,9 @@ interface ErpContextValue {
   /** Owner or accounts officer: adds a price list, or saves `listId` again. */
   savePriceList: (input: PriceListInput, listId?: string) => PriceList | { error: string };
   deletePriceList: (listId: string) => string | undefined;
+  /** Saves a duplicate dispatch note with lower unit prices; the invoice itself does not change. */
+  saveDuplicateDispatchNote: (input: DuplicateDispatchInput) => DuplicateDispatchNote | { error: string };
+  deleteDuplicateDispatchNote: (noteId: string) => string | undefined;
   saveWorkListEntry: (list: 'departments' | 'workOperations', input: WorkListInput, entryId?: string) => { error: string } | undefined;
   createBom: (outputId: string, level: BomRevision['level']) => BomRevision | { error: string };
   saveBomLine: (bomId: string, line: BomLine) => string | undefined;
@@ -607,6 +611,32 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       return undefined;
     } catch (error) {
       return error instanceof Error ? error.message : 'Could not delete this price list.';
+    }
+  };
+
+  const saveDuplicateDispatchNote: ErpContextValue['saveDuplicateDispatchNote'] = (input) => {
+    try {
+      const previous = currentData.current;
+      const id = 'ddn-' + crypto.randomUUID();
+      const notes = addDuplicateDispatchNote(previous, input, id, role, new Date().toISOString());
+      setData({ ...previous, duplicateDispatchNotes: notes });
+      const saved = notes.find(note => note.id === id)!;
+      showToast('Duplicate dispatch note saved', saved.number);
+      return saved;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not save the duplicate dispatch note.' };
+    }
+  };
+
+  const deleteDuplicateDispatchNoteAction: ErpContextValue['deleteDuplicateDispatchNote'] = (noteId) => {
+    try {
+      const previous = currentData.current;
+      const number = previous.duplicateDispatchNotes?.find(note => note.id === noteId)?.number;
+      setData({ ...previous, duplicateDispatchNotes: deleteDuplicateDispatchNote(previous, noteId, role) });
+      showToast('Duplicate dispatch note deleted', number, 'info');
+      return undefined;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Could not delete the duplicate dispatch note.';
     }
   };
 
@@ -1140,6 +1170,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         saveProductCategory,
         savePriceList,
         deletePriceList,
+        saveDuplicateDispatchNote,
+        deleteDuplicateDispatchNote: deleteDuplicateDispatchNoteAction,
         saveWorkListEntry,
         createBom: createBomDraft,
         saveBomLine,

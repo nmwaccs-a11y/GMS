@@ -2,6 +2,7 @@ import { formatQty } from '@/lib/erp-engine';
 import type { ErpSeedData } from '@/lib/erp-seed';
 import type { SalesInvoice, SalesOrder, SalesReturn } from '@/lib/erp-types';
 import { purchaseMoney as money, type PrintLine, type PurchaseDocument } from '@/lib/print-purchase';
+import { duplicateTotals, type DuplicateDispatchNote } from '@/lib/dispatch-notes';
 import { dispatchDate, invoiceBalance, invoiceOrderReferences, salesAmount, salesOrderLines } from '@/lib/sales';
 
 const field = (label: string, value: string) => ({ label, value });
@@ -70,5 +71,23 @@ export function salesReturnDocument(data: ErpSeedData, rows: { entry: SalesRetur
       detail: (entry.manual?.reference ?? invoice?.invoiceNumber ?? '—') + ' · ' + entry.reason,
     })),
     total: field('Total credit', money(rows.reduce((sum, row) => sum + row.entry.credit, 0))),
+  };
+}
+
+/** The dispatch note printed again with the duplicate's lower unit prices, marked as a duplicate. */
+export function duplicateDispatchDocument(data: ErpSeedData, invoice: SalesInvoice, note: DuplicateDispatchNote): PurchaseDocument {
+  const original = salesInvoiceDocument(data, invoice, true);
+  const totals = duplicateTotals(invoice, note.unitPrices);
+  const breakdown = [field('Subtotal', money(totals.subtotal))];
+  if (totals.discount) breakdown.push(field('Discount', money(-totals.discount)));
+  return {
+    ...original,
+    title: 'Duplicate dispatch note',
+    reference: note.number,
+    details: [field('Original dispatch note', original.reference), ...original.details],
+    lines: invoice.lines.map((line, index) => ({ ...printedLine(data, line.itemId, line.qty, note.unitPrices[index] ?? line.unitPrice, totals.amounts[index]),
+      detail: line.orderId ? data.salesOrders?.find(order => order.id === line.orderId)?.number : line.externalOrderReference })),
+    breakdown,
+    total: field('Shipment value', money(totals.total)),
   };
 }

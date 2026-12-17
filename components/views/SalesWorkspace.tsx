@@ -10,6 +10,7 @@ import { ProcurementDate } from './ProcurementControls';
 import { ReversePostingButton } from './ReversePostingButton';
 import { SalesEntryForm, type SalesFormState } from './SalesEntryForm';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
+import { DispatchNotesModal } from './DispatchNotesModal';
 import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
@@ -65,6 +66,7 @@ export function SalesWorkspace() {
   const monthStart = today.slice(0, 7) + '-01';
   const [form, setForm] = useState<SalesFormState | null>(null);
   const [preview, setPreview] = useState<PurchaseDocument | null>(null);
+  const [dispatchNoteId, setDispatchNoteId] = useState<string | null>(null);
   const [draftToDelete, setDraftToDelete] = useState<SalesInvoice | null>(null);
   const [voidInvoice, setVoidInvoice] = useState<SalesInvoice | null>(null);
   const [voidReason, setVoidReason] = useState('');
@@ -149,7 +151,7 @@ export function SalesWorkspace() {
                 <InvoiceAction icon={RotateCcw} action="return" label="Reverse unshipped invoice" hint="Reverse unshipped invoice" onClick={() => {
                   setDeleteError(''); setVoidReason(''); setVoidInvoice(invoice);
                 }} />}
-              <InvoiceAction icon={Truck} action="dispatch" label="Dispatch note" hint="Preview dispatch note" onClick={() => setPreview(salesInvoiceDocument(data, invoice, true))} />
+              <InvoiceAction icon={Truck} action="dispatch" label="Dispatch note" hint="Dispatch note and duplicates" onClick={() => setDispatchNoteId(invoice.id)} />
               {canReturn && <InvoiceAction icon={RotateCcw} action="return" label="Return products" hint="Record a sales return" onClick={() => setForm({ kind: 'return', invoiceId: invoice.id })} />}
             </>}
           </div>,
@@ -262,6 +264,7 @@ export function SalesWorkspace() {
     {content}
     {form && <SalesEntryForm form={form} onClose={() => setForm(null)} />}
     {preview && <PurchasePrintPreview record={preview} company={data.factoryDetails ?? DEFAULT_FACTORY_DETAILS} onClose={() => setPreview(null)} />}
+    {dispatchNoteId && invoices.get(dispatchNoteId) && <DispatchNotesModal invoice={invoices.get(dispatchNoteId)!} onClose={() => setDispatchNoteId(null)} />}
     {voidInvoice && <Modal open compact title="Reverse unshipped invoice" subtitle={voidInvoice.invoiceNumber} onClose={() => setVoidInvoice(null)}
       footer={<button type="button" className={primaryBtnClass} disabled={!voidReason.trim()} onClick={() => {
         const result = saveSale({ kind: 'void_invoice', date: today, invoiceId: voidInvoice.id, reason: voidReason });

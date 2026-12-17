@@ -15,6 +15,7 @@ import { invoiceBalance } from '@/lib/sales';
 import { agedBalances, partyActivity } from '@/lib/party-ledger';
 import { factoryDate } from '@/lib/procurement';
 import { SalesWorkspace } from './SalesWorkspace';
+import { DispatchNotesModal } from './DispatchNotesModal';
 import {
   Card,
   PageHeader,
@@ -41,6 +42,7 @@ export function SalesView() {
   // Dispatch inputs per row
   const [vehicleMap, setVehicleMap] = useState<Record<string, string>>({});
   const [biltyMap, setBiltyMap] = useState<Record<string, string>>({});
+  const [openDispatchId, setOpenDispatchId] = useState<string | null>(null);
 
   // =========================================================================
   // SUBPAGE: CUSTOMERS & DEALERS
@@ -52,6 +54,10 @@ export function SalesView() {
   // SUBPAGE: DISPATCH DESK
   // =========================================================================
   if (route.subpage === 'dispatch') {
+    const openDispatch = data.dispatches.find(entry => entry.id === openDispatchId);
+    const openInvoice = openDispatch && data.salesInvoices.find(entry => entry.invoiceNumber === openDispatch.invoiceNumber);
+    const openVehicle = openDispatch ? vehicleMap[openDispatch.id] ?? (openDispatch.vehicleNumber === 'Pending Loading' ? '' : openDispatch.vehicleNumber) : '';
+    const openReceipt = openDispatch ? biltyMap[openDispatch.id] ?? (openDispatch.biltyNumber === 'Pending Gate Pass' ? '' : openDispatch.biltyNumber) : '';
     const readyCount = data.dispatches.filter((d) => d.status === 'ready_to_ship' && !data.salesInvoices.some(invoice => invoice.invoiceNumber === d.invoiceNumber && invoice.voidedDate)).length;
 
     return (
@@ -129,28 +135,27 @@ export function SalesView() {
                         <StatusLabel status={dsp.status} />
                       </td>
                       <td className="py-3 px-5 text-right">
-                        {dsp.status === 'ready_to_ship' && (
-                          <button
-                            type="button"
-                            onClick={() => advanceDispatchStatus(dsp.id, veh, blt)}
-                            className={primaryBtnClass}
-                          >
-                            <Truck className="w-3.5 h-3.5" />
-                            <span>Mark Dispatched</span>
-                          </button>
-                        )}
-                        {dsp.status === 'dispatched' && (
-                          <button
-                            type="button"
-                            onClick={() => advanceDispatchStatus(dsp.id, veh, blt)}
-                            className={secondaryBtnClass}
-                          >
-                            Confirm Delivered
-                          </button>
-                        )}
-                        {dsp.status === 'delivered' && (
-                          <span className="text-xs text-fg-4">Completed</span>
-                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {invoice && (
+                            <button
+                              type="button"
+                              onClick={() => setOpenDispatchId(dsp.id)}
+                              className={dsp.status === 'ready_to_ship' ? primaryBtnClass : secondaryBtnClass}
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                              <span>{dsp.status === 'ready_to_ship' ? 'Dispatch' : 'Dispatch note'}</span>
+                            </button>
+                          )}
+                          {dsp.status === 'dispatched' && (
+                            <button
+                              type="button"
+                              onClick={() => advanceDispatchStatus(dsp.id, veh, blt)}
+                              className={secondaryBtnClass}
+                            >
+                              Confirm Delivered
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -159,6 +164,42 @@ export function SalesView() {
             </table>
           </div>
         </Card>
+        {openDispatch && openInvoice && (
+          <DispatchNotesModal
+            invoice={openInvoice}
+            onClose={() => setOpenDispatchId(null)}
+            footer={openDispatch.status === 'ready_to_ship' ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label="Vehicle number"
+                    placeholder="Vehicle number"
+                    value={openVehicle}
+                    onChange={(e) => setVehicleMap((m) => ({ ...m, [openDispatch.id]: e.target.value }))}
+                    className={cn(inputClass, 'w-40')}
+                  />
+                  <input
+                    type="text"
+                    aria-label="Transport receipt number"
+                    placeholder="Transport receipt"
+                    value={openReceipt}
+                    onChange={(e) => setBiltyMap((m) => ({ ...m, [openDispatch.id]: e.target.value }))}
+                    className={cn(inputClass, 'w-40 font-mono')}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={primaryBtnClass}
+                  disabled={!openVehicle.trim() || !openReceipt.trim()}
+                  onClick={() => advanceDispatchStatus(openDispatch.id, openVehicle, openReceipt)}
+                >
+                  <Truck className="w-3.5 h-3.5" /> Mark dispatched
+                </button>
+              </div>
+            ) : undefined}
+          />
+        )}
       </div>
     );
   }
