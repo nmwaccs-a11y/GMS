@@ -128,7 +128,9 @@ export function SearchableDropdown({
         <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-fg-3 transition-transform duration-200 ease-(--ease-out-quint)', open && 'rotate-180')} />
       </button>
       {open && (
-        <div ref={popup} popover="manual" className="erp-search-popover erp-no-scrollbar absolute inset-x-0 top-full z-20 mt-1 min-w-0 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-fg shadow-(--overlay-shadow)">
+        <div ref={popup} popover="manual"
+          // A click inside the list must not reach a wrapping <label>, which would click the trigger and reopen the list.
+          onClick={event => event.preventDefault()} className="erp-search-popover erp-no-scrollbar absolute inset-x-0 top-full z-20 mt-1 min-w-0 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-fg shadow-(--overlay-shadow)">
           <div className={showSearch ? 'relative -mx-1.5 -mt-1.5 mb-1 border-b border-line' : 'sr-only'}>
             <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-4" />
             <input ref={search} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list"

@@ -163,7 +163,7 @@ export function CatalogView() {
             {productCategory && <div><dt>Product category</dt><dd className="font-medium">{productCategory.name}</dd></div>}
             <div><dt>Default stock location</dt><dd className="font-medium">{activeItem.profile.location}</dd></div>
             {Object.entries(activeItem.profile.specs).filter(([, value]) => value).map(([key, value]) =>
-              <div key={key}><dt className="capitalize">{itemFields(activeItem.profile!.kind, activeItem.profile!.subtype, productCategory).find(field => field.key === key)?.label ?? key}</dt>
+              <div key={key}><dt className="first-letter:uppercase">{itemFields(activeItem.profile!.kind, activeItem.profile!.subtype, productCategory).find(field => field.key === key)?.label ?? key}</dt>
                 <dd className="font-medium">{value}</dd></div>)}
           </dl>
         </Card>}

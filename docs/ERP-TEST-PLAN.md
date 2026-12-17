@@ -156,6 +156,27 @@ Every place stock leaves and comes back was checked with stock bought at differe
 
 `lib/cost-fuzz.test.ts` runs 300 random sequences (3,000 were run once) of bills, traced and manual supplier returns, stock losses and gains, sales, customer returns, voids and reversals. After every step it checks each item's value against an independent calculation, the movement log and the ledger.
 
+## 4c. Multi-product phase 1 (product categories, departments, operations)
+
+Unit tests: `lib/product-categories.test.ts` (3) and `lib/work-lists.test.ts` (3).
+
+Live UI run, against a local copy of the database:
+
+| Check | Result |
+|---|---|
+| Add category with the reserved prefix MTR | Refused: "The prefix MTR is used by another item type" |
+| Add Washing machine (WM, capacity kg number, type list, colour), Room heater (HTR), Madhani (MDN) | Saved; codes WM-, HTR-, MDN- |
+| Add a washing machine without its required capacity | Refused: "Enter capacity (kg)." |
+| Add washing machine, heater, madhani and ceiling fan products | WM-000001, HTR-000001, MDN-000001, FAN-000001; details saved under each category |
+| Item detail page | Shows the product category and its own details |
+| Add department "Washing machine assembly" and operation "Drum fitting", both final assembly | Saved; drum fitting offered in piece rates for every finished product |
+| BOM and production category pickers | List the fan categories and the new ones; washing machine category lists WM-000001 |
+| Regression: parties, items, recipes, purchases, returns, payments, employees, rates, winding, assembly, theka, sales | Same results as the 4a run; crews matched by department stage; theka 15,000 + 8,000 |
+
+Defect found and fixed: a dropdown inside a form label reopened right after you picked an option,
+because the click reached the label, which clicked the dropdown again. This affected the new category
+picker and other dropdowns wrapped in labels.
+
 ## 5. Manual checks before going live (on the real site)
 
 Automated tests run the engine. These checks cover the screens, sign-in and the database:
