@@ -24,6 +24,10 @@ export function salesInvoiceTotals(subtotal: number, input: { discount?: number;
   return { discount, taxable, tax, total: salesAmount(taxable + tax) };
 }
 
+/** Days after an invoice that payment is collected: the customer's terms, or 30 when none are set. */
+export const collectionDays = (dealer?: { paymentTermsDays?: number }) =>
+  dealer?.paymentTermsDays != null && Number.isSafeInteger(dealer.paymentTermsDays) && dealer.paymentTermsDays >= 0 ? dealer.paymentTermsDays : 30;
+
 const withTaxAccount = (accounts: AccountHead[]) => accounts.some(account => account.code === SALES_TAX_ACCOUNT.code) ? accounts : [...accounts, SALES_TAX_ACCOUNT];
 type SaleLines = { dealerId: string } & ({ lines: SalesOrderLine[] } | SalesOrderLine);
 
@@ -423,7 +427,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   const total = totals.total;
   const cost = salesAmount(lines.reduce((sum, line) => sum + line.lineCogs, 0));
   const invoice: SalesInvoice = {
-    id: draft?.id ?? id, invoiceNumber: reference, dealerId: dealer.id, salesOrderId: action.orderId, date, dueDate: shiftDate(date, 30),
+    id: draft?.id ?? id, invoiceNumber: reference, dealerId: dealer.id, salesOrderId: action.orderId, date, dueDate: shiftDate(date, collectionDays(dealer)),
     notes: action.notes?.trim(), vehicleNumber: action.vehicleNumber?.trim(), driverName: action.driverName?.trim(),
     externalOrderReference: action.externalOrderReference?.trim(),
     lines: lines.map(({ itemId, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId }) =>

@@ -339,6 +339,77 @@
   }
 }
 
+/* A number box joined to a unit or a unit switch, sharing one field border and focus ring. */
+.erp-input-group {
+  display: flex;
+  align-items: stretch;
+  height: 2.25rem;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--field-border);
+  border-radius: 0.5rem;
+  background-color: var(--field-surface);
+  box-shadow: var(--field-shadow);
+  transition: border-color 140ms ease, box-shadow 160ms ease, background-color 140ms ease;
+}
+.erp-input-group:hover:not(:focus-within) { border-color: var(--field-border-hover); }
+.erp-input-group:focus-within {
+  border-color: var(--accent-focus);
+  background-color: var(--field-surface-focus);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-focus) 18%, transparent);
+}
+.erp-input-group:has(input[aria-invalid="true"]) { border-color: var(--erp-danger); }
+.erp-input-group input,
+.erp-input-group input:hover,
+.erp-input-group input:focus {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.erp-input-group input::-webkit-inner-spin-button,
+.erp-input-group input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.erp-input-group input:read-only { color: var(--fg-3); }
+.erp-input-addon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 0.625rem;
+  border-left: 1px solid var(--field-border);
+  background-color: var(--surface-2);
+  color: var(--fg-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.erp-input-addon:has(button) { padding: 0.1875rem; gap: 0.125rem; }
+.erp-input-addon button {
+  min-width: 2.25rem;
+  height: 100%;
+  padding: 0 0.5rem;
+  border-radius: 0.3125rem;
+  color: var(--fg-3);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.erp-input-addon button:hover { color: var(--fg); }
+.erp-input-addon button[aria-checked="true"] {
+  background-color: var(--field-surface);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 2px rgb(20 20 30 / 10%), 0 0 0 1px var(--field-border);
+}
+
 :where(input, textarea)::placeholder {
   color: var(--field-placeholder);
 }

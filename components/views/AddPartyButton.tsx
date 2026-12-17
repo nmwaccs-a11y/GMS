@@ -23,6 +23,35 @@ function Field({ label, hint, children, wide }: { label: string; hint?: string; 
 
 const grid = 'grid gap-x-3 gap-y-3.5 sm:grid-cols-2';
 
+const COLLECTION_CHOICES = [0, 7, 15, 30, 45, 60];
+
+/** How many days after each sales invoice the payment is collected; sets the invoice due date. */
+function CollectionPeriodField({ initial }: { initial: number }) {
+  const [days, setDays] = useState(String(initial));
+  const value = Number(days);
+  return <div className="min-w-0 space-y-1 text-sm font-medium sm:col-span-2">
+    <label htmlFor="party-collection-days" className="block">Collect payment after</label>
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="relative block w-32">
+        <input id="party-collection-days" name="terms" type="number" min="0" max="365" step="1" value={days} onChange={event => setDays(event.target.value)}
+          aria-describedby="party-collection-hint" className={inputClass + ' pr-12 tabular-nums'} />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-normal text-fg-3">days</span>
+      </span>
+      <div role="group" aria-label="Common collection periods" className="flex flex-wrap gap-1.5">
+        {COLLECTION_CHOICES.map(choice => <button key={choice} type="button" onClick={() => setDays(String(choice))} aria-pressed={value === choice}
+          className={'h-8 rounded-full border px-3 text-xs font-medium tabular-nums transition-colors ' + (value === choice && days !== ''
+            ? 'border-[var(--accent-fill)] bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'border-line text-fg-2 hover:bg-surface-2')}>
+          {choice === 0 ? 'Cash' : choice + ' days'}</button>)}
+      </div>
+    </div>
+    <span id="party-collection-hint" className="block text-xs font-normal text-fg-3">
+      {days !== '' && Number.isSafeInteger(value) && value >= 0
+        ? value === 0 ? 'Each sales invoice is due on its own date.' : 'Each sales invoice is due ' + value + (value === 1 ? ' day' : ' days') + ' after its date and shows on Payment collections until paid.'
+        : 'Enter whole days from 0 to 365.'}
+    </span>
+  </div>;
+}
+
 /** Direction labels for an opening balance, from the factory's point of view. */
 export function openingDirections(kind: PartyKind) {
   return kind === 'customer'
@@ -142,11 +171,11 @@ export function PartyFormDialog({ kind, party, onClose }: { kind: PartyKind; par
         </div>
       </EntrySection>
 
-      <EntrySection title={customer ? 'Credit terms' : 'Payment terms'}>
+      <EntrySection title={customer ? 'Credit and collection' : 'Payment terms'}>
         <div className={grid}>
           {customer && <Field label="Credit limit (PKR)"><input name="creditLimit" type="number" min="0" step="0.01" defaultValue={dealer?.creditLimit ?? 0} className={inputClass} /></Field>}
-          <Field label="Payment terms (days)" hint="Days allowed before an invoice is due">
-            <input name="terms" type="number" min="0" max="365" step="1" defaultValue={party?.paymentTermsDays ?? 30} className={inputClass} /></Field>
+          {customer ? <CollectionPeriodField initial={party?.paymentTermsDays ?? 30} /> : <Field label="Payment terms (days)" hint="Days allowed before an invoice is due">
+            <input name="terms" type="number" min="0" max="365" step="1" defaultValue={party?.paymentTermsDays ?? 30} className={inputClass} /></Field>}
         </div>
       </EntrySection>
 

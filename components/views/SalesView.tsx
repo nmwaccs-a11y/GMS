@@ -4,6 +4,7 @@ import { PartyRegister } from './PartyRegister';
 
 import { CustomerPaymentsView } from './CustomerPaymentsView';
 import { PriceListsView } from './PriceListsView';
+import { CollectionsView } from './CollectionsView';
 
 import { useMemo, useState } from 'react';
 import {
@@ -186,6 +187,7 @@ export function SalesView() {
 
   // =========================================================================
   if (route.subpage === 'customer_receipts') return <CustomerPaymentsView />;
+  if (route.subpage === 'payment_collections') return <CollectionsView />;
 
   return <SalesWorkspace />;
 }

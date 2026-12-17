@@ -87,6 +87,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
       { id: 'sales_orders', label: 'Sales orders', description: 'Create customer orders and track what remains to invoice' },
       { id: 'dispatch', label: 'Dispatch', description: 'Ready-to-ship queue, gate passes and bilty tracking' },
       { id: 'sales_invoices', label: 'Sales invoices', description: 'Post direct invoices and review customer balances' },
+      { id: 'payment_collections', label: 'Payment collections', description: 'Money still to collect from customers, by invoice and due date' },
       { id: 'customer_receipts', label: 'Customer payments', description: 'Record incoming payments from dealers' },
       { id: 'sales_returns', label: 'Sales returns', description: 'Restock returned products and credit their original invoice' },
       { id: 'price_lists', label: 'Price lists', description: 'Dealer and retail price lists in Urdu with terms, printed or sent as PDF' },

@@ -31,19 +31,21 @@ function PaymentSummaryRow({ label, children }: { label: string; children: React
   </div>;
 }
 
-export function CustomerPaymentForm({ edit, onClose }: { edit?: CustomerReceipt; onClose: () => void }) {
+export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: CustomerReceipt;
+  /** Opens a new payment already pointed at one invoice, as from the collections page. */
+  preset?: { customerId: string; invoiceNumber: string; amount?: number }; onClose: () => void }) {
   const { data, recordCustomerReceipt } = useErp();
   const update = useEntryUpdate();
   const fields = edit && update.editor('customerReceipts', edit.id);
   const amountLocked = !!edit && !(fields && 'amount' in fields.values);
   const methodLocked = !!edit && !(fields && 'method' in fields.values);
   const id = useId();
-  const [customerId, setCustomerId] = useState(edit?.dealerId ?? '');
-  const [invoiceNumber, setInvoiceNumber] = useState(edit?.invoiceNumber ?? '');
+  const [customerId, setCustomerId] = useState(edit?.dealerId ?? preset?.customerId ?? '');
+  const [invoiceNumber, setInvoiceNumber] = useState(edit?.invoiceNumber ?? preset?.invoiceNumber ?? '');
   const [manualInvoice, setManualInvoice] = useState(Boolean(edit?.manualInvoice));
   const [olderInvoice, setOlderInvoice] = useState(edit?.manualInvoice ? edit.invoiceNumber : '');
   const [pickedOpening, setPickedOpening] = useState(false);
-  const [amount, setAmount] = useState(edit ? String(edit.amount) : '');
+  const [amount, setAmount] = useState(edit ? String(edit.amount) : preset?.amount ? String(preset.amount) : '');
   const [method, setMethod] = useState<CustomerReceipt['method']>(edit?.method ?? 'Bank Transfer');
   const [reference, setReference] = useState(edit?.reference ?? '');
   const [error, setError] = useState('');

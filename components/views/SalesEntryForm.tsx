@@ -9,8 +9,8 @@ import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { documentEntryLayout, ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
 import { useErp } from '@/lib/erp-store';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
-import { factoryDate, orderLineKey } from '@/lib/procurement';
-import { invoiceDiscountJournal, invoicePriceTerms, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesInvoiceTotals, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
+import { factoryDate, orderLineKey, shiftDate } from '@/lib/procurement';
+import { invoiceDiscountJournal, invoicePriceTerms, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesInvoiceTotals, collectionDays, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
 import { cn } from '@/lib/utils';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
@@ -47,20 +47,19 @@ function AmountRow({ label, labelFor, control, value, note, strong }: { label: s
   </div>;
 }
 
-/** A number box with a unit written inside it, such as % or PKR. */
-function UnitInput({ unit, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { unit: string }) {
-  return <span className={cn('relative block', className)}>
-    <input {...props} type="number" inputMode="decimal" className={cn(inputClass, 'pr-10 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none')} />
-    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-fg-3">{unit}</span>
-  </span>;
-}
-
-function DiscountTypeSwitch({ value, onChange }: { value: 'amount' | 'percent'; onChange: (value: 'amount' | 'percent') => void }) {
-  return <div role="radiogroup" aria-label="Discount type" className="flex h-9 shrink-0 rounded-lg border border-line bg-surface-2 p-0.5 dark:border-line dark:bg-surface-2">
-    {([['amount', 'PKR', 'Discount as an amount'], ['percent', '%', 'Discount as a percentage']] as const).map(([option, text, label]) =>
-      <button key={option} type="button" role="radio" aria-checked={value === option} aria-label={label} onClick={() => onChange(option)}
-        className={cn('min-w-10 rounded-md px-2 text-xs font-semibold transition-colors',
-          value === option ? 'bg-white text-fg shadow-sm dark:bg-surface dark:text-fg' : 'text-fg-3 hover:text-fg')}>{text}</button>)}
+/** A number box joined to its unit, or to a PKR/% switch, inside one field border. */
+function AmountInput({ id, unit, units, onUnit, value, onChange, invalid, readOnly, max, label }: {
+  id: string; value: string; onChange: (value: string) => void; label?: string;
+  unit?: string; units?: { value: string; text: string; label: string }[]; onUnit?: (value: string) => void;
+  invalid?: boolean; readOnly?: boolean; max?: number;
+}) {
+  return <div className="erp-input-group w-44">
+    <input id={id} type="number" inputMode="decimal" min="0" max={max} step="0.01" placeholder="0" value={value} readOnly={readOnly}
+      aria-label={label} aria-invalid={invalid ? true : undefined} onChange={event => onChange(event.target.value)} />
+    {units && onUnit ? <div role="radiogroup" aria-label="Discount type" className="erp-input-addon">
+      {units.map(option => <button key={option.value} type="button" role="radio" aria-label={option.label}
+        aria-checked={unit === option.value} onClick={() => onUnit(option.value)}>{option.text}</button>)}
+    </div> : <span className="erp-input-addon" aria-hidden="true">{unit}</span>}
   </div>;
 }
 
@@ -146,6 +145,10 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const linesChanged = posted?.lines.some((line, index) => lines[index].quantity !== line.qty || lines[index].unitPrice !== line.unitPrice);
   const subtotal = posted && !linesChanged ? posted.subtotal : salesAmount(lines.reduce((sum, line) => sum + salesAmount(line.quantity * line.unitPrice), 0));
   const percentMode = !posted && discountMode === 'percent';
+  const customerTerms = collectionDays(data.dealers.find(entry => entry.id === dealerId));
+  const dueDate = posted?.dueDate ?? shiftDate(date || today, customerTerms);
+  const dueLabel = new Date(dueDate + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    + (posted ? '' : customerTerms ? ' · ' + customerTerms + '-day collection period' : ' · cash on invoice');
   const totals = salesInvoiceTotals(subtotal, percentMode
     ? { discountPercent: Number(discountPercent) || 0, taxRate: Number(taxRate) || 0 }
     : { discount: Number(discount) || 0, taxRate: posted ? posted.taxRate : Number(taxRate) || 0 });
@@ -289,7 +292,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
         </Field>}
         <div className={invoice && order ? 'grid gap-2.5' : 'grid gap-2.5 sm:grid-cols-2'}>
           <Field name={id + '-date'} label={invoice ? 'Invoice date' : 'Order date'}><ProcurementDate id={id + '-date'} value={date} readOnly={!!posted}
-            onChange={event => setDate(event.target.value)} min={minDate || undefined} required /></Field>
+            onChange={event => setDate(event.target.value)} min={minDate || undefined} required />
+            {invoice && dealerId && <p className="text-xs text-fg-3 tabular-nums">Payment due {dueLabel}</p>}</Field>
           {invoice && !posted && !order && <Field name={id + '-external'} label="Older sales order reference"><input id={id + '-external'} name="externalOrder"
             value={external} onChange={event => setExternal(event.target.value)} className={inputClass} placeholder="Optional" /></Field>}
           {!invoice && <Field name={id + '-delivery'} label="Expected delivery"><ProcurementDate id={id + '-delivery'} name="delivery" min={date} defaultValue={editOrder?.deliveryDate} /></Field>}
@@ -372,18 +376,15 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           {invoice ? <>
             <AmountRow label="Subtotal" value={money(subtotal)} />
             <AmountRow label="Discount" labelFor={id + '-discount'} value={totals.discount ? '− ' + money(totals.discount) : money(0)}
-              control={<>
-                {!posted && <DiscountTypeSwitch value={discountMode} onChange={mode => { setDiscountMode(mode); setError(''); }} />}
-                {percentMode
-                  ? <UnitInput id={id + '-discount'} unit="%" className="w-24" min="0" max="100" step="0.01" value={discountPercent} placeholder="0"
-                      aria-invalid={discountProblem ? true : undefined} onChange={event => setDiscountPercent(event.target.value)} />
-                  : <UnitInput id={id + '-discount'} unit="PKR" className="w-32" required={canEditDiscount} min="0" max={subtotal} step="0.01" value={discount} placeholder="0"
-                      readOnly={!!posted && !canEditDiscount} aria-invalid={discountProblem ? true : undefined} onChange={event => setDiscount(event.target.value)} />}
-              </>}
+              control={<AmountInput id={id + '-discount'} invalid={Boolean(discountProblem)}
+                value={percentMode ? discountPercent : discount} max={percentMode ? 100 : subtotal} readOnly={!!posted && !canEditDiscount}
+                onChange={value => percentMode ? setDiscountPercent(value) : setDiscount(value)}
+                unit={percentMode ? 'percent' : posted ? 'PKR' : 'amount'}
+                units={posted ? undefined : [{ value: 'amount', text: 'PKR', label: 'Discount as an amount' }, { value: 'percent', text: '%', label: 'Discount as a percentage' }]}
+                onUnit={posted ? undefined : mode => { setDiscountMode(mode as 'amount' | 'percent'); setError(''); }} />}
               note={discountProblem && <p className="mt-1 text-right text-xs text-[var(--erp-danger)]">{discountProblem}</p>} />
             <AmountRow label="Sales tax" labelFor={id + '-tax'} value={totals.tax ? '+ ' + money(totals.tax) : money(0)}
-              control={<UnitInput id={id + '-tax'} unit="%" className="w-24" min="0" max="100" step="0.01" value={taxRate} placeholder="0"
-                readOnly={!!posted} aria-invalid={taxProblem ? true : undefined} onChange={event => setTaxRate(event.target.value)} />}
+              control={<AmountInput id={id + '-tax'} unit="%" max={100} value={taxRate} readOnly={!!posted} invalid={Boolean(taxProblem)} onChange={setTaxRate} />}
               note={taxProblem ? <p className="mt-1 text-right text-xs text-[var(--erp-danger)]">{taxProblem}</p>
                 : posted ? <p className="mt-0.5 text-right text-xs text-fg-3">The tax rate is fixed once the invoice is posted.</p>
                 : totals.tax > 0 && <p className="mt-0.5 text-right text-xs text-fg-3">{taxRate}% on {money(totals.taxable)} after discount</p>} />

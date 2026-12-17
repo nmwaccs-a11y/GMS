@@ -1,6 +1,7 @@
 'use client';
 
 import { parchiReminders } from '@/lib/parchi';
+import { collectionSummary, collectionsByCustomer, pendingCollections, DUE_SOON_DAYS } from '@/lib/collections';
 import { DashboardDatePicker } from './DashboardDatePicker';
 
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
@@ -93,6 +94,10 @@ export function DashboardView() {
       receivables.get(dealer.id) ?? [], today);
     return aging.upTo30 > 0 || aging.over30 > 0;
   });
+  const collections = pendingCollections(data, today);
+  const collectionTotals = collectionSummary(collections);
+  const collectionCustomers = collectionsByCustomer(collections).slice(0, 4);
+  const openCollections = (filter?: string) => navigate('sales', 'payment_collections', filter ? { filter } : undefined);
   const unpaidTheka = liveThekaLines.filter((line) => line.paymentStatus === 'unpaid')
     .reduce((sum, line) => sum + line.netPay, 0);
   const periodLabel = dashboardRangeLabel(range);
@@ -168,7 +173,7 @@ export function DashboardView() {
       detail: `${overdueDealers.length} ${overdueDealers.length === 1 ? 'dealer has' : 'dealers have'} an overdue balance`,
       icon: Wallet,
       critical: true,
-      action: () => navigate('reports', 'receivables_payables'),
+      action: () => openCollections('overdue'),
     }] : []),
     ...(permissions.canViewAccountsCogs && parchiDue.overdue.length ? [{
       label: 'Overdue parchis',
@@ -264,6 +269,51 @@ export function DashboardView() {
           </button>
         ))}
       </section>
+
+      {permissions.canViewAccountsCogs && <section aria-labelledby="collections-title" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          <h2 id="collections-title" className="text-[13px] font-semibold">Pending collections</h2>
+          <button type="button" onClick={() => openCollections()} className="group inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-accent-ink">
+            View all <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+          </button>
+        </div>
+        {collections.length ? <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <dl className="grid grid-cols-3 border-b border-line lg:grid-cols-1 lg:border-b-0 lg:border-r">
+            {[
+              { label: 'To collect', value: collectionTotals.total, note: `${collectionTotals.count} ${collectionTotals.count === 1 ? 'invoice' : 'invoices'} · ${collectionTotals.customers} ${collectionTotals.customers === 1 ? 'customer' : 'customers'}`, filter: undefined, tone: '' },
+              { label: 'Overdue', value: collectionTotals.overdue, note: `${collectionTotals.overdueCount} past due`, filter: 'overdue', tone: collectionTotals.overdue ? 'text-danger' : '' },
+              { label: `Due in ${DUE_SOON_DAYS} days`, value: collectionTotals.dueSoon, note: `${collectionTotals.dueSoonCount} to follow up`, filter: 'due_soon', tone: '' },
+            ].map((stat, index) => <button key={stat.label} type="button" onClick={() => openCollections(stat.filter)}
+              className={cn('min-w-0 px-4 py-3 text-left transition-colors hover:bg-surface-2 sm:px-5', index > 0 && 'border-l border-line lg:border-l-0 lg:border-t')}>
+              <dt className="text-xs text-fg-3">{stat.label}</dt>
+              <dd className={cn('mt-1 truncate text-[17px] font-semibold tabular-nums tracking-[-0.01em] sm:text-[19px]', stat.tone)}>{formatPKR(stat.value)}</dd>
+              <dd className="mt-0.5 truncate text-xs text-fg-3">{stat.note}</dd>
+            </button>)}
+          </dl>
+          <ul className="p-1.5" aria-label="Customers with the most to collect">
+            {collectionCustomers.map(group => {
+              const dealer = data.dealers.find(entry => entry.id === group.customerId);
+              const overdueShare = group.balance ? Math.round(group.overdue / group.balance * 100) : 0;
+              return <li key={group.customerId}>
+                <button type="button" onClick={() => openCollections(group.overdue ? 'overdue' : undefined)}
+                  className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium">{dealer?.name ?? 'Unknown customer'}</span>
+                    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+                      <span className="block h-full rounded-full bg-danger" style={{ width: overdueShare + '%' }} />
+                    </span>
+                    <span className="mt-1 block truncate text-xs text-fg-3">{group.rows.length} {group.rows.length === 1 ? 'invoice' : 'invoices'}{group.overdue ? ` · ${formatPKR(group.overdue)} overdue` : ' · nothing overdue'}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-[13px] font-semibold tabular-nums">{formatPKR(group.balance)}</span>
+                </button>
+              </li>;
+            })}
+          </ul>
+        </div> : <div className="flex items-center gap-3 px-5 py-6 text-[13px] text-fg-3">
+          <span className="grid size-8 place-items-center rounded-lg bg-success-soft text-success"><Check className="size-4" aria-hidden="true" /></span>
+          Nothing to collect. Every posted sales invoice is paid.
+        </div>}
+      </section>}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <ActivityHeatmap rangeKey={rangeKey} months={activityMonths(data, postedRuns, range, permissions.canViewAccountsCogs)}

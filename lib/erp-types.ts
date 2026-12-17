@@ -52,6 +52,7 @@ export type SubPageId =
   | 'finished_goods_to_customers'
   | 'dispatch'
   | 'customer_receipts'
+  | 'payment_collections'
   // HR & Payroll
   | 'employees'
   | 'attendance'
