@@ -13,7 +13,6 @@ import {
   priceListMissingPrices, priceListRows, priceListTemplate,
   type PriceList, type PriceListInput, type PriceListLanguage, type PriceListRow, type PriceListSection, type PriceListTerm,
 } from '@/lib/price-lists';
-import { callStaffApi } from '@/lib/supabase-browser';
 import { hasStandardUrdu, toUrdu } from '@/lib/urdu-text';
 import { cn } from '@/lib/utils';
 
@@ -48,26 +47,17 @@ function Field({ label, hint, children, className }: { label: string; hint?: str
 }
 
 /** Footer for the small edit dialogs: the error, Cancel and the save buttons. */
-function DialogFooter({ form, error, onClose, saveLabel, extra, busy }: { form: string; error: string; onClose: () => void; saveLabel: string; extra?: ReactNode; busy?: string }) {
+function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string; error: string; onClose: () => void; saveLabel: string; extra?: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-end gap-2">
     {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
     <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
     {extra}
-    <button type="submit" form={form} className={primaryBtnClass} disabled={Boolean(busy)}>{busy ? <><Spinner label={busy} /> {busy}</> : saveLabel}</button>
+    <button type="submit" form={form} className={primaryBtnClass}>{saveLabel}</button>
   </div>;
 }
 
 /** What the Urdu PDF prints for the English typed above: converted automatically, nothing to type. */
 const termUrdu = (text: string) => hasStandardUrdu(text) ? toUrdu(text) : '';
-
-/** Urdu for terms that are not one of the standard ones, from the ERP's translation route. */
-async function translateTerms(texts: string[]) {
-  const { translations } = await callStaffApi<{ translations: string[] }>('/api/translate-urdu', { method: 'POST', body: { texts } });
-  return translations;
-}
-
-const translationFailed = (error: unknown) =>
-  'Saved in English. The Urdu translation failed: ' + (error instanceof Error ? error.message : 'try again.') + ' Use Translate to Urdu on this tab to try again.';
 
 function withoutKey<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> {
   const copy = { ...value };
@@ -290,38 +280,22 @@ function PricesDialog({ section, commit, onClose }: { section: PriceListSection;
   </Modal>;
 }
 
-function TermDialog({ term, commit, onClose, onNotice }: { term?: PriceListTerm; commit: Commit; onClose: () => void; onNotice: (message: string) => void }) {
+function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: Commit; onClose: () => void }) {
   const [form, setForm] = useState({ text: term?.text ?? '' });
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const text = form.text.trim();
-  // A standard term has fixed Urdu; an unchanged term keeps the translation it already has; anything else is translated on save.
-  const kept = term && term.text.trim() === text ? term.textUr : undefined;
-  const preview = termUrdu(text) || kept || '';
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
-    if (!text) { setError('Write the term in English.'); return; }
-    let textUr = preview && !termUrdu(text) ? preview : undefined;
-    let notice = '';
-    if (!preview) {
-      setBusy(true);
-      try { textUr = (await translateTerms([text]))[0]; } catch (failure) { notice = translationFailed(failure); }
-      setBusy(false);
-    }
-    const next = (entry: PriceListTerm) => ({ ...withoutKey(entry, 'textUr'), text, ...(textUr ? { textUr } : {}) });
-    const result = commit(input => ({ ...input, terms: term ? input.terms.map(entry => entry.id === term.id ? next(entry) : entry) : [...input.terms, next({ id: uid('plt'), text })] }));
-    if (result) { setError(result); return; }
-    onNotice(notice);
-    onClose();
+    if (!form.text.trim()) { setError('Write the term in English.'); return; }
+    const result = commit(input => ({ ...input, terms: term ? input.terms.map(entry => entry.id === term.id ? { ...withoutKey(entry, 'textUr'), ...form } : entry) : [...input.terms, { id: uid('plt'), ...form }] }));
+    if (result) setError(result); else onClose();
   }
   return <Modal open onClose={onClose} title={term ? 'Edit term' : 'Add term'} subtitle="Printed on the back page of the price list." maxWidth="max-w-2xl"
-    footer={<DialogFooter form="price-term" error={error} onClose={onClose} saveLabel={term ? 'Save term' : 'Add term'} busy={busy ? 'Translating to Urdu' : undefined} />}>
+    footer={<DialogFooter form="price-term" error={error} onClose={onClose} saveLabel={term ? 'Save term' : 'Add term'} />}>
     <form id="price-term" onSubmit={submit} noValidate className="space-y-3.5">
       <Field label="Term">
         <textarea autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
       </Field>
-      <UrduPreview urdu={preview} empty={text ? 'This term is translated into Urdu automatically when you save it.' : undefined} />
+      <UrduPreview urdu={termUrdu(form.text)} empty={form.text.trim() ? 'A new sentence like this has no Urdu translation yet, so the Urdu PDF prints it in English.' : undefined} />
     </form>
   </Modal>;
 }
@@ -415,20 +389,6 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
   const mapSections = (change: (sections: PriceListSection[]) => PriceListSection[]) => quick(input => ({ ...input, sections: change(input.sections) }));
   const mapRows = (sectionId: string, change: (rows: PriceListRow[]) => PriceListRow[]) =>
     mapSections(sections => sections.map(section => section.id === sectionId ? { ...section, rows: change(section.rows) } : section));
-
-  const untranslated = list.terms.filter(term => !term.textUr && !termUrdu(term.text));
-  const [translating, setTranslating] = useState(false);
-  async function translateMissing() {
-    setTranslating(true);
-    try {
-      const translations = await translateTerms(untranslated.map(term => term.text));
-      const byId = new Map(untranslated.map((term, index) => [term.id, translations[index]]));
-      setMessage(commit(input => ({ ...input, terms: input.terms.map(term => byId.has(term.id) && !term.textUr ? { ...term, textUr: byId.get(term.id) } : term) })) ?? '');
-    } catch (failure) {
-      setMessage('The Urdu translation failed: ' + (failure instanceof Error ? failure.message : 'try again.'));
-    }
-    setTranslating(false);
-  }
 
   function copy() {
     const input = copyPriceListInput(list, factoryDate());
@@ -564,9 +524,6 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
         <div><h2 className="text-[14px] font-semibold text-fg">Terms and conditions</h2>
           <p className="text-xs text-fg-3">{list.terms.length} of {PRICE_LIST_LIMITS.terms}. Printed on the back page.</p></div>
         {canEdit && <div className="flex flex-wrap gap-1.5">
-          {untranslated.length > 0 && <button type="button" className={secondaryBtnClass} disabled={translating} onClick={translateMissing}>
-            {translating ? <><Spinner label="Translating to Urdu" /> Translating…</> : `Translate ${untranslated.length} to Urdu`}
-          </button>}
           <button type="button" className={secondaryBtnClass} onClick={() => {
             if (list.terms.length && !window.confirm('Replace these terms with the 12 standard terms?')) return;
             quick(input => ({ ...input, terms: defaultPriceListTerms() }));
@@ -582,7 +539,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
               <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-xs font-semibold tabular-nums text-red-700 dark:bg-red-950/50 dark:text-red-300">{index + 1}</span>
               <div className="min-w-0 flex-1 text-[13px]">
                 <p className="text-fg">{term.text}</p>
-                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">Not translated into Urdu yet, so the Urdu PDF prints it in English.</p>}
+                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu translation for this sentence, so the Urdu PDF prints it in English.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">
                 <button type="button" className={iconBtn} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
@@ -618,7 +575,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
     {dialog?.kind === 'row' && <RowDialog key={dialog.row?.id ?? 'new'} section={list.sections.find(entry => entry.id === dialog.section.id) ?? dialog.section} row={dialog.row} commit={commit} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'section' && <SectionDialog section={dialog.section} after={dialog.after} commit={commit} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'prices' && <PricesDialog section={dialog.section} commit={commit} onClose={() => setDialog(null)} />}
-    {dialog?.kind === 'term' && <TermDialog term={dialog.term} commit={commit} onClose={() => setDialog(null)} onNotice={setMessage} />}
+    {dialog?.kind === 'term' && <TermDialog term={dialog.term} commit={commit} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'details' && <DetailsDialog list={list} commit={commit} onClose={() => setDialog(null)} />}
     {preview && <PriceListPreview list={list} onClose={() => setPreview(false)} />}
   </div>;
