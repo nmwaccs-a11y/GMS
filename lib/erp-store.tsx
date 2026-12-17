@@ -662,7 +662,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const activateBomRevision: ErpContextValue['activateBomRevision'] = (bomId) => {
     const bom = data.boms.find(item => item.id === bomId);
     if (!getRolePermissions(role).canApproveProduction || bom?.status !== 'draft') return 'Only an approver can activate a draft recipe.';
-    const issue = bomReleaseIssue(bom, data.items, data.boms);
+    const issue = bomReleaseIssue(bom, data.items, data.boms, undefined, productCategories(data));
     if (issue) return issue;
     const later = data.boms.find(item => item.parentItemId === bom.parentItemId && item.level === bom.level &&
       item.status !== 'draft' && item.effectiveDate >= bom.effectiveDate);

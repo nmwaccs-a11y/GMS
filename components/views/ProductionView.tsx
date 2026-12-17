@@ -193,7 +193,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
     ? !family || !item.profile?.compatibleFanIds?.length || item.profile.compatibleFanIds.some(id => items[id] && categoryOf(items[id]) === family)
     : categoryOf(item) === family));
   const bom = output ? effectiveBom(data.boms, output, level, date) : undefined;
-  const recipeIssue = bom ? bomReleaseIssue(bom, data.items, data.boms, date) : undefined;
+  const recipeIssue = bom ? bomReleaseIssue(bom, data.items, data.boms, date, categories) : undefined;
   const pinnedMismatch = editing?.outputItemId === output && !!bom && editing.bomId !== bom.id;
   const [confirmedRecipe, setConfirmedRecipe] = useState('');
   const batchNumber = editing?.batchNumber ?? nextProductionNumber(data.productionRuns, stage, date);
@@ -242,7 +242,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
   );
 
   return <Modal open onClose={onClose} expandable maxWidth="max-w-6xl"
-    title={isWinding ? 'Record motor winding' : 'Record fan assembly'}
+    title={isWinding ? 'Record sub-assembly' : 'Record final assembly'}
     subtitle={batchNumber + ' · ' + date}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)]">{error}</p>}
@@ -256,16 +256,16 @@ function ProductionBatchForm({ stage, editing, onClose }: {
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1 text-sm font-medium"><span className="block">Product category {isWinding ? '(optional)' : ''}</span>
             <Select value={family} onChange={next => { setFamily(next); selectOutput(''); }}
-              placeholder={isWinding ? 'All motor models' : 'Choose a product category'}
-              options={[...(isWinding ? [{ value: '', label: 'All motor models' }] : []), ...categories.filter(category => category.status === 'active' || category.id === family).map(category => ({ value: category.id, label: category.name }))]} /></label>
-          <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor / stator model' : 'Product model / variant'}</label>
+              placeholder={isWinding ? 'All sub-assemblies' : 'Choose a product category'}
+              options={[...(isWinding ? [{ value: '', label: 'All sub-assemblies' }] : []), ...categories.filter(category => category.status === 'active' || category.id === family).map(category => ({ value: category.id, label: category.name }))]} /></label>
+          <div className="space-y-1"><label htmlFor="production-output" className="block text-sm font-medium">{isWinding ? 'Motor or sub-assembly' : 'Product model / variant'}</label>
             <SearchableDropdown id="production-output" value={output} onChange={selectOutput}
-              placeholder={isWinding ? 'Choose a motor or stator' : family ? 'Choose a product model' : 'Choose a category first'}
+              placeholder={isWinding ? 'Choose a motor or sub-assembly' : family ? 'Choose a product model' : 'Choose a category first'}
               options={outputs.map(item => ({ value: item.id, label: item.name, detail: item.sku }))} /></div>
           <div className="space-y-1"><label htmlFor="production-crew" className="block text-sm font-medium">Crew</label>
             <SearchableDropdown id="production-crew" value={crewId} onChange={setCrewId} placeholder="Choose a crew"
               options={crewOptions.map(item => ({ value: item.id, label: item.name }))} />
-            {!crewOptions.length && <p className="text-xs text-[var(--erp-chart-caption)]">No {isWinding ? 'winding' : 'assembly'} crew yet. In Employees, give a piece-rate worker {isWinding ? 'in Motor Winding ' : ''}a production crew.</p>}</div>
+            {!crewOptions.length && <p className="text-xs text-[var(--erp-chart-caption)]">No {isWinding ? 'sub-assembly' : 'final assembly'} crew yet. In Employees, give a piece-rate worker in a {isWinding ? 'sub-assembly' : 'final assembly'} department a production crew.</p>}</div>
         </div>
       </EntrySection>
       {output && (!bom || recipeIssue) && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
@@ -280,7 +280,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
         <EntrySection title="Batch output">
           <div className="grid items-end gap-3 sm:grid-cols-4">
             <div className="text-sm"><span className="block text-xs">BOM revision</span><strong>{activeRecipe.code} · {activeRecipe.revision}</strong></div>
-            <label className="space-y-1 text-sm"><span className="block">Accepted {isWinding ? 'motors / stators' : 'fans'}</span>
+            <label className="space-y-1 text-sm"><span className="block">Accepted units</span>
               <QuantityInput value={good} min="0" step="1" onQuantityChange={setGood} className={inputClass} /></label>
             <label className="space-y-1 text-sm"><span className="block">Rejected units</span>
               <QuantityInput value={rejects} min="0" step="1" onQuantityChange={setRejects} className={inputClass} /></label>
@@ -345,8 +345,8 @@ function ProductionRegister() {
   const { data, route, role, navigate, transitionProductionStatus } = useErp();
   const perms = getRolePermissions(role);
   const stage = route.subpage === 'motor_winding' ? 'winding' : route.subpage === 'fan_assembly' ? 'assembly' : undefined;
-  const stageTitle = stage === 'winding' ? 'Motor winding' : 'Fan assembly';
-  const stageUnit = stage === 'winding' ? 'motors' : 'fans';
+  const stageTitle = stage === 'winding' ? 'Sub-assembly' : 'Final assembly';
+  const stageUnit = stage === 'winding' ? 'sub-assemblies' : 'products';
   const itemsById = useMemo(() => Object.fromEntries(data.items.map(item => [item.id, item])), [data.items]);
   const [runFilter, setRunFilter] = useState(route.filter ?? 'all');
   const [entry, setEntry] = useState<{ stage: ProductionRun['stage']; editing?: ProductionRun } | null>(() => {
@@ -490,16 +490,16 @@ function ProductionRegister() {
     <button type="button" onClick={() => setEntry({ stage: selectedStage })}
       className={primary ? primaryBtnClass : secondaryBtnClass}>
       <Plus className="size-4" />
-      {selectedStage === 'winding' ? 'Record motor winding' : 'Record fan assembly'}
+      {selectedStage === 'winding' ? 'Record sub-assembly' : 'Record final assembly'}
     </button>
   );
 
   return (
     <div className="space-y-5">
       <PageHeader title={stage ? stageTitle : 'Production batches'}
-        subtitle={stage === 'winding' ? 'Track wound motors, material use and winding batches.'
-          : stage === 'assembly' ? 'Track finished fans, component use and assembly batches.'
-            : 'Find winding and assembly batches, including those waiting for approval.'}
+        subtitle={stage === 'winding' ? 'Track motors and other sub-assemblies, material use and batches.'
+          : stage === 'assembly' ? 'Track finished products, component use and final assembly batches.'
+            : 'Find sub-assembly and final assembly batches, including those waiting for approval.'}
         actions={stage ? recordButton(stage, true) : <>{recordButton('winding', false)}{recordButton('assembly', true)}</>} />
 
       {stage && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -550,7 +550,7 @@ function ProductionRegister() {
           <EmptyState
             title={runs.length ? "No batches with this status" : "No batches recorded"}
             description={runs.length ? "Choose another status to see more batches." : "Record a batch to start tracking production output."}
-            actionLabel={runs.length ? undefined : stage === 'assembly' ? 'Record fan assembly' : 'Record motor winding'}
+            actionLabel={runs.length ? undefined : stage === 'assembly' ? 'Record final assembly' : 'Record sub-assembly'}
             onAction={runs.length ? undefined : () => setEntry({ stage: stage ?? 'winding' })}
           />
         ) : (
@@ -584,7 +584,7 @@ function ProductionRegister() {
                           {out?.name ?? run.outputItemId}
                         </div>
                         {!stage && <div className="text-[11px] text-fg-4">
-                          {run.stage === 'winding' ? 'Motor winding' : 'Fan assembly'}
+                          {run.stage === 'winding' ? 'Sub-assembly' : 'Final assembly'}
                         </div>}
                       </td>
                       <td className="py-3 px-4 text-xs text-fg-2">

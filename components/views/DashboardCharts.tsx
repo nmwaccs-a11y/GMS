@@ -42,8 +42,8 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
   const metrics = sales ? [
     { label: 'Invoices posted', value: formatQty(days.reduce((sum, day) => sum + day.invoices, 0)) },
   ] : [
-    { label: 'Wound motors', value: formatQty(days.reduce((sum, day) => sum + day.motors, 0)) },
-    { label: 'Finished fans', value: formatQty(days.reduce((sum, day) => sum + day.fans, 0)) },
+    { label: 'Sub-assemblies', value: formatQty(days.reduce((sum, day) => sum + day.motors, 0)) },
+    { label: 'Finished products', value: formatQty(days.reduce((sum, day) => sum + day.fans, 0)) },
   ];
 
   return <section aria-label={sales ? 'Sales overview' : 'Production overview'}
@@ -147,7 +147,7 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
   }
 
   function dayLabel(day: ActivityDay) {
-    const production = formatQty(day.motors) + ' wound motors, ' + formatQty(day.fans) + ' finished fans';
+    const production = formatQty(day.motors) + ' sub-assemblies, ' + formatQty(day.fans) + ' finished products';
     if (!canSeeSales) return day.label + ', ' + production;
     return day.label + ', ' + formatPKR(day.sales) + ' net sales, ' + day.invoices + ' invoices, ' + production;
   }

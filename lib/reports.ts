@@ -1174,7 +1174,7 @@ function stockAgeing(ctx: ReportContext): ReportResult {
 }
 
 const SOURCE_LABEL: Record<string, string> = {
-  goods_receipt: 'Goods received', purchase_return: 'Returned to supplier', motor_winding: 'Motor winding', fan_assembly: 'Fan assembly',
+  goods_receipt: 'Goods received', purchase_return: 'Returned to supplier', motor_winding: 'Sub-assembly', fan_assembly: 'Final assembly',
   sales_invoice: 'Sold', sales_return: 'Customer return', quality_hold: 'Quality hold', quality_release: 'Quality release', scrap_adjustment: 'Scrap / adjustment',
 };
 
@@ -1211,7 +1211,7 @@ function runsIn(ctx: ReportContext) {
   return ctx.data.productionRuns.filter(run => run.status === 'posted' && within(run.date, ctx));
 }
 
-const STAGE = { winding: 'Motor winding', assembly: 'Fan assembly' } as const;
+const STAGE = { winding: 'Sub-assembly', assembly: 'Final assembly' } as const;
 
 function productionSummary(ctx: ReportContext): ReportResult {
   const runs = runsIn(ctx);
@@ -1281,7 +1281,7 @@ function copperVariance(ctx: ReportContext): ReportResult {
     ],
     rows,
     note: 'The copper tolerance comes from Settings → Factory setup.',
-    empty: 'No posted winding batches in this period.',
+    empty: 'No posted sub-assembly batches in this period.',
   };
 }
 
@@ -1375,7 +1375,7 @@ function productionCost(ctx: ReportContext): ReportResult {
     rows,
     totals: { good: sum(rows.map(row => Number(row.values.good))), material, labour, scrap: sum(rows.map(row => Number(row.values.scrap))),
       total: sum(rows.map(row => Number(row.values.total))) },
-    note: 'Fan assembly cost includes the wound motor at its own cost, so motor and fan rows should not be added together.',
+    note: 'Final assembly cost includes each sub-assembly at its own cost, so sub-assembly and finished product rows should not be added together.',
     empty: 'No posted production in this period.',
   };
 }

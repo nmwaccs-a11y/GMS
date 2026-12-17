@@ -61,9 +61,9 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     icon: Factory,
     defaultSubpage: 'production_runs',
     children: [
-      { id: 'production_runs', label: 'Production batches', description: 'Find winding and assembly batches and review approvals' },
-      { id: 'motor_winding', label: 'Motor winding', description: 'Copper issue in kg, good motors, rejects and scrap' },
-      { id: 'fan_assembly', label: 'Fan assembly', description: 'BOM revision assembly, shortages and extra parts' },
+      { id: 'production_runs', label: 'Production batches', description: 'Find sub-assembly and final assembly batches and review approvals' },
+      { id: 'motor_winding', label: 'Sub-assembly', description: 'Motor winding and other sub-assemblies: materials, good units, rejects and scrap' },
+      { id: 'fan_assembly', label: 'Final assembly', description: 'Finished products from sub-assemblies and parts, shortages and extra parts' },
       { id: 'quality_wastage', label: 'Rejects & scrap', description: 'Review rejected output and collect reusable scrap' },
     ],
   },

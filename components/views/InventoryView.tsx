@@ -31,8 +31,8 @@ const stockTabs = [
 const sourceLabels: Record<MovementSource, string> = {
   goods_receipt: 'Supplier receipts',
   purchase_return: 'Supplier returns',
-  motor_winding: 'Motor winding',
-  fan_assembly: 'Fan assembly',
+  motor_winding: 'Sub-assembly',
+  fan_assembly: 'Final assembly',
   sales_invoice: 'Sales invoices',
   sales_return: 'Customer returns',
   quality_hold: 'Placed on quality hold',

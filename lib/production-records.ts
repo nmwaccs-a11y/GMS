@@ -6,6 +6,7 @@ import { bomReleaseIssue, effectiveBom, standardComponentQty } from './manufactu
 import { availableStock, itemKind, roundQuantity, validQuantity } from './item-master';
 import { calculateProductionCosting, productionValue } from './erp-engine';
 import { lastKnownCost, valueMovement } from './inventory-cost';
+import { productCategories } from './product-categories';
 
 export type ProductionInput = Pick<ProductionRun, 'stage' | 'outputItemId' | 'bomId' | 'crewId' | 'crewName' |
   'plannedQty' | 'goodQty' | 'rejectQty' | 'plannedCopperKg' | 'actualCopperKg' | 'consumptionLines' | 'pieceRate' | 'notes' | 'varianceReason'> & {
@@ -52,7 +53,7 @@ export function prepareProduction(data: ErpSeedData, batch: ProductionRun, posti
   const level = batch.stage === 'winding' ? 1 : 2;
   const bom = effectiveBom(data.boms, batch.outputItemId, level, batch.date);
   if (!bom || bom.id !== batch.bomId) throw new Error('Select the approved recipe effective on the batch date.');
-  const issue = bomReleaseIssue(bom, items, data.boms, batch.date);
+  const issue = bomReleaseIssue(bom, items, data.boms, batch.date, productCategories(data));
   if (issue) throw new Error(issue);
   if (!Number.isSafeInteger(batch.goodQty) || batch.goodQty <= 0 || !Number.isSafeInteger(batch.rejectQty) ||
     batch.rejectQty < 0 || !Number.isSafeInteger(batch.plannedQty) || batch.plannedQty < batch.goodQty + batch.rejectQty) {

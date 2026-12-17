@@ -114,16 +114,16 @@ export function BomWorkspace() {
   }
 
   return <div className="space-y-4">
-    <PageHeader title="Product recipes" subtitle="The bill of materials (BOM) for each finished product and wound motor."
+    <PageHeader title="Product recipes" subtitle="The bill of materials (BOM) for each finished product and sub-assembly."
       actions={<button type="button" className={secondaryBtnClass} onClick={() => navigate('master_data', 'items')}>Items</button>} />
-    <PageTabs label="Recipe types" tabs={[{ id: '2', label: 'Finished product BOMs' }, { id: '1', label: 'Motor Winding BOMs' }]} active={String(level)}
+    <PageTabs label="Recipe types" tabs={[{ id: '2', label: 'Finished product BOMs' }, { id: '1', label: 'Sub-assembly BOMs' }]} active={String(level)}
       onChange={value => { setLevel(value === '1' ? 1 : 2); setFamily('all'); setOutputId(''); setRevisionId(''); setError(''); }} />
     <EntrySection title="Product and revision">
       <div className="grid items-end gap-3 md:grid-cols-3">
         {level === 2 && <label className="space-y-1 text-sm"><span className="block font-medium">Product category</span>
           <Select value={family} onChange={next => { setFamily(next); setOutputId(''); setRevisionId(''); setError(''); }}
             options={[{ value: 'all', label: 'All categories' }, ...categories.map(category => ({ value: category.id, label: category.name }))]} /></label>}
-        <div className="space-y-1"><label htmlFor="bom-output" className="block text-sm font-medium">{level === 2 ? 'Product model / variant' : 'Motor / wound stator'}</label>
+        <div className="space-y-1"><label htmlFor="bom-output" className="block text-sm font-medium">{level === 2 ? 'Product model / variant' : 'Motor or sub-assembly'}</label>
           <SearchableDropdown id="bom-output" options={outputs.map(item => ({ value: item.id, label: item.name, detail: [item.sku, item.profile?.specs.model].filter(Boolean).join(' · ') }))}
             placeholder="Choose an item" value={outputId} onChange={value => { setOutputId(value); setRevisionId(''); setError(''); }} /></div>
         {revisions.length > 0 && <label className="space-y-1 text-sm"><span className="block font-medium">Revision</span>

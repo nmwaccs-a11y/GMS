@@ -56,8 +56,9 @@ export const ITEM_KINDS: Record<ItemKind, {
     // The fields come from the product category; the stored key stays finished_fan for older records.
     finished_fan: { label: 'Finished product', units: ['pcs', 'set'] },
   }},
-  motor: { label: 'Motors & stators', prefix: 'MTR', role: 'subassembly', location: 'Motor store', tracking: 'lot', subtypes: {
+  motor: { label: 'Motors & sub-assemblies', prefix: 'MTR', role: 'subassembly', location: 'Motor store', tracking: 'lot', subtypes: {
     wound_stator: piece('Wound stator'), complete_motor: piece('Complete motor'),
+    sub_assembly: piece('Other sub-assembly (not wound)'),
   }},
   wire: { label: 'Winding wire', prefix: 'CU', role: 'raw_material', location: 'Raw material store', tracking: 'spool', subtypes: {
     enamelled_wire: { label: 'Enamelled copper wire', units: ['kg'], fields: [
@@ -102,6 +103,11 @@ export const ITEM_KINDS: Record<ItemKind, {
 
 export function itemFields(kind: ItemKind, subtype: string, category?: ProductCategory) {
   if (kind === 'fan') return (category?.fields ?? []).map(spec => field(spec.key, spec.label, spec.required, spec.choices));
+  if (kind === 'motor' && subtype === 'sub_assembly') return [
+    field('model', 'Sub-assembly model or code', true),
+    field('supply', 'Supply method', true, ['Make', 'Buy']),
+    field('specification', 'Specification / revision'),
+  ];
   if (kind === 'motor') return [
     field('model', 'Motor model or code', true),
     field('technology', 'Motor technology', true, ['AC induction', 'BLDC', 'Brushed DC', 'Other']),
@@ -120,6 +126,11 @@ export function itemKind(item: CatalogItem): ItemKind {
   if (item.baseUnit === 'kg' && /copper|cu-/i.test(item.name + item.sku)) return 'wire';
   if (/varnish|insulation|sleeving/i.test(item.name)) return 'consumable';
   return 'component';
+}
+
+/** Wound motors and stators need winding wire in their recipe; other sub-assemblies do not. */
+export function isWoundItem(item: CatalogItem) {
+  return item.role === 'subassembly' && item.profile?.subtype !== 'sub_assembly';
 }
 
 export function fanFamily(item: CatalogItem): FanFamily | undefined {

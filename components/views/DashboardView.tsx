@@ -66,7 +66,7 @@ export function DashboardView() {
     const runs = postedRuns.filter((run) => run.stage === stage);
     return {
       stage,
-      label: stage === 'winding' ? 'Motor winding' : 'Fan assembly',
+      label: stage === 'winding' ? 'Sub-assembly' : 'Final assembly',
       accepted: runs.reduce((sum, run) => sum + run.goodQty, 0),
       rejected: runs.reduce((sum, run) => sum + run.rejectQty, 0),
     };
@@ -211,8 +211,8 @@ export function DashboardView() {
 
   const quickTasks = [
     { label: 'Receive materials', detail: 'Goods receipt against a PO', icon: Truck, action: () => navigate('purchasing', 'goods_receipts') },
-    { label: 'Record motor winding', detail: 'New winding batch', icon: Factory, action: () => navigate('production', 'motor_winding') },
-    { label: 'Record fan assembly', detail: 'New assembly batch', icon: Fan, action: () => navigate('production', 'fan_assembly') },
+    { label: 'Record sub-assembly', detail: 'Motor winding or other sub-assembly batch', icon: Factory, action: () => navigate('production', 'motor_winding') },
+    { label: 'Record final assembly', detail: 'Finished product batch', icon: Fan, action: () => navigate('production', 'fan_assembly') },
     { label: 'Open item catalog', detail: 'SKUs, recipes and stock settings', icon: Package, action: () => navigate('master_data', 'items') },
     { label: 'Try the sample workflow', detail: 'Guided tour, purchase to P&L', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
   ];

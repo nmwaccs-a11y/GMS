@@ -1,5 +1,7 @@
 import type { BomLine, BomRevision, CatalogItem, ProductionConsumptionLine } from './erp-types';
-import { itemKind, roundQuantity, validQuantity } from './item-master';
+import { isWoundItem, itemKind, roundQuantity, validQuantity } from './item-master';
+import { DEFAULT_PRODUCT_CATEGORIES, itemCategory } from './product-categories';
+import type { ProductCategory } from './erp-types';
 
 export function canBuildItem(item: CatalogItem, level: BomRevision['level']) {
   return item.status === 'active' && (level === 2 ? item.role === 'finished_good' :
@@ -33,7 +35,8 @@ export function bomLineIssue(bom: BomRevision, line: BomLine, items: CatalogItem
   }
 }
 
-export function bomReleaseIssue(bom: BomRevision, items: CatalogItem[], revisions: BomRevision[] = [], date = bom.effectiveDate) {
+export function bomReleaseIssue(bom: BomRevision, items: CatalogItem[], revisions: BomRevision[] = [], date = bom.effectiveDate,
+  categories: ProductCategory[] = DEFAULT_PRODUCT_CATEGORIES) {
   const output = items.find(item => item.id === bom.parentItemId);
   if (!output || !canBuildItem(output, bom.level)) return 'Choose an active manufactured item for this recipe.';
   if (!bom.lines.length) return 'Add at least one component before releasing this recipe.';
@@ -41,13 +44,14 @@ export function bomReleaseIssue(bom: BomRevision, items: CatalogItem[], revision
     const issue = bomLineIssue(bom, line, items);
     if (issue) return issue;
   }
-  if (bom.level === 1 && !bom.lines.some(line =>
+  if (bom.level === 1 && isWoundItem(output) && !bom.lines.some(line =>
     items.some(item => item.id === line.componentItemId && itemKind(item) === 'wire'))) {
     return 'Add the actual winding wire SKU or SKUs before releasing this recipe.';
   }
-  if (bom.level === 2 && !bom.lines.some(line =>
+  const category = bom.level === 2 ? itemCategory(output, categories) : undefined;
+  if (bom.level === 2 && (category?.needsMotor ?? true) && !bom.lines.some(line =>
     items.some(item => item.id === line.componentItemId && item.role === 'subassembly'))) {
-    return 'Add the motor or wound stator used by this fan.';
+    return 'Add the motor or sub-assembly used by this ' + (category?.name.toLowerCase() ?? 'product') + '. Products in this category are set to have a motor.';
   }
   if (bom.level === 2) {
     const completeMotors = items.filter(item => item.profile?.subtype === 'complete_motor' &&

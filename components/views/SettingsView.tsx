@@ -143,7 +143,7 @@ export function SettingsView() {
   if (route.subpage === 'approval_rules') {
     const rules = [
       {
-        workflow: 'Motor Winding & Fan Assembly Posting',
+        workflow: 'Sub-assembly & Final Assembly Posting',
         gate: 'Production Supervisor or Owner sign-off required before stock and Thursday Theka accrual post.',
         state: 'active',
       },

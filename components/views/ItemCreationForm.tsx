@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 /** One line under each category card, so people can tell them apart without knowing the codes. */
 const KIND_HINTS: Record<ItemKind, string> = {
   fan: 'Fans, washing machines, heaters and other products you sell',
-  motor: 'Wound motors and stators made in-house',
+  motor: 'Motors, stators and other sub-assemblies',
   wire: 'Enamelled copper wire, bought by kg',
   component: 'Blades, laminations, capacitors, parts',
   consumable: 'Varnish, tape, sleeves, grease',

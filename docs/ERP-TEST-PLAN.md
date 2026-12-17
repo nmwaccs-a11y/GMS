@@ -177,6 +177,26 @@ Defect found and fixed: a dropdown inside a form label reopened right after you 
 because the click reached the label, which clicked the dropdown again. This affected the new category
 picker and other dropdowns wrapped in labels.
 
+## 4d. Multi-product phase 2 (recipe rules and stage names)
+
+Unit tests: `lib/recipe-rules.test.ts` (2). Stages are now called Sub-assembly and Final assembly on screen;
+stored records keep `winding` and `assembly`.
+
+Live UI run, against a local copy of the database:
+
+| Check | Result |
+|---|---|
+| Sub-assembly recipe for a drum unit (not wound) with no wire | Activated |
+| Motor recipe with no wire | Refused: "Add the actual winding wire SKU or SKUs" |
+| Washing machine recipe without a sub-assembly (category has a motor) | Refused: "Add the motor or sub-assembly used by this washing machine" |
+| Same recipe after adding the drum unit | Activated |
+| Gas heater recipe (category without a motor) with only a burner plate | Activated |
+| Drum unit batch, 20 on the Drum shop crew (sub-assembly department) at 40 | Unit cost 1,640 = 2 sheets × 800 + 40 |
+| Washing machine batch, 10 on the Washer line crew, rates Fan Assembly 200 + Drum fitting 50 | Rate 250; unit cost 3,390 = body 1,500 + drum 1,640 + 250 |
+| Gas heater batch, 5 at 90 | Unit cost 690 |
+| Ledger | 1220 = 16,400, 1230 = 37,350, theka payable 2110 = 3,750 |
+| Regression: the 4a fan run | Same balances as before |
+
 ## 5. Manual checks before going live (on the real site)
 
 Automated tests run the engine. These checks cover the screens, sign-in and the database:
