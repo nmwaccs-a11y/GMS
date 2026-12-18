@@ -105,40 +105,62 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
 
   const step = open ? steps[index] : undefined;
   const willSpeak = Boolean(step && voiceOn && voice && canSpeak);
+  /** A voice is ready but the browser has not allowed sound yet: wait on this card instead of moving on silently. */
+  const waitingForSound = Boolean(step && voiceOn && voice && !canSpeak);
 
   // A card that is not read aloud moves on after a few seconds; hovering keeps it on screen.
   useEffect(() => {
-    if (!step || willSpeak || detail || hovered) return;
+    if (!step || willSpeak || waitingForSound || detail || hovered) return;
     timer.current = setTimeout(next, SHOW_MS);
     return () => clearTimeout(timer.current);
-  }, [step, willSpeak, detail, hovered, next]);
+  }, [step, willSpeak, waitingForSound, detail, hovered, next]);
 
   // Read the current card aloud, then move on after a short pause.
   useEffect(() => {
     if (!step || !willSpeak || detail) return;
+    const synth = window.speechSynthesis;
     const utterance = new SpeechSynthesisUtterance(step.speech);
     try { utterance.voice = voice; } catch { /* The language below still picks an Urdu voice. */ }
     utterance.lang = voice?.lang ?? 'ur-PK';
     utterance.rate = 0.95;
     let done = false;
+    let started = false;
     const finish = () => {
       if (done) return;
       done = true;
+      clearTimeout(watchdog);
       setSpeaking(false);
       timer.current = setTimeout(next, AFTER_VOICE_MS);
     };
+    // The browser refused sound (no click on the page yet): wait for one, then read this card again.
+    const refused = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(watchdog);
+      setSpeaking(false);
+      if (synth.speaking || synth.pending) synth.cancel();
+      setCanSpeak(false);
+    };
+    utterance.onstart = () => { started = true; if (!done) setSpeaking(true); };
     utterance.onend = finish;
-    utterance.onerror = finish;
-    utterance.onstart = () => { if (!done) setSpeaking(true); };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    utterance.onerror = event => {
+      if (event.error === 'not-allowed') refused();
+      else if (event.error !== 'interrupted' && event.error !== 'canceled') finish();
+    };
+    // Chrome sometimes drops speech without any error: if it has not started in a few seconds, treat it as refused.
+    const watchdog = setTimeout(() => { if (!started) refused(); }, 4000);
+    // Cancelling right before speaking can make Chrome drop the new speech, so only clear what is really queued.
+    if (synth.speaking || synth.pending) synth.cancel();
+    synth.resume();
+    synth.speak(utterance);
     return () => {
       done = true;
+      clearTimeout(watchdog);
       utterance.onend = null;
       utterance.onerror = null;
       utterance.onstart = null;
       clearTimeout(timer.current);
-      window.speechSynthesis.cancel();
+      if (synth.speaking || synth.pending) synth.cancel();
     };
   }, [step, willSpeak, voice, detail, next]);
 
@@ -184,14 +206,18 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
             · {step.days} {step.days === 1 ? 'day' : 'days'}{step.invoices > 1 ? ` · ${step.invoices} invoices` : ''}</p>
         </>}
         <p dir="rtl" lang="ur" className="mt-2 rounded-lg bg-surface-2 px-3 py-1.5 text-[14px] leading-8 text-fg-2" style={URDU_FONT}>{step.speech}</p>
+        {waitingForSound && <button type="button" onClick={() => setCanSpeak(true)}
+          className="mt-2 flex w-full items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-left text-xs text-fg-2 transition-colors hover:bg-surface-2">
+          <Volume2 className="size-4 shrink-0 text-accent-ink" aria-hidden="true" />
+          <span>Click anywhere to hear these reminders. Browsers play sound only after a click.</span>
+        </button>}
+        {voiceOn && !voice && index === 0 && <p className="mt-2 text-xs text-fg-3">
+          No Urdu voice on this device, so the reminders are not read aloud. Use Microsoft Edge, or add Urdu (with speech) in Windows language settings.</p>}
         <div className="mt-2.5 flex items-center justify-between gap-2">
           <div className="flex gap-1" aria-hidden="true">
             {steps.map((_, dot) => <span key={dot} className={cn('h-1 rounded-full transition-[width,background-color]', dot === index ? 'w-4 bg-danger' : 'w-1.5 bg-surface-3')} />)}
           </div>
           <div className="flex items-center gap-1">
-            {voiceOn && voice && !canSpeak && <button type="button" onClick={() => setCanSpeak(true)}
-              className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-accent-ink hover:bg-surface-2">
-              <Volume2 className="size-3.5" aria-hidden="true" /> Play voice</button>}
             <button type="button" className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-fg-2 hover:bg-surface-2"
               onClick={() => {
                 if (step.kind === 'summary') { navigate('sales', 'payment_collections', { filter: 'overdue' }); close(); }
