@@ -10,6 +10,7 @@ import { ERP_NAVIGATION, NAV_HEADINGS } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { FormDraftKeeper } from './FormDraftKeeper';
+import { OverdueAlerts } from './OverdueAlerts';
 import { cn } from '@/lib/utils';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -423,6 +424,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
+      <OverdueAlerts lifted={Boolean(toast)} />
       {toast && (
         <div key={toast.id} role={toast.tone === 'warning' ? 'alert' : 'status'} className="erp-toast fixed inset-x-4 bottom-4 z-50 flex items-start gap-3 rounded-xl bg-inverse p-3.5 pr-3 text-white shadow-(--overlay-shadow) sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm">
           {toast.tone === 'warning' ? <AlertCircle className="mt-px size-[18px] shrink-0 text-[#f5b84a]" aria-hidden="true" />

@@ -90,7 +90,7 @@ export function PartyFormDialog({ kind, party, onClose }: { kind: PartyKind; par
     if (!Number.isFinite(amount) || amount < 0) { setError('Enter the opening balance as a positive amount and choose its type.'); return; }
     const signed = value('openingDirection') === 'advance' ? -amount : amount;
     const input = {
-      name: value('name'), city: value('city'), phone: value('phone'),
+      name: value('name'), city: value('city'), phone: value('phone'), urduName: value('urduName'),
       contactPerson: value('contactPerson'), mobile: value('mobile'), email: value('email'), address: value('address'),
       province: value('province') || undefined, ntn: value('ntn'), strn: value('strn'), cnic: value('cnic'),
       status: value('status') === 'inactive' ? 'inactive' as const : 'active' as const, notes: value('notes'),
@@ -126,6 +126,10 @@ export function PartyFormDialog({ kind, party, onClose }: { kind: PartyKind; par
           <Field label={customer ? 'Business / customer name *' : 'Supplier name *'}>
             <input name="name" defaultValue={party?.name} className={inputClass} required maxLength={120} autoComplete="organization" />
           </Field>
+          {customer && <Field label="Name in Urdu" hint="Read out by the overdue voice reminders. Leave empty to use the English name.">
+            <input name="urduName" defaultValue={party?.urduName} dir="rtl" lang="ur" placeholder="انڈس فینز" className={inputClass}
+              style={{ fontFamily: "'GMS Urdu', var(--font-sans), sans-serif" }} maxLength={120} />
+          </Field>}
           {customer
             ? <Field label="Customer type"><Select name="customerType" defaultValue={dealer?.customerType ?? 'dealer'}
                 options={Object.entries(CUSTOMER_TYPES).map(([value, label]) => ({ value, label }))} /></Field>

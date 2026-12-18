@@ -73,6 +73,8 @@ import {
   Warning,
   WarningCircle,
   WhatsappLogo,
+  SpeakerHigh,
+  SpeakerSlash,
   Phone as PPhone,
   PaperPlaneTilt,
   X as PX,
@@ -137,6 +139,8 @@ export const Lock = duo(PLock, 'Lock');
 export const Map = duo(MapTrifold, 'Map');
 export const MessageCircle = duo(ChatCircle, 'MessageCircle');
 export const WhatsApp = duo(WhatsappLogo, 'WhatsApp');
+export const Volume2 = duo(SpeakerHigh, 'Volume2');
+export const VolumeX = duo(SpeakerSlash, 'VolumeX');
 export const Phone = duo(PPhone, 'Phone');
 export const Send = duo(PaperPlaneTilt, 'Send');
 export const Moon = duo(PMoon, 'Moon');

@@ -70,7 +70,7 @@ export type PartyInput = PartyDetails & {
   bankName?: string; bankAccountTitle?: string; iban?: string;
 };
 
-export const TEXT_KEYS = ['contactPerson', 'mobile', 'email', 'address', 'province', 'ntn', 'strn', 'cnic', 'notes',
+export const TEXT_KEYS = ['urduName', 'contactPerson', 'mobile', 'email', 'address', 'province', 'ntn', 'strn', 'cnic', 'notes',
   'territory', 'specialty', 'bankName', 'bankAccountTitle', 'iban'] as const;
 
 /** Validates a customer/supplier form and returns the clean fields to store. */

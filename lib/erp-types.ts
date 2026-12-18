@@ -188,6 +188,8 @@ export interface BomRevision {
 
 /** Contact, tax and status details shared by customers and suppliers. All optional so older records stay valid. */
 export interface PartyDetails {
+  /** The name written in Urdu, read out by spoken reminders. */
+  urduName?: string;
   contactPerson?: string;
   mobile?: string;
   email?: string;
