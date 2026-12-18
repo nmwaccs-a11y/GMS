@@ -47,3 +47,12 @@ export function overdueSummarySpeech(customers: number, amount: number) {
   const who = customers === 1 ? 'ایک کمپنی کی ادائیگی واجب الادا ہے۔' : `${urduNumber(customers)} کمپنیوں کی ادائیگیاں واجب الادا ہیں۔`;
   return `توجہ فرمائیں۔ ${who} کل رقم ${urduRupees(amount)} ہے۔`;
 }
+
+const escapeXml = (text: string) => text.replace(/[<>&'"]/g, char => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[char]!);
+
+/** The request Azure Speech reads aloud: Urdu (Pakistan), slightly slower than normal for clarity. */
+export function azureSpeechSsml(text: string, voice = 'ur-PK-UzmaNeural') {
+  const lang = /^[a-z]{2}-[A-Z]{2}/.exec(voice)?.[0] ?? 'ur-PK';
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}">`
+    + `<voice name="${escapeXml(voice)}"><prosody rate="-5%">${escapeXml(text)}</prosody></voice></speak>`;
+}

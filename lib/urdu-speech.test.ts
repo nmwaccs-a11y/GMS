@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { overdueCustomerSpeech, overdueSummarySpeech, urduNumber, urduRupees } from './urdu-speech';
+import { azureSpeechSsml, overdueCustomerSpeech, overdueSummarySpeech, urduNumber, urduRupees } from './urdu-speech';
 
 test('numbers read in Urdu words with lakh and crore', () => {
   assert.equal(urduNumber(0), 'صفر');
@@ -20,4 +20,12 @@ test('amounts round to the nearest hundred and templates fill in', () => {
   assert.equal(overdueCustomerSpeech('Indus Fans', 400_000, 1), 'Indus Fans کے ذمے چار لاکھ روپے کی ادائیگی ایک دن سے واجب الادا ہے۔');
   assert.equal(overdueSummarySpeech(3, 624_000), 'توجہ فرمائیں۔ تین کمپنیوں کی ادائیگیاں واجب الادا ہیں۔ کل رقم چھ لاکھ چوبیس ہزار روپے ہے۔');
   assert.equal(overdueSummarySpeech(1, 500_000), 'توجہ فرمائیں۔ ایک کمپنی کی ادائیگی واجب الادا ہے۔ کل رقم پانچ لاکھ روپے ہے۔');
+});
+
+test('Azure speech requests name the voice and escape the text', () => {
+  const ssml = azureSpeechSsml('A & B <کمپنی>');
+  assert.match(ssml, /xml:lang="ur-PK"/);
+  assert.match(ssml, /<voice name="ur-PK-UzmaNeural">/);
+  assert.match(ssml, /A &amp; B &lt;کمپنی&gt;/);
+  assert.match(azureSpeechSsml('x', 'ur-PK-AsadNeural'), /ur-PK-AsadNeural/);
 });

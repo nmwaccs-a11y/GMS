@@ -5,6 +5,7 @@ import { ChevronRight, TriangleAlert, Volume2, VolumeX, X } from '@/components/u
 import { CollectionDetail } from '@/components/views/CollectionDetail';
 import { collectionsByCustomer, pendingCollections } from '@/lib/collections';
 import { formatPKR, getRolePermissions } from '@/lib/erp-engine';
+import { serverSpeechAvailable, serverSpeechClip } from '@/lib/server-speech';
 import { useErp } from '@/lib/erp-store';
 import { factoryDate } from '@/lib/procurement';
 import { overdueCustomerSpeech, overdueSummarySpeech } from '@/lib/urdu-speech';
@@ -40,6 +41,11 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
     try { return typeof window === 'undefined' || window.localStorage.getItem(VOICE_KEY) !== 'off'; } catch { return true; }
   });
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
+  /** The server's Urdu voice (Azure), used in every browser when it is set up. */
+  const [serverVoice, setServerVoice] = useState(false);
+  /** Set once the browser has refused to play sound, so the card waits for a click instead of trying again. */
+  const [autoplayRefused, setAutoplayRefused] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
   /** Browsers only allow sound after the person has clicked or typed on the page. */
   const [canSpeak, setCanSpeak] = useState(() => typeof navigator !== 'undefined' && Boolean(navigator.userActivation?.hasBeenActive));
   const [speaking, setSpeaking] = useState(false);
@@ -79,6 +85,13 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
     return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
   }, []);
 
+  useEffect(() => {
+    if (!allowed) return;
+    let live = true;
+    serverSpeechAvailable().then(ok => { if (live) setServerVoice(ok); });
+    return () => { live = false; };
+  }, [allowed]);
+
   // Sound is allowed once the person has interacted with the page (signing in counts).
   useEffect(() => {
     if (canSpeak) return;
@@ -88,25 +101,33 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
     return () => { window.removeEventListener('pointerdown', allow); window.removeEventListener('keydown', allow); };
   }, [canSpeak]);
 
+  const stopSound = useCallback(() => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    audio.current?.pause();
+    audio.current = null;
+  }, []);
+
   const close = useCallback(() => {
     clearTimeout(timer.current);
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopSound();
     setSpeaking(false);
     setOpen(false);
-  }, []);
+  }, [stopSound]);
 
   const next = useCallback(() => {
     clearTimeout(timer.current);
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopSound();
     setSpeaking(false);
     if (index + 1 >= steps.length) setOpen(false);
     else setIndex(index + 1);
-  }, [index, steps.length]);
+  }, [index, steps.length, stopSound]);
 
   const step = open ? steps[index] : undefined;
-  const willSpeak = Boolean(step && voiceOn && voice && canSpeak);
+  const hasVoice = serverVoice || Boolean(voice);
+  // Audio files may play straight away where the browser trusts the site, so the server voice is tried before any click.
+  const willSpeak = Boolean(step && voiceOn && hasVoice && (canSpeak || (serverVoice && !autoplayRefused)));
   /** A voice is ready but the browser has not allowed sound yet: wait on this card instead of moving on silently. */
-  const waitingForSound = Boolean(step && voiceOn && voice && !canSpeak);
+  const waitingForSound = Boolean(step && voiceOn && hasVoice && !willSpeak);
 
   // A card that is not read aloud moves on after a few seconds; hovering keeps it on screen.
   useEffect(() => {
@@ -118,19 +139,16 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
   // Read the current card aloud, then move on after a short pause.
   useEffect(() => {
     if (!step || !willSpeak || detail) return;
-    const synth = window.speechSynthesis;
-    const utterance = new SpeechSynthesisUtterance(step.speech);
-    try { utterance.voice = voice; } catch { /* The language below still picks an Urdu voice. */ }
-    utterance.lang = voice?.lang ?? 'ur-PK';
-    utterance.rate = 0.95;
     let done = false;
     let started = false;
-    const finish = () => {
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+    const finish = (pause = AFTER_VOICE_MS) => {
       if (done) return;
       done = true;
       clearTimeout(watchdog);
       setSpeaking(false);
-      timer.current = setTimeout(next, AFTER_VOICE_MS);
+      timer.current = setTimeout(next, pause);
     };
     // The browser refused sound (no click on the page yet): wait for one, then read this card again.
     const refused = () => {
@@ -138,44 +156,75 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
       done = true;
       clearTimeout(watchdog);
       setSpeaking(false);
-      if (synth.speaking || synth.pending) synth.cancel();
+      stopSound();
+      setAutoplayRefused(true);
       setCanSpeak(false);
     };
-    utterance.onstart = () => { started = true; if (!done) setSpeaking(true); };
-    utterance.onend = finish;
-    utterance.onerror = event => {
-      if (event.error === 'not-allowed') refused();
-      else if (event.error !== 'interrupted' && event.error !== 'canceled') finish();
+
+    const speakInBrowser = () => {
+      if (!synth || !voice) { finish(SHOW_MS); return; }
+      const utterance = new SpeechSynthesisUtterance(step.speech);
+      try { utterance.voice = voice; } catch { /* The language below still picks an Urdu voice. */ }
+      utterance.lang = voice.lang || 'ur-PK';
+      utterance.rate = 0.95;
+      utterance.onstart = () => { started = true; if (!done) setSpeaking(true); };
+      utterance.onend = () => finish();
+      utterance.onerror = event => {
+        if (event.error === 'not-allowed') refused();
+        else if (event.error !== 'interrupted' && event.error !== 'canceled') finish();
+      };
+      // Chrome sometimes drops speech without any error: if it has not started in a few seconds, treat it as refused.
+      watchdog = setTimeout(() => { if (!started) refused(); }, 4000);
+      // Cancelling right before speaking can make Chrome drop the new speech, so only clear what is really queued.
+      if (synth.speaking || synth.pending) synth.cancel();
+      synth.resume();
+      synth.speak(utterance);
     };
-    // Chrome sometimes drops speech without any error: if it has not started in a few seconds, treat it as refused.
-    const watchdog = setTimeout(() => { if (!started) refused(); }, 4000);
-    // Cancelling right before speaking can make Chrome drop the new speech, so only clear what is really queued.
-    if (synth.speaking || synth.pending) synth.cancel();
-    synth.resume();
-    synth.speak(utterance);
+
+    if (serverVoice) {
+      serverSpeechClip(step.speech).then(url => {
+        if (done) return;
+        const player = new Audio(url);
+        audio.current = player;
+        player.onplaying = () => { if (!done) setSpeaking(true); };
+        player.onended = () => finish();
+        player.onerror = () => finish(SHOW_MS);
+        player.play().catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === 'NotAllowedError') refused();
+          else if (error instanceof DOMException && error.name === 'AbortError') return;
+          else finish(SHOW_MS);
+        });
+      }, () => { if (!done) speakInBrowser(); });
+    } else {
+      speakInBrowser();
+    }
     return () => {
       done = true;
       clearTimeout(watchdog);
-      utterance.onend = null;
-      utterance.onerror = null;
-      utterance.onstart = null;
       clearTimeout(timer.current);
-      if (synth.speaking || synth.pending) synth.cancel();
+      stopSound();
     };
-  }, [step, willSpeak, voice, detail, next]);
+  }, [step, willSpeak, serverVoice, voice, detail, next, stopSound]);
 
-  useEffect(() => () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }, []);
+  // Fetch the next card's voice while this one plays, so there is no gap between cards.
+  useEffect(() => {
+    const upcoming = open && serverVoice && voiceOn ? steps[index + 1] : undefined;
+    if (upcoming) serverSpeechClip(upcoming.speech).catch(() => { /* Fetched again when its card opens. */ });
+  }, [open, serverVoice, voiceOn, steps, index]);
+
+  useEffect(() => stopSound, [stopSound]);
 
   function toggleVoice() {
     const on = !voiceOn;
     setVoiceOn(on);
     setCanSpeak(true);
+    setAutoplayRefused(false);
     try { window.localStorage.setItem(VOICE_KEY, on ? 'on' : 'off'); } catch { /* Kept for this visit only. */ }
   }
 
   if (!allowed) return null;
   const customers = steps.filter(entry => entry.kind === 'customer').length;
-  const voiceLabel = !voiceOn ? 'Turn on Urdu voice' : !voice ? 'No Urdu voice on this device' : 'Turn off Urdu voice';
+  const voiceLabel = !voiceOn ? 'Turn on Urdu voice' : !hasVoice ? 'No Urdu voice on this device' : 'Turn off Urdu voice';
 
   return <>
     {step && <section aria-label="Overdue payments" aria-live="polite" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
@@ -188,9 +237,9 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
         {speaking && <span className="flex h-3 items-end gap-0.5" aria-hidden="true">
           {[0, 1, 2].map(bar => <span key={bar} className="w-0.5 animate-pulse rounded-full bg-danger" style={{ height: 6 + bar * 3, animationDelay: bar * 150 + 'ms' }} />)}
         </span>}
-        <button type="button" onClick={toggleVoice} aria-pressed={voiceOn && Boolean(voice)} aria-label={voiceLabel} title={voiceLabel}
+        <button type="button" onClick={toggleVoice} aria-pressed={voiceOn && hasVoice} aria-label={voiceLabel} title={voiceLabel}
           className="grid size-7 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg">
-          {voiceOn && voice ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+          {voiceOn && hasVoice ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
         </button>
         <button type="button" onClick={close} aria-label="Close overdue payments" className="grid size-7 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg">
           <X className="size-4" aria-hidden="true" />
@@ -211,7 +260,7 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
           <Volume2 className="size-4 shrink-0 text-accent-ink" aria-hidden="true" />
           <span>Click anywhere to hear these reminders. Browsers play sound only after a click.</span>
         </button>}
-        {voiceOn && !voice && index === 0 && <p className="mt-2 text-xs text-fg-3">
+        {voiceOn && !hasVoice && index === 0 && <p className="mt-2 text-xs text-fg-3">
           No Urdu voice on this device, so the reminders are not read aloud. Use Microsoft Edge, or add Urdu (with speech) in Windows language settings.</p>}
         <div className="mt-2.5 flex items-center justify-between gap-2">
           <div className="flex gap-1" aria-hidden="true">
@@ -221,7 +270,7 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
             <button type="button" className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-fg-2 hover:bg-surface-2"
               onClick={() => {
                 if (step.kind === 'summary') { navigate('sales', 'payment_collections', { filter: 'overdue' }); close(); }
-                else { clearTimeout(timer.current); window.speechSynthesis?.cancel(); setDetail(step.rowId); }
+                else { clearTimeout(timer.current); stopSound(); setDetail(step.rowId); }
               }}>{step.kind === 'summary' ? 'View all' : 'Details'}</button>
             {index + 1 < steps.length && <button type="button" onClick={next}
               className="inline-flex h-7 items-center gap-0.5 rounded-md px-2 text-xs font-medium text-fg-2 hover:bg-surface-2">
