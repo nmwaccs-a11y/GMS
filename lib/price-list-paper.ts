@@ -88,6 +88,7 @@ export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   .pl-table td.pl-price { font-size: 7.2pt; font-weight: 800; direction: ltr; text-align: ${ur ? 'center' : 'right'}; padding: 0 1.4mm; font-feature-settings: 'tnum' 1; }
   .pl-table td.pl-price.pl-none { color: #a1a1aa; font-weight: 500; }
   .pl-table col.c-desc { width: 33%; } .pl-table col.c-model { width: 25%; } .pl-table col.c-size { width: 24%; } .pl-table col.c-price { width: 18%; }
+  .pl-no-model col.c-desc { width: 50%; } .pl-no-model col.c-size { width: 30%; } .pl-no-model col.c-price { width: 20%; }
   .pl-table td.pl-tight { font-size: 5.5pt; letter-spacing: -0.01em; }
 
   /* Back page */
@@ -126,12 +127,15 @@ function columnMarkup(list: PrintablePriceList, column: PriceListColumn, lang: P
   return `<div class="pl-col">${column.map(placed => {
     const section = list.sections[placed.section];
     const rows = section.rows.slice(placed.from, placed.to);
+    // Sections whose rows carry no model numbers print without that column, giving the names more room.
+    const models = section.rows.some(row => row.model);
     return `<section class="pl-sec">
       <header class="pl-head"><div class="pl-title${ur}">${escape(sectionTitle(section, lang))}${placed.continued ? `<span class="pl-cont">${label.continued}</span>` : ''}</div>
         <div class="pl-sub">${escape(section.subtitle)}</div></header>
-      <table class="pl-table"><colgroup><col class="c-desc"><col class="c-model"><col class="c-size"><col class="c-price"></colgroup>
-        <thead><tr><th>${label.description}</th><th>${label.model}</th><th>${label.size}</th><th>${label.price}</th></tr></thead>
-        <tbody>${rows.map(row => `<tr><td class="pl-desc${lang === 'en' && rowDescription(row, lang).length > 18 ? ' pl-tight' : ''}">${escape(rowDescription(row, lang))}</td><td class="pl-model${row.model.length > 13 ? ' pl-tight' : ''}">${escape(row.model)}</td>`
+      <table class="pl-table${models ? '' : ' pl-no-model'}"><colgroup><col class="c-desc">${models ? '<col class="c-model">' : ''}<col class="c-size"><col class="c-price"></colgroup>
+        <thead><tr><th>${label.description}</th>${models ? `<th>${label.model}</th>` : ''}<th>${label.size}</th><th>${label.price}</th></tr></thead>
+        <tbody>${rows.map(row => `<tr><td class="pl-desc${lang === 'en' && rowDescription(row, lang).length > (models ? 18 : 26) ? ' pl-tight' : ''}">${escape(rowDescription(row, lang))}</td>`
+          + (models ? `<td class="pl-model${row.model.length > 13 ? ' pl-tight' : ''}">${escape(row.model)}</td>` : '')
           + `<td class="pl-size">${escape(row.size)}</td><td class="pl-price${row.price === null ? ' pl-none' : ''}">${price(row.price)}</td></tr>`).join('')}</tbody>
       </table></section>`;
   }).join('')}</div>`;

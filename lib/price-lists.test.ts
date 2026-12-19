@@ -11,15 +11,26 @@ const NOW = '2026-12-17T10:00:00.000Z';
 const section = (rows: number, title = 'GMS Ceiling Fan'): PriceListSection => ({ id: '', title, subtitle: 'AC 220v',
   rows: Array.from({ length: rows }, (_, i): PriceListRow => ({ id: '', description: 'ماڈل', model: 'GM ' + (1000 + i), size: '56" (1400 MM)', price: 9000 + i })) });
 
-test('the template holds every catalogue product with no prices, the GMS address and the Urdu terms', () => {
+test('the template is the GMS rate list: every model at its rate, the GMS address and the Urdu terms', () => {
   const draft = priceListTemplate('2026-12-17');
   assert.equal(draft.dateLabel, 'Dec-2026');
+  assert.equal(draft.heading, 'RATE LIST');
   assert.equal(draft.company.name, 'G.M.S INDUSTRIES');
-  assert.equal(draft.terms.length, 12);
-  const models = draft.sections.flatMap(s => s.rows.map(r => r.model));
-  for (const model of ['GM 1010', 'CM 1015', 'SUPREME 1020', 'TULIP 1022', 'DELUXE 1021', 'GM-1600', 'GM-1610']) assert.ok(models.includes(model), model);
-  assert.equal(priceListMissingPrices(draft), draft.sections.reduce((n, s) => n + s.rows.length, 0));
-  assert.equal(new Set(draft.sections.flatMap(s => s.rows.map(r => r.id))).size, models.length);
+  assert.equal(draft.terms.length, 9);
+  assert.deepEqual(draft.sections.map(s => s.title), ['Ceiling Fans', 'Ceiling Fans AC / DC', 'Pedestal Fans', 'Bracket Fans (Special Steel)', 'Exhaust Fans (Metal Body)', 'Other Products']);
+  assert.deepEqual(draft.sections.map(s => s.rows.length), [14, 5, 3, 3, 6, 2]);
+  const rate = (section: number, description: string, size = '') => draft.sections[section].rows.find(r => r.description === description && r.size.startsWith(size))?.price;
+  assert.equal(rate(0, 'GM Special', '36"'), 7495);
+  assert.equal(rate(0, 'GM Special', '56"'), 11500);
+  assert.equal(rate(0, 'GM Waterproof'), 13500);
+  assert.equal(rate(1, 'Magnum (V.I.P)'), 9550);
+  assert.equal(rate(2, 'Pedestal Fan', '26"'), 15500);
+  assert.equal(rate(3, 'Air Master', '20"'), 11300);
+  assert.equal(rate(4, 'Exhaust', '16"'), 7070);
+  assert.equal(rate(5, 'Madhani'), 6600);
+  assert.equal(priceListMissingPrices(draft), 0);
+  const rows = draft.sections.flatMap(s => s.rows);
+  assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
 });
 
 test('date labels read like the printed list', () => {
@@ -140,7 +151,11 @@ test('the printed sheet escapes text, shows a dash for missing prices and prints
 
   const urdu = priceListPagesMarkup(list, 'ur');
   assert.ok(urdu.includes('شرائط و ضوابط') && urdu.includes('جی ایم ایس سیلنگ فین') && urdu.includes('سپریم ماڈل'));
-  assert.ok(urdu.includes('ایگزاسٹ فین پر صرف موٹر کی وارنٹی ہے۔'));
+  assert.ok(urdu.includes('پلاسٹک ایگزاسٹ کی صرف موٹر کی گارنٹی ہے۔'));
+  // A section without model numbers prints without that column.
+  assert.ok(english.includes('Model No.'));
+  const plain = priceListPagesMarkup({ ...list, sections: [{ ...list.sections[0], rows: list.sections[0].rows.map(r => ({ ...r, model: '' })) }] }, 'en');
+  assert.ok(!plain.includes('Model No.') && plain.includes('pl-no-model'));
   list.sections[0].titleUr = 'ہاتھ سے لکھا';
   list.terms = [{ id: 'a', text: 'Delivery within 3 days.' }, { id: 'b', text: 'Prices are net.', textUr: 'قیمتیں نیٹ ہیں۔' }];
   const custom = priceListPagesMarkup(list, 'ur');
@@ -160,10 +175,10 @@ test('Urdu is typed by hand: the template starts filled in, and missing Urdu pri
   const template = priceListTemplate('2026-12-17');
   // Every heading, description and term of a new list has Urdu, so its Urdu PDF holds no English words there.
   for (const section of template.sections) {
-    assert.match(section.titleUr ?? '', /^[\u0600-\u06FF -]+$/, section.title);
-    for (const row of section.rows) assert.match(row.descriptionUr ?? '', /^[\u0600-\u06FF ]+$/, row.description);
+    assert.match(section.titleUr ?? '', /^[\u0600-\u06FF ()/-]+$/, section.title);
+    for (const row of section.rows) assert.match(row.descriptionUr ?? '', /^[\u0600-\u06FF ()/-]+$/, row.description);
   }
-  assert.equal(template.terms.length, 12);
+  assert.equal(template.terms.length, 9);
   template.terms.forEach((term, index) => { assert.equal(term.text, STANDARD_TERMS[index].en); assert.equal(term.textUr, STANDARD_TERMS[index].ur); });
   assert.equal(termsWithoutUrdu(template), 0);
   // What was typed is printed as typed; nothing is converted.

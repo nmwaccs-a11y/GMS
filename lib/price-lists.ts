@@ -62,7 +62,7 @@ export interface PriceList {
 
 export type PriceListInput = Omit<PriceList, 'id' | 'number' | 'createdAt' | 'updatedAt' | 'updatedBy'>;
 
-export const PRICE_LIST_LIMITS = { sections: 30, rows: 240, terms: 16, term: 180, title: 60, subtitle: 40, description: 48, model: 20, size: 24, price: 9_999_999 };
+export const PRICE_LIST_LIMITS = { sections: 30, rows: 240, terms: 16, term: 280, title: 60, subtitle: 40, description: 48, model: 20, size: 24, price: 9_999_999 };
 
 export const canEditPriceLists = (role: UserRole) => role === 'owner_admin' || role === 'accounts_officer';
 
@@ -73,20 +73,17 @@ export const DEFAULT_PRICE_LIST_COMPANY: PriceListCompany = {
   links: '',
 };
 
-/** The 12 terms a new price list starts with, in English and in Urdu. Both can be edited on each list. */
+/** The terms printed on the GMS rate list, in English and in the company's own Urdu. Both can be edited on each list. */
 export const STANDARD_TERMS: { en: string; ur: string }[] = [
-  { en: 'All GMS fan motors carry a guarantee of pure copper winding.', ur: 'کمپنی اپنے تمام پنکھوں کی موٹر میں خالص تانبے کی وائنڈنگ کی گارنٹی دیتی ہے۔' },
-  { en: 'The PCB warranty of inverter fans is void if it is damaged by a wrong connection or faulty voltage.', ur: 'غلط کنکشن یا وولٹیج کی خرابی سے انورٹر پنکھے کا PCB خراب ہونے پر وارنٹی ختم ہو جائے گی۔' },
-  { en: 'No fan will be returned or replaced after the warranty period ends.', ur: 'وارنٹی کی مدت ختم ہونے کے بعد کوئی پنکھا واپس یا تبدیل نہیں کیا جائے گا۔' },
-  { en: 'Exhaust fans carry a warranty on the motor only.', ur: 'ایگزاسٹ فین پر صرف موٹر کی وارنٹی ہے۔' },
-  { en: 'For repair, send only the motor. There is no need to send the complete fan.', ur: 'مرمت کے لیے صرف موٹر بھیجیں، مکمل پنکھا بھیجنے کی ضرورت نہیں۔' },
-  { en: 'The warranty does not cover damage from misuse, water or breakage.', ur: 'غلط استعمال، پانی یا ٹوٹ پھوٹ سے ہونے والے نقصان پر وارنٹی لاگو نہیں ہوگی۔' },
-  { en: 'Install the fan only with the rod supplied by the company.', ur: 'پنکھا لگاتے وقت کمپنی کا دیا ہوا راڈ ہی استعمال کریں۔' },
-  { en: 'A smart / Wi-Fi remote is available for Rs 1,000 extra per fan.', ur: 'اسمارٹ / وائی فائی ریموٹ کی سہولت 1,000 روپے فی پنکھا اضافی قیمت پر دستیاب ہے۔' },
-  { en: 'Fan prices do not include a dimmer.', ur: 'پنکھے کی قیمت میں ڈمر شامل نہیں ہے۔' },
-  { en: 'No extra discount will be given to any dealer for advertising.', ur: 'اشتہار بازی کی بنیاد پر کسی ڈیلر کو اضافی رعایت نہیں دی جائے گی۔' },
-  { en: "No discount may be given to mosques or religious institutions without the company's written permission.", ur: 'مساجد اور مذہبی اداروں کو کمپنی کی تحریری اجازت کے بغیر رعایت نہ دی جائے۔' },
-  { en: 'These prices take effect immediately and cancel all previous price lists.', ur: 'یہ قیمتیں فوری طور پر نافذ العمل ہیں اور سابقہ تمام پرائس لسٹیں منسوخ تصور ہوں گی۔' },
+  { en: 'We guarantee that all our fans have 100% copper winding.', ur: 'یہ گارنٹی دی جاتی ہے کہ تمام پنکھے سو فیصد کاپر وائنڈنگ پر مشتمل ہیں۔' },
+  { en: 'Ceiling fan rates do not include a dimmer.', ur: 'سیلنگ فین کا ریٹ بغیر ڈیمر کے ہے۔' },
+  { en: "No discount will be given to mosques or religious institutions without the company's prior written permission.", ur: 'مساجد اور دینی اداروں کا ڈسکاؤنٹ پیشگی، تحریری اجازت کے بغیر نہیں دیا جائے گا۔' },
+  { en: 'The company gives dealers no discount for advertising.', ur: 'تشہیر کے لئے ڈیلر حضرات کو کمپنی کی طرف سے کوئی ڈسکاؤنٹ نہیں دیا جائے گا۔' },
+  { en: 'Returned fans are not accepted after the guarantee period. Goods received are repaired and sent back.', ur: 'واپسی کے پنکھے مقررکردہ گارنٹی کی معیاد سے زائد نہیں وصول کئے جائیں گے اور وصول شدہ مال ہی مرمت کر کے واپس بھیجا جائے گا۔' },
+  { en: "Faults caused by the customer's carelessness or mishandling will be repaired against a proper bill.", ur: 'پنکھوں میں گاہک کی بے احتیاطی / مس ہینڈلنگ کی وجہ سے پیدا ہو جانے والے نقائص کی مرمت کا باقاعدہ بل چارج کیا جائے گا۔' },
+  { en: 'For repair, send only the motor to the factory, never the guard: guards get damaged further in transport, and no claim for a guard will be accepted.', ur: 'براہ مہربانی قابل مرمت پنکھے کی صرف موٹر فیکٹری روانہ کی جائے، گارڈ ہرگز ساتھ نہ بھیجا جائے، کیونکہ ٹرانسپورٹیشن کے دوران گارڈ کی حالت مزید خراب ہو جاتی ہے۔ گارڈ کی واپسی کا کوئی کلیم ہرگز قابل قبول نہ ہو گا۔' },
+  { en: "Dealers should supply ceiling fans only with the company's rod or one of equal quality, avoid light, substandard rods and advise customers the same.", ur: 'ڈیلر حضرات سے گزارش ہے کہ سیلنگ فین کے ساتھ صرف کمپنی کا فراہم کردہ یا اس کے مساوی معیار کا سیلنگ راڈ ہی فراہم کریں۔ غیر معیاری اور ہلکے راڈ کے استعمال سے مکمل اجتناب کریں اور گاہک کو بھی یہی ہدایت کی جائے۔' },
+  { en: 'Plastic exhaust fans carry a guarantee on the motor only. A complete fan will not be taken back in any case.', ur: 'پلاسٹک ایگزاسٹ کی صرف موٹر کی گارنٹی ہے۔ مکمل پنکھا کسی صورت واپس نہیں لیا جائے گا۔' },
 ];
 
 export const defaultPriceListTerms = (): PriceListTerm[] => STANDARD_TERMS.map(term => ({ id: newId('plt'), text: term.en, textUr: term.ur }));
@@ -99,74 +96,71 @@ export function priceListDateLabel(date: string) {
   return year && month >= 1 && month <= 12 ? MONTHS[month - 1] + '-' + year : '';
 }
 
-const size56 = '56" (1400 MM)';
-/** Urdu for the catalogue's headings and descriptions, so a new list starts with its Urdu filled in. */
+const in56 = '56" (1400 MM)';
+const inch = (size: number) => size + '" (' + Math.round(size * 25) + ' MM)';
+/** Urdu for the rate list's headings and model names, so a new list starts with its Urdu filled in. */
 const TEMPLATE_URDU: Record<string, string> = {
-  'GMS Ceiling Fan': 'جی ایم ایس سیلنگ فین',
-  'GMS Pedestal Fan': 'جی ایم ایس پیڈسٹل فین',
-  'GMS Bracket Fan': 'جی ایم ایس بریکٹ فین',
-  'GMS Exhaust Fan - Plastic Body': 'جی ایم ایس ایگزاسٹ فین - پلاسٹک باڈی',
-  'GMS Exhaust Fan - Metal Body': 'جی ایم ایس ایگزاسٹ فین - میٹل باڈی',
-  'GMS Washing Machine': 'جی ایم ایس واشنگ مشین',
-  'GMS Electric Madhani': 'جی ایم ایس برقی مدھانی',
-  'GM Model': 'جی ایم ماڈل',
-  'CM Model': 'سی ایم ماڈل',
-  'SP Model': 'ایس پی ماڈل',
-  'SM Model': 'ایس ایم ماڈل',
-  'AD Model': 'اے ڈی ماڈل',
-  'Smile Model': 'سمائل ماڈل',
-  'Horizone Model': 'ہورائزن ماڈل',
-  'Icon Model': 'آئیکون ماڈل',
-  'Magnum Model': 'میگنم ماڈل',
-  'Prince Golden Model': 'پرنس گولڈن ماڈل',
-  'Prince Silver Model': 'پرنس سلور ماڈل',
-  'Supreme Model': 'سپریم ماڈل',
-  'Deluxe Model': 'ڈیلکس ماڈل',
-  'Tulip Model': 'ٹیولپ ماڈل',
-  'Heavy Duty Motor': 'ہیوی ڈیوٹی موٹر',
-  'Mega Bracket Fan': 'میگا بریکٹ فین',
-  'Plastic Body': 'پلاسٹک باڈی',
-  'Metal Body': 'میٹل باڈی',
-  'Washing Machine': 'واشنگ مشین',
-  'Dryer Machine': 'ڈرائر مشین',
-  'Electric Madhani': 'برقی مدھانی',
+  'Ceiling Fans': 'سیلنگ فین',
+  'Ceiling Fans AC / DC': 'سیلنگ فین اے سی / ڈی سی',
+  'Pedestal Fans': 'پیڈسٹل فین',
+  'Bracket Fans (Special Steel)': 'بریکٹ فین (اسپیشل اسٹیل)',
+  'Exhaust Fans (Metal Body)': 'ایگزاسٹ فین (میٹل باڈی)',
+  'Other Products': 'دیگر مصنوعات',
+  'GM Special': 'جی ایم اسپیشل',
+  'Deluxe': 'ڈیلکس',
+  'AD': 'اے ڈی',
+  'Prince': 'پرنس',
+  'Crystal': 'کرسٹل',
+  'Smile': 'سمائل',
+  'Magnum (V.I.P)': 'میگنم (وی آئی پی)',
+  'Magnum': 'میگنم',
+  'SP 4 Blade': 'ایس پی فور بلیڈ',
+  'SP': 'ایس پی',
+  'GM': 'جی ایم',
+  'SP Golden': 'ایس پی گولڈن',
+  'GM Waterproof': 'جی ایم واٹر پروف',
+  'Pedestal Fan': 'پیڈسٹل فین',
+  'Pedestal Fan Special': 'پیڈسٹل فین اسپیشل',
+  'Air Master': 'ایئر ماسٹر',
+  'Exhaust (Metal)': 'ایگزاسٹ (میٹل)',
+  'Exhaust': 'ایگزاسٹ',
+  'Fix Fan': 'فکس فین',
+  'Madhani': 'مدھانی',
 };
-const row = (description: string, model: string, size: string): Omit<PriceListRow, 'id'> =>
-  ({ description, descriptionUr: TEMPLATE_URDU[description], model, size, price: null });
+const row = (description: string, size: string, price: number | null = null): Omit<PriceListRow, 'id'> =>
+  ({ description, descriptionUr: TEMPLATE_URDU[description], model: '', size, price });
 
-/** The products in the GMS catalogue, grouped the way a dealer price list is read. Prices start empty. */
+/** The GMS rate list, section by section, with its rates. */
 const GMS_TEMPLATE: { title: string; subtitle: string; rows: Omit<PriceListRow, 'id'>[] }[] = [
-  { title: 'GMS Ceiling Fan', subtitle: 'AC 220v', rows: [
-    row('GM Model', 'GM 1010', size56), row('GM Model', 'GM 1012', size56), row('GM Model', 'GM 1014', size56),
-    row('GM Model', 'GM 1016', '36" (900 MM)'),
-    row('CM Model', 'CM 1013', size56), row('CM Model', 'CM 1015', size56),
-    row('SP Model', 'SP 1012', size56), row('SP Model', 'SP 1013', size56), row('SP Model', 'SP 1014', size56),
-    row('SM Model', 'SM 1018', size56), row('AD Model', 'AD 1018', size56),
-    row('Smile Model', 'SMILE 1016', size56), row('Smile Model', 'SMILE 1017', size56),
-    row('Horizone Model', 'HORIZONE 1018', size56), row('Icon Model', 'ICON 1019', size56), row('Magnum Model', 'MAGNUM 1019', size56),
-    row('Prince Golden Model', 'PRINCE-G 1019', size56), row('Prince Silver Model', 'PRINCE-S 1020', size56),
-    row('Supreme Model', 'SUPREME 1020', size56), row('Deluxe Model', 'DELUXE 1021', size56), row('Tulip Model', 'TULIP 1022', size56),
+  { title: 'Ceiling Fans', subtitle: 'AC 220v', rows: [
+    row('GM Special', inch(36), 7495), row('Deluxe', in56, 6895), row('AD', in56, 7295), row('Prince', in56, 7495),
+    row('Crystal', in56, 7495), row('Smile', in56, 7960), row('Magnum (V.I.P)', in56, 8700), row('Magnum', in56, 8160),
+    row('SP 4 Blade', in56, 9800), row('SP', in56, 9200), row('GM', in56, 11000), row('GM Special', in56, 11500),
+    row('SP Golden', in56, 9500), row('GM Waterproof', in56, 13500),
   ] },
-  { title: 'GMS Pedestal Fan', subtitle: 'AC 220v', rows: [row('Heavy Duty Motor', 'PEDESTAL', '24" (600 MM)')] },
-  { title: 'GMS Bracket Fan', subtitle: 'AC 220v', rows: [row('Mega Bracket Fan', 'MEGA', '24" (600 MM)')] },
-  { title: 'GMS Exhaust Fan - Plastic Body', subtitle: 'AC 220v', rows: [
-    row('Plastic Body', '', '8" (200 MM)'), row('Plastic Body', '', '10" (250 MM)'), row('Plastic Body', '', '12" (300 MM)'),
+  { title: 'Ceiling Fans AC / DC', subtitle: 'AC / DC', rows: [
+    row('Prince', in56, 8250), row('Crystal', in56, 8250), row('Smile', in56, 8720), row('Magnum (V.I.P)', in56, 9550), row('SP', in56, 9750),
   ] },
-  { title: 'GMS Exhaust Fan - Metal Body', subtitle: 'AC 220v', rows: [
-    row('Metal Body', '', '10" (250 MM)'), row('Metal Body', '', '12" (300 MM)'), row('Metal Body', '', '14" (350 MM)'),
-    row('Metal Body', '', '16" (400 MM)'), row('Metal Body', '', '18" (450 MM)'), row('Metal Body', '', '24" (600 MM)'),
+  { title: 'Pedestal Fans', subtitle: 'AC 220v', rows: [
+    row('Pedestal Fan', inch(24), 11800), row('Pedestal Fan Special', inch(24), 14000), row('Pedestal Fan', inch(26), 15500),
   ] },
-  { title: 'GMS Washing Machine', subtitle: 'AC 220v', rows: [row('Washing Machine', 'GM-1600', ''), row('Dryer Machine', 'GM-1610', '')] },
-  { title: 'GMS Electric Madhani', subtitle: 'AC 220v', rows: [row('Electric Madhani', '', '')] },
+  { title: 'Bracket Fans (Special Steel)', subtitle: 'AC 220v', rows: [
+    row('Air Master', inch(18), 10300), row('Air Master', inch(20), 11300), row('Air Master', inch(24), 11500),
+  ] },
+  { title: 'Exhaust Fans (Metal Body)', subtitle: 'AC 220v', rows: [
+    row('Exhaust (Metal)', inch(8), 4300), row('Exhaust (Metal)', inch(10), 4500), row('Exhaust (Metal)', inch(12), 4700),
+    row('Exhaust', inch(14), 5200), row('Exhaust', inch(16), 7070), row('Exhaust', inch(18), 7800),
+  ] },
+  { title: 'Other Products', subtitle: 'AC 220v', rows: [row('Fix Fan', '', 11000), row('Madhani', '', 6600)] },
 ];
 
 const newId = (prefix: string) => prefix + '-' + (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2));
 
-/** A new list filled from the GMS catalogue, effective from `today`. */
+/** A new list filled from the GMS rate list, effective from `today`. */
 export function priceListTemplate(today: string): PriceListInput {
   const dateLabel = priceListDateLabel(today);
   return {
-    name: 'Retail price list ' + dateLabel, heading: 'RETAIL PRICE LIST', dateLabel, effectiveDate: today,
+    name: 'Rate list ' + dateLabel, heading: 'RATE LIST', dateLabel, effectiveDate: today,
     company: { ...DEFAULT_PRICE_LIST_COMPANY }, terms: defaultPriceListTerms(),
     sections: GMS_TEMPLATE.map(section => ({ id: newId('pls'), title: section.title, titleUr: TEMPLATE_URDU[section.title], subtitle: section.subtitle,
       rows: section.rows.map(entry => ({ ...entry, id: newId('plr') })) })),
