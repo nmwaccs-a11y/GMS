@@ -38,8 +38,9 @@ const sourceLabels: Record<MovementSource, string> = {
   quality_hold: 'Placed on quality hold',
   quality_release: 'Released from quality hold',
   scrap_adjustment: 'Stock adjustments',
+  damage_repair: 'Damage repairs',
 };
-const partySources: ReadonlySet<MovementSource> = new Set(['goods_receipt', 'purchase_return', 'sales_invoice', 'sales_return']);
+const partySources: ReadonlySet<MovementSource> = new Set(['goods_receipt', 'purchase_return', 'sales_invoice', 'sales_return', 'damage_repair']);
 const movementOptions = [{ value: 'all', label: 'All movement types' }, { value: 'party', label: 'Supplier and customer movements' },
   ...Object.entries(sourceLabels).map(([value, label]) => ({ value, label }))];
 const muted = 'text-sm text-fg-3 dark:text-fg-3';
@@ -125,6 +126,7 @@ export function InventoryView() {
         ?? data.salesReturns?.find(record => record.number === move.sourceRef);
       return customers.get(entry?.manual?.partyId ?? data.salesInvoices.find(invoice => invoice.id === entry?.invoiceId)?.dealerId ?? '');
     }
+    if (move.sourceType === 'damage_repair') return customers.get(data.damageClaims?.find(claim => claim.number === move.sourceRef)?.dealerId ?? '');
   }
 
   const stock = movementTab ? [] : data.items.filter(item => {

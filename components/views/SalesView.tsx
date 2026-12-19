@@ -1,5 +1,6 @@
 'use client';
 
+import { DamageClaimsView } from './DamageClaimsView';
 import { PartyRegister } from './PartyRegister';
 
 import { CustomerPaymentsView } from './CustomerPaymentsView';
@@ -50,6 +51,7 @@ export function SalesView() {
   // =========================================================================
   if (route.subpage === 'customers_dealers') return <PartyRegister kind="customer" />;
   if (route.subpage === 'price_lists') return <PriceListsView />;
+  if (route.subpage === 'damage_claims') return <DamageClaimsView />;
 
   // =========================================================================
   // SUBPAGE: DISPATCH DESK

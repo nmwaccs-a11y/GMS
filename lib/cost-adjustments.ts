@@ -101,6 +101,7 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
   let cogs = 0;
   let purchaseVariance = 0;
   let countVariance = 0;
+  let repairCost = 0;
   for (const move of sequence) {
     const pool = pools.get(move.itemId) ?? zeroCost();
     const linkedId = move.reversesMovementId ?? move.costSourceMovementId;
@@ -164,6 +165,7 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
     else if (move.sourceType === 'sales_invoice' || move.sourceType === 'sales_return') cogs += move.direction === 'out' ? value : -value;
     else if (move.sourceType === 'purchase_return') purchaseVariance += move.direction === 'out' ? value : -value;
     else if (move.sourceType === 'scrap_adjustment') countVariance += move.direction === 'out' ? value : -value;
+    else if (move.sourceType === 'damage_repair') repairCost += move.direction === 'out' ? value : -value;
     else if (move.direction === 'out' && !move.reversesMovementId) throw new Error('Review the cost destination for ' + move.sourceRef + '.');
   }
   if ([...batches.values()].some(cost => !empty(cost))) throw new Error('A dependent batch has no costed output.');
@@ -187,6 +189,7 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
   account('5010', 'Cost of Goods Sold', cogs);
   account('5130', 'Purchase Return Variance', purchaseVariance);
   account('5140', 'Inventory Count Variance', countVariance);
+  account('5150', 'Warranty & Repair Cost', repairCost);
   account(offset.code, offset.name, -delta);
   const number = documentNumber(details.productionRunId ? 'LCA' : 'PCA', date, (data.costAdjustments ?? []).map(note => note.number));
   const note: CostAdjustment = { ...details, number, stockChanges, movementChanges: [...changes.values()] };
@@ -195,7 +198,7 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
     debit: Math.max(0, entry.value) / 100, credit: Math.max(0, -entry.value) / 100,
   }));
   const accounts = [...data.accounts];
-  for (const code of ['5130', '5140']) {
+  for (const code of ['5130', '5140', '5150']) {
     if (amounts.get(code)?.value && !accounts.some(entry => entry.code === code)) {
       accounts.push({ code, name: amounts.get(code)!.name, type: 'COGS', balance: 0 });
     }

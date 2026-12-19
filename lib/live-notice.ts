@@ -9,7 +9,7 @@ export const COLLECTION_LABELS: Record<string, string> = {
   customerReceipts: 'Customer receipt', customerRefunds: 'Customer refund', salesPriceNotes: 'Price note',
   costAdjustments: 'Cost adjustment', expenses: 'Expense', payments: 'Payment', journalEntries: 'Journal entry',
   parchis: 'Parchi', partyOpenings: 'Opening balance', entryCorrections: 'Entry correction', _settings: 'Setting',
-  duplicateDispatchNotes: 'Duplicate dispatch note', priceLists: 'Price list', productCategories: 'Product category',
+  duplicateDispatchNotes: 'Duplicate dispatch note', priceLists: 'Price list', damageClaims: 'Damage claim', productCategories: 'Product category',
 };
 
 export const collectionLabel = (collection: string) =>

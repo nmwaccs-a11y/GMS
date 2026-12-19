@@ -73,6 +73,7 @@ import {
   Warning,
   WarningCircle,
   WhatsappLogo,
+  Wrench as PWrench,
   SpeakerHigh,
   SpeakerSlash,
   Phone as PPhone,
@@ -155,6 +156,7 @@ export const SlidersHorizontal = duo(PSlidersHorizontal, 'SlidersHorizontal');
 export const Trash2 = duo(Trash, 'Trash2');
 export const TrendingUp = duo(TrendUp, 'TrendingUp');
 export const Truck = duo(PTruck, 'Truck');
+export const Wrench = duo(PWrench, 'Wrench');
 export const UserRound = duo(User, 'UserRound');
 export const Users = duo(PUsers, 'Users');
 export const Wallet = duo(PWallet, 'Wallet');

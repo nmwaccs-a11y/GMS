@@ -1,3 +1,4 @@
+import { damageChargeDue, findDamageClaim } from './damage-claims';
 import { appendJournal, requireOpenDate } from './accounting-controls';
 import { requireFunds } from './cash-controls';
 import type { CustomerReceipt, CustomerRefund, JournalEntry, UserRole } from './erp-types';
@@ -28,11 +29,15 @@ export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymen
   const invoice = input.manualInvoice ? undefined : previous.salesInvoices.find(entry => entry.invoiceNumber === invoiceNumber &&
     entry.dealerId === dealer.id && entry.status === 'posted');
   const opening = input.manualInvoice ? openingByNumber(previous, 'ar', dealer.id, invoiceNumber) : undefined;
+  const repairBill = input.manualInvoice && !opening ? findDamageClaim(previous, dealer.id, invoiceNumber) : undefined;
   if (opening) {
     if (opening.date > today || amount > openingBalanceDue(previous, opening)) throw new Error('Enter an amount within the opening balance still due.');
     requireSettlementDate(partyActivity(previous, 'ar').get(dealer.id) ?? [], opening.id, today);
+  } else if (repairBill) {
+    if (repairBill.resolution!.date > today || amount > damageChargeDue(previous, repairBill)) throw new Error('Enter an amount within the repair charge still due on ' + repairBill.number + '.');
   } else if (input.manualInvoice) {
     if (!invoiceNumber) throw new Error('Enter the older invoice number.');
+    if ((previous.damageClaims ?? []).some(claim => claim.number.toLowerCase() === invoiceNumber.toLowerCase())) throw new Error(invoiceNumber + ' has no repair charge for this customer.');
     if (isRecordedInvoiceNumber(previous, invoiceNumber)) throw new Error('This invoice is already in the ERP. Use the recorded invoice.');
     if ((previous.partyOpenings ?? []).some(row => row.number.toLowerCase() === invoiceNumber.toLowerCase())) throw new Error('This opening balance belongs to another customer.');
   } else if (!invoice || invoice.date > today || amount > invoiceBalance(previous, invoice)) {
@@ -45,7 +50,7 @@ export function postCustomerPayment(previous: ErpSeedData, input: CustomerPaymen
   const journal: JournalEntry = {
     id: 'je-' + id, entryNo: documentNumber('JV', today, previous.journalEntries.map(entry => entry.entryNo)),
     date: today, sourceRef: reference, dealerId: dealer.id, relatedRef: invoiceNumber,
-    description: 'Customer receipt from ' + dealer.name + ' (' + input.method + ')' + (opening ? ' · Opening balance ' + invoiceNumber : input.manualInvoice ? ' · Older invoice ' + invoiceNumber : ''),
+    description: 'Customer receipt from ' + dealer.name + ' (' + input.method + ')' + (opening ? ' · Opening balance ' + invoiceNumber : repairBill ? ' · Repair charge ' + invoiceNumber : input.manualInvoice ? ' · Older invoice ' + invoiceNumber : ''),
     category: 'receipt', lines: [
       { accountCode, accountName: previous.accounts.find(account => account.code === accountCode)?.name ?? input.method, debit: amount, credit: 0 },
       { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: 0, credit: amount },

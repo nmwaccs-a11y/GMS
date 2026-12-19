@@ -3,7 +3,7 @@ import type { DuplicateDispatchNote } from './dispatch-notes';
 import type { EntryCorrection } from './entry-edits';
 import type {
   AccountHead,
-  PartyOpening, Parchi, ProductCategory, Department, WorkOperation,
+  PartyOpening, Parchi, DamageClaim, ProductCategory, Department, WorkOperation,
   AccountCategory,
   AttendanceRecord,
   BomRevision,
@@ -55,6 +55,7 @@ export interface ErpSeedData {
   entryCorrections?: EntryCorrection[];
   salesOrders?: SalesOrder[];
   priceLists?: PriceList[];
+  damageClaims?: DamageClaim[];
   duplicateDispatchNotes?: DuplicateDispatchNote[];
   deletedSalesDraftNumbers?: string[];
   salesReturns?: SalesReturn[];

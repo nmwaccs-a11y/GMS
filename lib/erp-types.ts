@@ -53,6 +53,7 @@ export type SubPageId =
   | 'dispatch'
   | 'customer_receipts'
   | 'payment_collections'
+  | 'damage_claims'
   // HR & Payroll
   | 'employees'
   | 'attendance'
@@ -309,7 +310,9 @@ export type MovementSource =
   | 'sales_return'
   | 'quality_hold'
   | 'quality_release'
-  | 'scrap_adjustment';
+  | 'scrap_adjustment'
+  /** Spare parts used, or a new unit given, to settle a damage claim. */
+  | 'damage_repair';
 
 export interface StockMovement {
   id: string;
@@ -654,6 +657,49 @@ export type SalesReturn = {
   reason: string;
   reversal?: { number: string; date: string };
 } & ({ invoiceId: string; lineIndex: number; manual?: never } | { manual: ManualReturnReference; invoiceId?: never; lineIndex?: never });
+
+/** Whose fault the damage was, as decided at inspection. */
+export type DamageFault = 'company' | 'customer';
+/** What the factory did: repaired it, gave a new unit in its place, or sent it back as it came. */
+export type DamageAction = 'repair' | 'replace' | 'no_repair';
+
+/**
+ * A damaged fan, motor or part a customer sends back. It is the customer's goods, not stock: it is
+ * inspected, repaired or replaced, and sent back. Parts used and new units given leave stock at their
+ * cost; the cost falls on the company, and when the customer caused the damage they are billed.
+ */
+export interface DamageClaim {
+  id: string;
+  number: string;
+  dealerId: string;
+  receivedDate: string;
+  /** The product the damaged unit belongs to. */
+  itemId: string;
+  quantity: number;
+  /** What came in: the motor only, the complete fan, or another part. */
+  received: 'motor' | 'complete_fan' | 'other';
+  /** The sale invoice, if the customer gave one. */
+  invoiceNumber?: string;
+  complaint: string;
+  recordedBy: UserRole;
+  inspection?: { date: string; finding: string; fault: DamageFault; by: UserRole };
+  resolution?: {
+    date: string;
+    action: DamageAction;
+    /** Spare parts taken from stock, at their cost on the day. */
+    parts: { itemId: string; quantity: number; value: number }[];
+    /** Cost of new units given in place of the damaged ones. */
+    replacementValue: number;
+    /** Billed to the customer when they caused the damage. */
+    charge: number;
+    notes?: string;
+    journalNumber?: string;
+    by: UserRole;
+  };
+  /** When the repaired, replaced or unrepaired goods went back to the customer. */
+  returned?: { date: string; reference?: string };
+  cancelled?: { date: string; reason: string };
+}
 
 export interface CustomerReceipt {
   id: string;

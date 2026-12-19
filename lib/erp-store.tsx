@@ -29,6 +29,7 @@ import { monthRange, type DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
 import { periodContaining } from './erp-periods';
+import { cancelDamageClaim, inspectDamageClaim, receiveDamageClaim, returnDamageClaim, settleDamageClaim, type DamageClaimInput, type InspectionInput, type SettlementInput as DamageSettlementInput } from './damage-claims';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
@@ -112,6 +113,11 @@ interface ErpContextValue {
   settleParchiPayment: (input: SettlementInput) => { reference: string; remaining: number } | { error: string };
   reverseParchiPayment: (input: { parchiId: string; settlementId: string; reason: string }) => { reference: string } | { error: string };
   cancelParchiSlip: (input: { parchiId: string; reason: string }) => { ok: true } | { error: string };
+  receiveDamage: (input: DamageClaimInput) => { reference: string } | { error: string };
+  inspectDamage: (input: InspectionInput) => { ok: true } | { error: string };
+  settleDamage: (input: DamageSettlementInput) => { reference: string } | { error: string };
+  returnDamage: (input: { claimId: string; date: string; reference?: string }) => { ok: true } | { error: string };
+  cancelDamage: (input: { claimId: string; reason: string }) => { ok: true } | { error: string };
   postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
@@ -510,6 +516,50 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       showToast('Parchi cancelled', input.reason);
       return { ok: true };
     } catch (error) { return fail(error, 'The parchi could not be cancelled.'); }
+  };
+
+  const claimNumber = (claimId: string) => currentData.current.damageClaims?.find(row => row.id === claimId)?.number ?? '';
+
+  const receiveDamage: ErpContextValue['receiveDamage'] = (input) => {
+    try {
+      const result = receiveDamageClaim(currentData.current, input, crypto.randomUUID(), role, factoryDate());
+      setData(result.data);
+      showToast('Damage claim ' + result.reference + ' received', 'Next: inspect it and decide whose fault it is');
+      return { reference: result.reference };
+    } catch (error) { return fail(error, 'The damage claim could not be saved.'); }
+  };
+
+  const inspectDamage: ErpContextValue['inspectDamage'] = (input) => {
+    try {
+      setData(inspectDamageClaim(currentData.current, input, role, factoryDate()));
+      showToast('Inspection saved', claimNumber(input.claimId) + ' · ' + (input.fault === 'company' ? 'company fault' : 'customer fault'));
+      return { ok: true };
+    } catch (error) { return fail(error, 'The inspection could not be saved.'); }
+  };
+
+  const settleDamage: ErpContextValue['settleDamage'] = (input) => {
+    try {
+      const result = settleDamageClaim(currentData.current, input, crypto.randomUUID(), role, factoryDate());
+      setData(result.data);
+      showToast(result.reference + ' settled', input.charge ? formatPKR(input.charge) + ' billed to the customer' : 'Stock and costs posted');
+      return { reference: result.reference };
+    } catch (error) { return fail(error, 'The repair could not be posted.'); }
+  };
+
+  const returnDamage: ErpContextValue['returnDamage'] = (input) => {
+    try {
+      setData(returnDamageClaim(currentData.current, input, role, factoryDate()));
+      showToast(claimNumber(input.claimId) + ' sent back to the customer');
+      return { ok: true };
+    } catch (error) { return fail(error, 'The goods could not be marked as sent back.'); }
+  };
+
+  const cancelDamage: ErpContextValue['cancelDamage'] = (input) => {
+    try {
+      setData(cancelDamageClaim(currentData.current, input, role, factoryDate()));
+      showToast('Damage claim cancelled', input.reason);
+      return { ok: true };
+    } catch (error) { return fail(error, 'The claim could not be cancelled.'); }
   };
 
   const postOpeningBalance: ErpContextValue['postOpeningBalance'] = (input) => {
@@ -1173,6 +1223,11 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         settleParchiPayment,
         reverseParchiPayment,
         cancelParchiSlip,
+        receiveDamage,
+        inspectDamage,
+        settleDamage,
+        returnDamage,
+        cancelDamage,
         postOpeningBalance,
         clearLedger,
         restoreClearedLedger,
