@@ -29,7 +29,7 @@ import { monthRange, type DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
 import { periodContaining } from './erp-periods';
-import { cancelDamageClaim, inspectDamageClaim, receiveDamageClaim, returnDamageClaim, settleDamageClaim, type DamageClaimInput, type InspectionInput, type SettlementInput as DamageSettlementInput } from './damage-claims';
+import { cancelDamageClaim, claimHeldReturns, inspectDamageClaim, receiveDamageClaim, returnDamageClaim, settleDamageClaim, type DamageClaimInput, type InspectionInput, type SettlementInput as DamageSettlementInput } from './damage-claims';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
@@ -118,6 +118,7 @@ interface ErpContextValue {
   settleDamage: (input: DamageSettlementInput) => { reference: string } | { error: string };
   returnDamage: (input: { claimId: string; date: string; reference?: string }) => { ok: true } | { error: string };
   cancelDamage: (input: { claimId: string; reason: string }) => { ok: true } | { error: string };
+  claimHeldReturns: () => { opened: number } | { error: string };
   postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
@@ -541,7 +542,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     try {
       const result = settleDamageClaim(currentData.current, input, crypto.randomUUID(), role, factoryDate());
       setData(result.data);
-      showToast(result.reference + ' settled', input.charge ? formatPKR(input.charge) + ' billed to the customer' : 'Stock and costs posted');
+      const claim = result.data.damageClaims?.find(row => row.id === input.claimId);
+      const charge = claim?.resolution?.charge ?? 0;
+      showToast(charge ? 'Damage invoice ' + result.reference + ' created' : claimNumber(input.claimId) + ' settled',
+        charge ? formatPKR(charge) + ' billed to the customer' : 'Stock and costs posted to the company');
       return { reference: result.reference };
     } catch (error) { return fail(error, 'The repair could not be posted.'); }
   };
@@ -560,6 +564,16 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       showToast('Damage claim cancelled', input.reason);
       return { ok: true };
     } catch (error) { return fail(error, 'The claim could not be cancelled.'); }
+  };
+
+  const claimHeldReturnsAction: ErpContextValue['claimHeldReturns'] = () => {
+    try {
+      const result = claimHeldReturns(currentData.current, role);
+      if (!result.opened.length) return { opened: 0 };
+      setData(result.data);
+      showToast(result.opened.length + ' damage claim' + (result.opened.length === 1 ? '' : 's') + ' opened', result.opened.join(', '));
+      return { opened: result.opened.length };
+    } catch (error) { return fail(error, 'The held returns could not be brought in.'); }
   };
 
   const postOpeningBalance: ErpContextValue['postOpeningBalance'] = (input) => {
@@ -1099,12 +1113,14 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     const id = crypto.randomUUID();
     const actor = { at: new Date().toISOString(), role };
     try {
+      const claimsBefore = currentData.current.damageClaims?.length ?? 0;
       const result = applySale(currentData.current, action, id, actor);
       setData(result.data);
       if (action.kind === 'invoice' && !action.draft) setWalkthrough(previous => ({ ...previous, dealerInvoiced: true }));
       showToast(action.kind === 'invoice' && action.draft ? 'Invoice draft saved' :
         { order: 'Sales order saved', invoice: 'Sales invoice posted', return: 'Sales return posted',
-          correct_invoice_details: 'Invoice correction saved', void_invoice: 'Invoice reversed', delete_invoice_draft: 'Invoice draft deleted' }[action.kind], result.reference);
+          correct_invoice_details: 'Invoice correction saved', void_invoice: 'Invoice reversed', delete_invoice_draft: 'Invoice draft deleted' }[action.kind],
+        result.reference + (action.kind === 'return' && (result.data.damageClaims?.length ?? 0) > claimsBefore ? ' · damage claim opened for inspection' : ''));
       return { reference: result.reference };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The sales document could not be saved.' };
@@ -1228,6 +1244,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         settleDamage,
         returnDamage,
         cancelDamage,
+        claimHeldReturns: claimHeldReturnsAction,
         postOpeningBalance,
         clearLedger,
         restoreClearedLedger,

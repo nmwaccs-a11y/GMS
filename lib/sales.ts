@@ -1,9 +1,10 @@
+import { claimForReturn } from './damage-claims';
 import { appendJournal, requireOpenDate } from './accounting-controls';
 import { adjustedMovementCost } from './cost-adjustments';
 import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, lastKnownCost, paise, valueMovement, zeroCost } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import { availableStock, roundQuantity } from './item-master';
-import type { AccountHead, JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesOrderLine, UserRole } from './erp-types';
+import type { AccountHead, JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesReturn, SalesOrderLine, UserRole } from './erp-types';
 import { checkDate, documentNumber, orderLineKey, shiftDate } from './procurement';
 import { postReturnLines, validateManualReturn } from './return-notes';
 
@@ -319,10 +320,14 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     const valuation = valueMovement(item, 'in', quantity, returnCost);
     const condition = action.condition === 'quarantine' ? 'quarantine' as const : 'saleable' as const;
     const returnedItem = condition === 'quarantine' ? { ...valuation.next, heldQty: roundQuantity((item.heldQty ?? 0) + quantity, item.baseUnit) } : valuation.next;
+    const entry: SalesReturn = { id, number: reference, date, quantity, credit, ...(tax ? { tax } : {}), recoveredCost, reason, condition,
+      ...(manual ? { manual } : { invoiceId: invoice!.id, lineIndex }) };
+    // A unit held for inspection opens a damage claim, where it is inspected and restocked or scrapped.
+    const claim = condition === 'quarantine' ? claimForReturn(data, entry, actor?.role ?? 'owner_admin') : undefined;
     return { reference, data: {
       ...data,
-      salesReturns: [{ id, number: reference, date, quantity, credit, ...(tax ? { tax } : {}), recoveredCost, reason, condition,
-        ...(manual ? { manual } : { invoiceId: invoice!.id, lineIndex }) }, ...returns],
+      salesReturns: [entry, ...returns],
+      ...(claim ? { damageClaims: [claim, ...(data.damageClaims ?? [])] } : {}),
       items: data.items.map(entry => entry.id === item.id ? returnedItem : entry),
       dealers: updateDealer(dealerId, -credit),
       stockMovements: [{

@@ -32,8 +32,12 @@ export function assertBooksIntegrity(data: ErpSeedData, step: string, date: stri
   for (const item of data.items) {
     const moved = data.stockMovements.filter(move => move.itemId === item.id && !QUALITY.includes(move.sourceType))
       .reduce((total, move) => total + (move.direction === 'in' ? move.quantity : -move.quantity), 0);
+    // Holds come from quality movements and from sales returns held for inspection, until a damage claim settles them.
     const held = data.stockMovements.filter(move => move.itemId === item.id && QUALITY.includes(move.sourceType))
-      .reduce((total, move) => total + (move.sourceType === 'quality_hold' ? move.quantity : -move.quantity), 0);
+      .reduce((total, move) => total + (move.sourceType === 'quality_hold' ? move.quantity : -move.quantity), 0)
+      + data.stockMovements.filter(move => move.itemId === item.id && move.sourceType === 'sales_return' && !move.reversesMovementId
+        && data.salesReturns?.some(row => 'mv-' + row.id === move.id && row.condition === 'quarantine' && !row.reversal)).reduce((total, move) => total + move.quantity, 0)
+      - (data.damageClaims ?? []).filter(claim => claim.itemId === item.id && claim.source && claim.resolution).reduce((total, claim) => total + claim.quantity, 0);
     assert.ok(Math.abs(held - (item.heldQty ?? 0)) < 1e-6, step + ': ' + item.sku + ' hold ' + item.heldQty + ' vs hold log ' + held);
     assert.ok(Math.abs(moved - item.onHand) < 1e-6, step + ': ' + item.sku + ' on hand ' + item.onHand + ' vs movements ' + moved);
     assert.ok(item.onHand >= -1e-9, step + ': negative stock ' + item.sku);

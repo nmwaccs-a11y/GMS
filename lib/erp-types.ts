@@ -660,13 +660,28 @@ export type SalesReturn = {
 
 /** Whose fault the damage was, as decided at inspection. */
 export type DamageFault = 'company' | 'customer';
-/** What the factory did: repaired it, gave a new unit in its place, or sent it back as it came. */
-export type DamageAction = 'repair' | 'replace' | 'no_repair';
+/**
+ * What the factory did. For the customer's own goods: repaired, replaced with a new unit, or sent back
+ * unrepaired. For a unit taken back on a sales return (held in stock): repaired and put back into saleable
+ * stock, or written off as scrap.
+ */
+export type DamageAction = 'repair' | 'replace' | 'no_repair' | 'restock' | 'scrap';
+
+/** One line of a damage invoice billed to the customer. */
+export interface DamageInvoiceLine {
+  description: string;
+  itemId?: string;
+  quantity: number;
+  unit: string;
+  rate: number;
+  amount: number;
+}
 
 /**
- * A damaged fan, motor or part a customer sends back. It is the customer's goods, not stock: it is
- * inspected, repaired or replaced, and sent back. Parts used and new units given leave stock at their
- * cost; the cost falls on the company, and when the customer caused the damage they are billed.
+ * A damaged fan, motor or part a customer sends back. Sent for repair, it stays the customer's goods and
+ * never enters stock. Taken back on a sales return held for inspection, it is already in stock on quality
+ * hold and the claim decides what becomes of it. Parts used and new units given leave stock at their cost,
+ * which falls on the company; when the customer caused the damage they are billed on a damage invoice.
  */
 export interface DamageClaim {
   id: string;
@@ -678,20 +693,26 @@ export interface DamageClaim {
   quantity: number;
   /** What came in: the motor only, the complete fan, or another part. */
   received: 'motor' | 'complete_fan' | 'other';
-  /** The sale invoice, if the customer gave one. */
+  /** The sale invoice, if known. */
   invoiceNumber?: string;
   complaint: string;
   recordedBy: UserRole;
+  /** Set when the claim comes from a sales return held for inspection: the unit is in stock, on hold. */
+  source?: { salesReturnId: string; salesReturnNumber: string; credit: number };
   inspection?: { date: string; finding: string; fault: DamageFault; by: UserRole };
   resolution?: {
     date: string;
     action: DamageAction;
-    /** Spare parts taken from stock, at their cost on the day. */
-    parts: { itemId: string; quantity: number; value: number }[];
+    /** Spare parts taken from stock, at their cost on the day, and the rate billed for each when billed. */
+    parts: { itemId: string; quantity: number; value: number; billRate?: number }[];
     /** Cost of new units given in place of the damaged ones. */
     replacementValue: number;
-    /** Billed to the customer when they caused the damage. */
+    /** Cost of returned units written off as scrap. */
+    scrapValue?: number;
+    /** Total billed to the customer (the damage invoice total). */
     charge: number;
+    labour?: number;
+    invoice?: { number: string; lines: DamageInvoiceLine[] };
     notes?: string;
     journalNumber?: string;
     by: UserRole;

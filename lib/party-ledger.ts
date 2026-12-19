@@ -42,13 +42,14 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     // A repair bill for damage the customer caused is owed like an invoice, due on the day it is billed.
     const repairBills = (data.damageClaims ?? []).filter(claim => claim.resolution?.charge);
     for (const claim of repairBills) add(claim.dealerId, { id: claim.id, invoiceId: claim.id, dueDate: claim.resolution!.date, date: claim.resolution!.date,
-      reference: claim.number, description: 'Repair charge', amount: claim.resolution!.charge });
-    const billFor = (partyId: string, number: string) => repairBills.find(claim => claim.dealerId === partyId && claim.number.toLowerCase() === number.trim().toLowerCase());
+      reference: claim.resolution!.invoice?.number ?? claim.number, description: 'Damage invoice · ' + claim.number, amount: claim.resolution!.charge });
+    const billFor = (partyId: string, number: string) => repairBills.find(claim => claim.dealerId === partyId
+      && [claim.number, claim.resolution!.invoice?.number].some(value => value?.toLowerCase() === number.trim().toLowerCase()));
     for (const receipt of data.customerReceipts.filter(row => row.manualInvoice)) {
       const opening = openingFor(receipt.dealerId, receipt.invoiceNumber);
       const bill = opening ? undefined : billFor(receipt.dealerId, receipt.invoiceNumber);
       add(receipt.dealerId, { ...receipt, amount: -receipt.amount, reference: receipt.receiptNumber, invoiceId: opening?.id ?? bill?.id,
-        description: opening ? 'Payment on opening balance' : bill ? 'Payment on repair charge' : 'Payment on imported invoice' });
+        description: opening ? 'Payment on opening balance' : bill ? 'Payment on damage invoice' : 'Payment on imported invoice' });
     }
     for (const receipt of data.customerReceipts.filter(row => row.manualInvoice && row.reversal)) add(receipt.dealerId, {
       id: receipt.id + '-rev', date: receipt.reversal!.date, reference: receipt.reversal!.number, description: 'Payment reversal', amount: receipt.amount,

@@ -566,6 +566,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
         {!edit && <Field name={id + '-condition'} label="Inspection result">
           <Select id={id + '-condition'} value={condition} onChange={next => setCondition(next === 'quarantine' ? 'quarantine' : 'saleable')}
             options={[{ value: 'saleable', label: 'Saleable' }, { value: 'quarantine', label: 'Hold for inspection' }]} />
+          {condition === 'quarantine' && <span className="mt-1 block text-xs font-normal text-fg-3">The unit goes on quality hold and a damage claim opens in Sales › Damage claims for inspection.</span>}
         </Field>}
         <Field name={id + '-reason'} label="Reason for return"><textarea id={id + '-reason'} rows={2} className={inputClass}
           required={!!edit} value={activeChange?.reason ?? reason} onChange={event => edit ? change('reason', event.target.value) : setReason(event.target.value)} /></Field>

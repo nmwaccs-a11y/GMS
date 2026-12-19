@@ -74,6 +74,8 @@ export function reversePosting(data: ErpSeedData, input: ReversalInput, id: stri
       const receipt = data.goodsReceipts.find(entry => entry.id === row.receiptId);
       return receipt && (invoice.grnNumber === receipt.grnNumber || invoice.receiptNumbers?.includes(receipt.grnNumber));
     }))) throw new Error('The supplier invoice already reflects this debit note. Review the invoice before reversing it.');
+    const settledClaim = data.damageClaims?.find(claim => claim.resolution && sales.some(row => row.id === claim.source?.salesReturnId));
+    if (settledClaim) throw new Error('Damage claim ' + settledClaim.number + ' has already settled this return. It cannot be reversed.');
     if (sales.length) dealerId = sales[0].manual?.partyId ?? data.salesInvoices.find(invoice => invoice.id === sales[0].invoiceId)?.dealerId;
     if (purchases.length) supplierId = purchases[0].manual?.partyId ?? data.purchaseInvoices.find(invoice => invoice.id === purchases[0].invoiceId)?.supplierId;
     balanceDelta = [...sales, ...purchases].reduce((sum, row) => sum + paise(row.credit), 0);
@@ -103,6 +105,10 @@ export function reversePosting(data: ErpSeedData, input: ReversalInput, id: stri
     });
     next = { ...next, items: [...items.values()], stockMovements: [...reverseMoves.reverse(), ...data.stockMovements],
       salesReturns: data.salesReturns?.map(row => sales.includes(row) ? { ...row, reversal } : row),
+      // An open damage claim for a reversed return has nothing left to inspect.
+      ...(data.damageClaims?.some(claim => sales.some(row => row.id === claim.source?.salesReturnId)) ? {
+        damageClaims: data.damageClaims.map(claim => sales.some(row => row.id === claim.source?.salesReturnId) && !claim.cancelled
+          ? { ...claim, cancelled: { date, reason: 'Sales return ' + reference + ' reversed · ' + reason } } : claim) } : {}),
       purchaseReturns: data.purchaseReturns?.map(row => purchases.includes(row) ? { ...row, reversal } : row),
       goodsReceipts: data.goodsReceipts.map(row => row === receipt ? { ...row, reversedDate: date } : row),
     };
