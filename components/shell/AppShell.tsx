@@ -224,7 +224,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {navigation.map((group) => {
               const Icon = group.icon;
               const active = route.section === group.id;
-              const expandable = group.children.length > 0;
+              const expandable = group.children.some((child) => !child.hidden);
               const expanded = expandable && active && collapsedGroup !== group.id;
               return (
                 <div key={group.id}>
@@ -268,7 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <div className="min-h-0 overflow-hidden">
                     <div className="relative ml-[17px] mt-px space-y-px pb-1 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line-strong">
                       {group.children.filter((child) => !child.hidden).map((child) => {
-                        const selected = active && (route.subpage === child.id || currentPage?.parent === child.id);
+                        const selected = active && (route.subpage === child.id || currentPage?.parent === child.id || currentPage?.tabOf === child.id);
                         return (
                           <button key={child.id} type="button" aria-current={selected ? 'page' : undefined} onClick={() => openPage(group.id, child.id)}
                             className={cn(navRowClass, 'h-7 px-2',
@@ -277,7 +277,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }}
                                 className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />)}
                             {selected && <span className="absolute -left-3 top-1/2 h-3.5 w-px -translate-y-1/2 bg-accent" aria-hidden="true" />}
-                            <span className="truncate">{child.label}</span>
+                            <span className="truncate">{child.navLabel ?? child.label}</span>
                           </button>
                         );
                       })}

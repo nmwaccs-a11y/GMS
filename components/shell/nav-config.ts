@@ -23,6 +23,10 @@ export interface NavChildItem {
   hidden?: boolean;
   /** The sidebar entry to highlight while a hidden page is open. */
   parent?: SubPageId;
+  /** A tab of another page: the sidebar highlights that page while this one is open. */
+  tabOf?: SubPageId;
+  /** Sidebar wording when the entry opens a page with tabs for its hidden sibling pages. */
+  navLabel?: string;
 }
 
 export interface NavGroupConfig {
@@ -48,11 +52,11 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     icon: Truck,
     defaultSubpage: 'purchase_orders',
     children: [
-      { id: 'purchase_orders', label: 'Purchase orders', description: 'Open and received raw material orders' },
-      { id: 'goods_receipts', label: 'Goods receipts', description: 'Receive a purchase order and record its supplier invoice' },
-      { id: 'purchase_invoices', label: 'Supplier invoices', description: 'Match bills against orders and deliveries' },
-      { id: 'debit_notes', label: 'Purchase returns', description: 'Return material to a supplier' },
-      { id: 'supplier_materials', label: 'Material deliveries', description: 'Browse raw material deliveries by date' },
+      { id: 'purchase_orders', label: 'Purchase orders', description: 'Open and received raw material orders', hidden: true },
+      { id: 'goods_receipts', label: 'Goods receipts', description: 'Receive a purchase order and record its supplier invoice', hidden: true },
+      { id: 'purchase_invoices', label: 'Supplier invoices', description: 'Match bills against orders and deliveries', hidden: true },
+      { id: 'debit_notes', label: 'Purchase returns', description: 'Return material to a supplier', hidden: true },
+      { id: 'supplier_materials', label: 'Material deliveries', description: 'Browse raw material deliveries by date', hidden: true },
     ],
   },
   {
@@ -73,8 +77,8 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     icon: Boxes,
     defaultSubpage: 'stock',
     children: [
-      { id: 'stock', label: 'Stock on hand', description: 'Available quantities, low stock, and average cost' },
-      { id: 'stock_movements', label: 'Stock movements', description: 'Traceable ledger across receipts, floor and sales' },
+      { id: 'stock', label: 'Stock on hand', navLabel: 'Stock & movements', description: 'Available quantities, low stock, and average cost' },
+      { id: 'stock_movements', label: 'Stock movements', description: 'Traceable ledger across receipts, floor and sales', hidden: true, tabOf: 'stock' },
       { id: 'scrap_adjustments', label: 'Stock adjustments', description: 'Correct counted stock and review posted adjustments' },
     ],
   },
@@ -84,15 +88,15 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     icon: Receipt,
     defaultSubpage: 'sales_orders',
     children: [
-      { id: 'sales_orders', label: 'Sales orders', description: 'Create customer orders and track what remains to invoice' },
+      { id: 'sales_orders', label: 'Sales orders', navLabel: 'Orders, invoices & returns', description: 'Create customer orders and track what remains to invoice' },
       { id: 'dispatch', label: 'Dispatch', description: 'Ready-to-ship queue, gate passes and bilty tracking' },
-      { id: 'sales_invoices', label: 'Sales invoices', description: 'Post direct invoices and review customer balances' },
+      { id: 'sales_invoices', label: 'Sales invoices', description: 'Post direct invoices and review customer balances', hidden: true, tabOf: 'sales_orders' },
       { id: 'payment_collections', label: 'Payment collections', description: 'Money still to collect from customers, by invoice and due date' },
       { id: 'customer_receipts', label: 'Customer payments', description: 'Record incoming payments from dealers' },
-      { id: 'sales_returns', label: 'Sales returns', description: 'Restock returned products and credit their original invoice' },
+      { id: 'sales_returns', label: 'Sales returns', description: 'Restock returned products and credit their original invoice', hidden: true, tabOf: 'sales_orders' },
       { id: 'damage_claims', label: 'Damage claims', description: 'Damaged fans and motors sent back: inspect, repair or replace, and bill the customer when it was their fault' },
       { id: 'price_lists', label: 'Price lists', description: 'Dealer and retail price lists in Urdu with terms, printed or sent as PDF' },
-      { id: 'finished_goods_to_customers', label: 'Products sent to customers', description: 'Review products dispatched and returned by customer and date' },
+      { id: 'finished_goods_to_customers', label: 'Products sent to customers', description: 'Review products dispatched and returned by customer and date', hidden: true, tabOf: 'sales_orders' },
     ],
   },
   {
