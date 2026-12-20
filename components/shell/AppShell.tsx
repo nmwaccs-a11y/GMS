@@ -4,12 +4,14 @@ import { factoryDate } from '@/lib/procurement';
 import { parchiReminders } from '@/lib/parchi';
 import { REPORTS, reportById } from '@/lib/reports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Menu, Moon, PanelLeftClose, PanelLeftOpen, LogOut, Search, Users, X } from '@/components/ui/icons';
+import { AlertCircle, Bell, CheckCircle2, ChevronDown, CircleHelp, Fan, Info, Menu, Moon, PanelLeftClose, PanelLeftOpen, LogOut, MenuTree, Search, Users, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION, NAV_HEADINGS } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { FormDraftKeeper } from './FormDraftKeeper';
+import { BranchedNav } from './BranchedNav';
+import { useNavStyle } from './nav-style';
 import { OverdueAlerts } from './OverdueAlerts';
 import { cn } from '@/lib/utils';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
@@ -39,6 +41,7 @@ const salesTabs = new Set<SubPageId>(['sales_orders', 'sales_invoices', 'sales_r
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, liveStatus, sharedLedger, darkMode, toggleDarkMode, setWalkthroughOpen, toast, dismissToast } = useErp();
   const [collapsed, setCollapsed] = useState(false);
+  const [navStyle, setNavStyle] = useNavStyle();
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsedGroup, setCollapsedGroup] = useState<NavSectionId | null>(null);
   const reduceMotion = useReducedMotion();
@@ -220,7 +223,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-3 pt-3">
 
-          <nav aria-label="Primary navigation" className="space-y-px"><LayoutGroup id="factory-sidebar">
+          {navStyle === 'branched' && (!collapsed || mobileMenu)
+            ? <BranchedNav currentPage={currentPage} onOpenPage={(section, subpage) => openPage(section, subpage)} />
+            : <nav aria-label="Primary navigation" className="space-y-px"><LayoutGroup id="factory-sidebar">
             {navigation.map((group) => {
               const Icon = group.icon;
               const active = route.section === group.id;
@@ -288,13 +293,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             })}
-          </LayoutGroup></nav>
+          </LayoutGroup></nav>}
         </div>
 
         <div className="space-y-px px-3 pb-3 pt-2">
           {[
             { label: 'Getting started', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
             { label: darkMode ? 'Use light mode' : 'Use dark mode', icon: Moon, action: toggleDarkMode },
+            // Switch between the branched tree menu and the classic sidebar; the choice is kept in this browser.
+            { label: navStyle === 'branched' ? 'Use classic menu' : 'Use branched menu', icon: MenuTree,
+              action: () => setNavStyle(navStyle === 'branched' ? 'classic' : 'branched') },
           ].map(({ label, icon: Icon, action }) => (
             <button key={label} type="button" title={collapsed ? label : undefined} aria-label={label} onClick={() => {
               setMobileMenu(false);

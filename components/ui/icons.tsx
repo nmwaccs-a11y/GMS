@@ -58,6 +58,7 @@ import {
   Recycle as PRecycle,
   Scales,
   SidebarSimple,
+  TreeStructure,
   SignOut as PSignOut,
   CircleNotch as PCircleNotch,
   SlidersHorizontal as PSlidersHorizontal,
@@ -162,6 +163,7 @@ export const Users = duo(PUsers, 'Users');
 export const Wallet = duo(PWallet, 'Wallet');
 export const PanelLeftClose = duo(SidebarSimple, 'PanelLeftClose');
 export const PanelLeftOpen = duo(SidebarSimple, 'PanelLeftOpen');
+export const MenuTree = duo(TreeStructure, 'MenuTree');
 export const Pencil = duo(PencilSimple, 'Pencil');
 
 // Utility glyphs
