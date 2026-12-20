@@ -77,16 +77,19 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
   const boxRef = useRef<HTMLDivElement>(null);
   const [lang, setLang] = useState<PriceListLanguage>('en');
   const [ready, setReady] = useState(false);
+  // The sheet's real height, measured once it loads, so the frame never scrolls on its own.
+  const [measured, setMeasured] = useState<{ lang: PriceListLanguage; height: number } | null>(null);
   const [scale, setScale] = useState(0.6);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const pages = layoutPriceList(list).length;
   const pxPerMm = 96 / 25.4;
   const frameWidth = Math.round(PRICE_LIST_GEOMETRY.pageWidth * pxPerMm) + 32;
-  const frameHeight = pages * (Math.round(PRICE_LIST_GEOMETRY.pageHeight * pxPerMm) + 16) + 16;
+  const estimated = pages * (Math.round(PRICE_LIST_GEOMETRY.pageHeight * pxPerMm) + 16) + 16;
+  const frameHeight = measured?.lang === lang ? measured.height : estimated;
   const untranslated = missingUrdu(list);
   const html = useMemo(() => priceListPaperHtml(list, lang, typeof location === 'undefined' ? '' : location.origin)
-    .replace('</style>', '@media screen { body { background: #e7e7ea !important; padding: 16px; } .pl-page { margin: 0 0 16px; box-shadow: 0 1px 4px rgba(0,0,0,.18); } }</style>'), [list, lang]);
+    .replace('</style>', '@media screen { html, body { overflow: hidden !important; scrollbar-width: none; } body { background: #e7e7ea !important; padding: 16px; margin: 0; } .pl-page { margin: 0 0 16px; box-shadow: 0 1px 4px rgba(0,0,0,.18); } .pl-page:last-child { margin-bottom: 0; } }</style>'), [list, lang]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -150,7 +153,13 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
     {feedback && <p role="status" className="mb-3 text-sm text-fg-2">{feedback}</p>}
     <div ref={boxRef} className="relative overflow-hidden rounded-lg border border-line" style={{ height: Math.ceil(frameHeight * scale) }}>
       {!ready && <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-surface-2 text-sm text-fg-3"><Spinner label="Preparing the price list" /></div>}
-      <iframe key={lang} ref={frameRef} srcDoc={html} onLoad={() => setReady(true)} title={list.name + ' preview'}
+      <iframe key={lang} ref={frameRef} srcDoc={html} scrolling="no" onLoad={event => {
+        const doc = event.currentTarget.contentDocument;
+        const measure = () => { if (doc?.body) setMeasured({ lang, height: Math.ceil(doc.body.scrollHeight + 32) }); };
+        measure();
+        void doc?.fonts?.ready.then(measure);
+        setReady(true);
+      }} title={list.name + ' preview'}
         style={{ width: frameWidth, height: frameHeight, transform: `scale(${scale})`, transformOrigin: 'top left' }} className="block border-0 bg-white" />
     </div>
   </Modal>;
