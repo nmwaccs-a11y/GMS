@@ -81,7 +81,7 @@ export function BranchedNav({ currentPage, onOpenPage }: {
   return (
     <nav ref={navRef} aria-label="Primary navigation" className="relative">
       <span ref={pillRef} aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-surface opacity-0 shadow-(--erp-card-shadow) ring-1 ring-line [transition:transform_380ms_var(--ease-out-quint),width_380ms_var(--ease-out-quint),height_380ms_var(--ease-out-quint),opacity_150ms_ease]" />
+        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-surface/60 opacity-0 shadow-[0_1px_2px_rgb(0_0_0/4%)] ring-1 ring-line/60 dark:bg-surface-3/70 [transition:transform_600ms_var(--ease-out-quint),width_600ms_var(--ease-out-quint),height_600ms_var(--ease-out-quint),opacity_200ms_ease]" />
       {ERP_NAVIGATION.map(group => {
         const Icon = group.icon;
         const kids = group.children.filter(child => !child.hidden);
@@ -120,7 +120,7 @@ export function BranchedNav({ currentPage, onOpenPage }: {
                         {kids.map((child, k) => {
                           const on = active && childSelected(child);
                           return <path key={child.id} d={reach(k)}
-                            className="stroke-accent transition-[stroke-dashoffset] duration-[450ms] ease-(--ease-out-quint) motion-reduce:transition-none"
+                            className="stroke-accent transition-[stroke-dashoffset] duration-[900ms] ease-(--ease-in-out-quart) motion-reduce:transition-none"
                             style={{ strokeDasharray: reachLength(k), strokeDashoffset: on ? 0 : reachLength(k) }} />;
                         })}
                       </g>
