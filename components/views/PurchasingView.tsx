@@ -94,17 +94,23 @@ export function PurchasingView() {
   const receiptForInvoice = (number: string) => receipts.find(receipt => receipt.grnNumber === number);
 
   const summary = useMemo(() => {
-    const monthlyReceipts = receipts.filter(receipt => receipt.date.startsWith(today.slice(0, 7)) && receipt.date <= today);
+    const monthlyReceipts = receipts.filter(receipt => !receipt.reversedDate && receipt.date.startsWith(today.slice(0, 7)) && receipt.date <= today);
     const monthlyQuantities = new Map<BaseUnit, number>();
     for (const receipt of monthlyReceipts) {
       const unit = items.get(receipt.itemId)?.baseUnit;
       if (unit) monthlyQuantities.set(unit, (monthlyQuantities.get(unit) ?? 0) + receipt.receivedQty);
     }
-    const monthlyUnits = [...monthlyQuantities].map(([unit, quantity]) => formatQty(quantity, unit)).join(' · ');
+    // Materials come in different units, so the headline is their value and each unit gets its own chip.
+    const monthlyValue = monthlyReceipts.reduce((sum, receipt) => sum + receiptAmount(receipt), 0);
+    const monthlyUnits = <span className="flex flex-wrap gap-1.5">
+      {[...monthlyQuantities].map(([unit, quantity]) => <span key={unit}
+        className="rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-medium tabular-nums text-fg-2 dark:bg-surface-3">{formatQty(quantity, unit)}</span>)}
+    </span>;
     const metrics = [
       { label: 'Open orders', value: formatQty(orders.filter(entry => entry.progress.remaining > 0).length), note: 'Orders with material still due', icon: ClipboardList, action: () => link('purchase_orders', 'open') },
       { label: 'Pending invoices', value: formatQty(receipts.filter(needsInvoice).length), note: 'Receipts awaiting a supplier invoice', icon: FileText, action: () => link('goods_receipts', 'pending_invoice') },
-      { label: 'RM received this month', value: monthlyUnits || '0', note: formatQty(monthlyReceipts.length) + (monthlyReceipts.length === 1 ? ' receipt' : ' receipts'), icon: Truck, action: () => { setListPeriod('purchasing:supplier_materials', thisMonth()); link('supplier_materials'); } },
+      { label: 'Received this month', value: money(monthlyValue),
+        note: <span className="flex flex-col gap-1.5">{formatQty(monthlyReceipts.length) + (monthlyReceipts.length === 1 ? ' receipt' : ' receipts')}{monthlyQuantities.size > 0 && monthlyUnits}</span>, icon: Truck, action: () => { setListPeriod('purchasing:supplier_materials', thisMonth()); link('supplier_materials'); } },
       { label: 'Purchase returns', value: formatQty(returnNotes.length), note: 'Returns posted to suppliers', icon: RotateCcw, action: () => link('debit_notes') },
     ];
     return <section aria-label="Purchasing summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
