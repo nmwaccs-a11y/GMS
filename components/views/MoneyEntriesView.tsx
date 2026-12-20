@@ -234,7 +234,7 @@ function CashEntryDialog({ mode, journal, close }: { mode: EntryMode; journal?: 
 
 const METHODS: PaymentVoucher['method'][] = ['Bank Transfer', 'Cheque', 'Cash'];
 
-function SupplierPaymentDialog({ close }: { close: () => void }) {
+export function SupplierPaymentDialog({ close }: { close: () => void }) {
   const { data, recordSupplierPayment } = useErp();
   const id = useId();
   const today = factoryDate();

@@ -121,7 +121,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     children: [
       { id: 'expenses', label: 'Money in & out', description: 'Record expenses, money received and payments made' },
       { id: 'parchi', label: 'Parchi register', description: 'Payment slips issued to or received from customers and suppliers, with settlements' },
-      { id: 'payments', label: 'Payments', description: 'Supplier and Thursday theka payroll reconciliation' },
+      { id: 'payments', label: 'Supplier & payroll payments', navLabel: 'Outgoing payments', description: 'Money paid to suppliers and Thursday piecework crews, with reconciliation' },
       { id: 'general_ledger', label: 'General ledger', description: 'Auto-posted double-entry journals' },
     ],
   },

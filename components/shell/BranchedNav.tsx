@@ -4,7 +4,7 @@
  * Branched sidebar menu, adapted from React Bits "BranchedMenu" (JS + CSS variant)
  * to the GMS design: the app's own icons, colours and routes.
  *
- * - Each section opens into a tree; a curved branch leads to every page.
+ * - Each section opens into a tree; a curved branch leads to every page. One section is open at a time.
  * - The branch to the open page is drawn in the accent colour.
  * - One white highlight slides from the old page to the new one when you switch pages,
  *   and follows the page while sections fold open or shut.
@@ -37,13 +37,15 @@ export function BranchedNav({ currentPage, onOpenPage }: {
   onOpenPage: (section: NavSectionId, subpage: SubPageId) => void;
 }) {
   const { route } = useErp();
-  // Sections the person opened or shut by hand; otherwise the current section is open.
-  const [toggled, setToggled] = useState<Partial<Record<NavSectionId, boolean>>>({});
+  // Only one section is open at a time. A section opened or shut by hand stays that way until the page
+  // moves to another section; then that section opens on its own.
+  const [choice, setChoice] = useState<{ from: NavSectionId; open: NavSectionId | null } | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const placed = useRef(false);
 
-  const isOpen = (id: NavSectionId) => toggled[id] ?? id === route.section;
+  const openSection = choice && choice.from === route.section ? choice.open : route.section;
+  const isOpen = (id: NavSectionId) => openSection === id;
   const childSelected = (child: NavChildItem) =>
     route.subpage === child.id || currentPage?.parent === child.id || currentPage?.tabOf === child.id;
 
@@ -98,7 +100,7 @@ export function BranchedNav({ currentPage, onOpenPage }: {
               aria-expanded={expandable ? open : undefined}
               aria-controls={expandable ? `branch-${group.id}` : undefined}
               data-nav-selected={headSelected ? '' : undefined}
-              onClick={() => expandable ? setToggled(state => ({ ...state, [group.id]: !open })) : onOpenPage(group.id, group.defaultSubpage)}
+              onClick={() => expandable ? setChoice({ from: route.section, open: open ? null : group.id }) : onOpenPage(group.id, group.defaultSubpage)}
               className={cn(rowClass, 'group/nav mt-px h-8 gap-2.5 px-[9px]',
                 active ? 'font-medium text-fg' : 'text-fg-2 hover:text-fg', !headSelected && 'hover:bg-surface-3')}>
               <Icon className={cn('size-[18px] shrink-0 transition-colors', active ? 'text-accent' : 'text-fg-3 group-hover/nav:text-fg-2')}

@@ -2,17 +2,18 @@
 
 import { ParchiRegister, ParchiReport } from './ParchiView';
 import { AccountsView } from './FinanceRegisters';
-import { MoneyEntriesView } from './MoneyEntriesView';
-import { EditRegisterButton } from './EditRegisterButton';
+import { MoneyEntriesView, SupplierPaymentDialog } from './MoneyEntriesView';
+import { EditRecordDialog, EditRegisterButton } from './EditRegisterButton';
 
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronRight, Lock } from '@/components/ui/icons';
+import { ArrowRight, ChevronDown, ChevronRight, Lock, Pencil, Plus } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { REPAIR_INCOME_CODE, financialAccountType, journalProfit, postedProfitAndLoss, stockReconciliation } from '@/lib/posted-reports';
 import { agedBalances, partyActivity, partyReconciliation, partyStatement } from '@/lib/party-ledger';
 import { ReversePostingButton } from './ReversePostingButton';
-import { SupplierPaymentForm } from './SupplierPaymentForm';
+import { IconAction } from '@/components/ui/IconAction';
+import { canAccessEntryCollection } from '@/lib/entry-edits';
 import { PeriodButton, PeriodNote, filterByPeriod, inPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { factoryDate } from '@/lib/procurement';
 import {
@@ -49,6 +50,9 @@ export function FinanceView() {
   const [period, setPeriod] = useListPeriod('finance_reports');
   const today = factoryDate();
   const reportRange = useMemo(() => period ?? { start: '0001-01-01', end: today }, [period, today]);
+  const [paying, setPaying] = useState(false);
+  const [editingVoucher, setEditingVoucher] = useState('');
+  const canEditVouchers = canAccessEntryCollection('payments', role);
   const [voucherPeriod, setVoucherPeriod] = useListPeriod('finance:payments');
   const [ledgerPeriod, setLedgerPeriod] = useListPeriod('finance:general_ledger');
   const periodButton = <PeriodButton period={period} onChange={setPeriod} label="Report dates" className="[&>button]:h-9 [&>button]:min-h-9" />;
@@ -71,20 +75,17 @@ export function FinanceView() {
     return (
       <div className="space-y-5">
         <PageHeader
-          title="Payments"
-          subtitle="Check which supplier and payroll payments have been recorded."
+          title="Supplier & payroll payments"
+          subtitle="Money paid to suppliers and Thursday piecework crews, and whether each payment is reconciled."
           actions={<>
-            <PeriodButton period={voucherPeriod} onChange={setVoucherPeriod} label="Payment dates" className="[&>button]:h-9 [&>button]:min-h-9" />
-            <button
-              type="button"
-              onClick={() => navigate('hr_payroll', 'thursday_theka')}
-              className={secondaryBtnClass}
-            >
+            <button type="button" onClick={() => navigate('hr_payroll', 'thursday_theka')} className={secondaryBtnClass}>
               Open Thursday Theka Desk
             </button>
+            {perms.canViewAccountsCogs && <button type="button" onClick={() => setPaying(true)} className={primaryBtnClass}>
+              <Plus className="size-4" aria-hidden="true" /> Record supplier payment
+            </button>}
           </>}
         />
-        <PeriodNote period={voucherPeriod} hidden={hiddenVouchers} noun="payment voucher" onShowAll={() => setVoucherPeriod(null)} className="-mt-3" />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
           <Card className="p-4">
@@ -110,54 +111,75 @@ export function FinanceView() {
           </Card>
         </div>
 
-        {perms.canViewAccountsCogs && <SupplierPaymentForm />}
         <Card className="overflow-hidden">
-          <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit payment voucher" choices={vouchers.map(payment => ({ collection: 'payments', id: payment.id, label: payment.voucherNo, detail: payment.payeeName + " · " + payment.linkedRef }))} />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+            <div>
+              <h2 className="text-[14px] font-semibold">Payment vouchers</h2>
+              <p className="text-xs text-fg-3">{vouchers.length} {vouchers.length === 1 ? 'voucher' : 'vouchers'} · {periodLabel(voucherPeriod)}</p>
+            </div>
+            <PeriodButton period={voucherPeriod} onChange={setVoucherPeriod} label="Payment dates" />
+          </div>
+          <PeriodNote period={voucherPeriod} hidden={hiddenVouchers} noun="payment voucher" onShowAll={() => setVoucherPeriod(null)} className="border-b border-line px-5 py-2" />
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px] tabular-nums">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+            <table className="w-full min-w-[56rem] text-left text-[13px] tabular-nums">
+              <thead className="bg-surface-2 text-[11.5px] text-fg-3 dark:bg-surface">
                 <tr>
-                  <th className="py-3 px-5 font-medium">Voucher #</th>
-                  <th className="py-3 px-4 font-medium">Payee</th>
-                  <th className="py-3 px-4 font-medium">Linked Reference</th>
-                  <th className="py-3 px-4 font-medium">Method</th>
-                  <th className="py-3 px-4 font-medium">Reconciliation</th>
-                  <th className="py-3 px-5 font-medium text-right">Amount</th>
+                  <th scope="col" className="px-5 py-2.5 font-medium">Voucher</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Paid to</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Paid for</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Method</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Amount</th>
+                  <th scope="col" className="w-24 px-4 py-2.5 text-right font-medium"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line dark:divide-line">
-                {!vouchers.length && <tr><td colSpan={6} className="px-5 py-8 text-center text-fg-3">No payment vouchers in {periodLabel(voucherPeriod)}.</td></tr>}
-                {vouchers.map((pv) => (
-                  <tr key={pv.id}>
-                    <td className="py-3 px-5">
-                      <div className="font-mono text-xs font-semibold">{pv.voucherNo}</div>
-                      <div className="text-[11px] text-fg-4">{pv.date}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-fg dark:text-white text-xs">
-                        {pv.payeeName}
-                      </div>
-                      <div className="text-[11px] text-fg-4">
-                        {pv.payeeType === 'thursday_theka' ? 'Thursday Theka Payroll' : 'Supplier AP'}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-xs text-[var(--accent-ink)]">{pv.linkedRef}</td>
-                    <td className="py-3 px-4 text-xs">{pv.method}</td>
-                    <td className="py-3 px-4">
-                      <StatusLabel status="matched" label={pv.reversal ? pv.reversal.number : pv.reconciled ? 'Reconciled' : 'Pending'} />
-                      {pv.payeeType === 'supplier' && !pv.reconciled && !pv.reversal && <ReversePostingButton kind="supplier_payment" reference={pv.voucherNo} />}
-                    </td>
-                    <td className="py-3 px-5 text-right text-xs font-semibold whitespace-nowrap tabular-nums">
-                      {pv.payeeType === 'thursday_theka' && !perms.canViewPayrollTotals
-                        ? 'Restricted'
-                        : formatPKR(pv.amount)}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-line">
+                {!vouchers.length && <tr><td colSpan={7} className="px-5 py-10 text-center text-fg-3">No payment vouchers in {periodLabel(voucherPeriod)}.</td></tr>}
+                {vouchers.map((pv) => {
+                  // Theka vouchers name the batches they pay in brackets; show them on their own line.
+                  const [reference, batches] = pv.linkedRef.split(/ \((.*)\)$/);
+                  const canReverse = pv.payeeType === 'supplier' && !pv.reconciled && !pv.reversal;
+                  return (
+                    <tr key={pv.id} className="align-middle transition-colors hover:bg-surface-2/60">
+                      <td className="px-5 py-3">
+                        <div className="font-mono text-xs font-semibold">{pv.voucherNo}</div>
+                        <div className="text-[11px] text-fg-4">{pv.date}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-fg">{pv.payeeName}</div>
+                        <div className="text-[11px] text-fg-4">{pv.payeeType === 'thursday_theka' ? 'Thursday piecework crew' : 'Supplier'}</div>
+                      </td>
+                      <td className="max-w-72 px-4 py-3">
+                        <div className="font-mono text-xs text-[var(--accent-ink)]">{reference}</div>
+                        {batches && <div className="mt-0.5 text-[11px] leading-4 text-fg-4">Batches {batches}</div>}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs">{pv.method}</td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {pv.reversal ? <StatusLabel status="reversed" label={'Reversed · ' + pv.reversal.number} />
+                          : pv.reconciled ? <StatusLabel status="matched" label="Reconciled" />
+                            : <StatusLabel status="pending" label="Not reconciled" />}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
+                        {pv.payeeType === 'thursday_theka' && !perms.canViewPayrollTotals ? 'Restricted' : formatPKR(pv.amount)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-0.5">
+                          {canEditVouchers && <IconAction icon={Pencil} label={'Edit ' + pv.voucherNo} hint="Edit voucher"
+                            className="text-fg-3 hover:bg-surface-3 hover:text-fg" iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
+                            onClick={() => setEditingVoucher(pv.id)} />}
+                          {canReverse && <ReversePostingButton kind="supplier_payment" reference={pv.voucherNo} iconOnly />}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </Card>
+        {paying && <SupplierPaymentDialog close={() => setPaying(false)} />}
+        {editingVoucher && <EditRecordDialog collection="payments" recordId={editingVoucher}
+          reference={data.payments.find(payment => payment.id === editingVoucher)?.voucherNo ?? ''} onClose={() => setEditingVoucher('')} />}
       </div>
     );
   }
