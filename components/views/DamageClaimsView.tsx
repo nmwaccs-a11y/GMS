@@ -5,6 +5,7 @@ import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { AlertTriangle, Boxes, Check, Fan, Plus, Printer, RotateCcw, Search, Settings, Trash2, Truck, Wrench } from '@/components/ui/icons';
 import { PurchasePrintPreview } from '@/components/views/PurchasePrintPreview';
+import { ListTools, PeriodNote, filterByPeriod, inPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import { formatPKR, formatQty } from '@/lib/erp-engine';
@@ -544,15 +545,19 @@ export function DamageClaimsView() {
   const dealers = useMemo(() => new Map(data.dealers.map(row => [row.id, row])), [data.dealers]);
   const items = useMemo(() => new Map(data.items.map(row => [row.id, row])), [data.items]);
   const unclaimed = useMemo(() => heldReturnsWithoutClaim(data), [data]);
-  const count = (status: DamageClaimStatus) => claims.filter(claim => damageClaimStatus(claim) === status).length;
+  const [period, setPeriod] = useListPeriod('damage_claims');
+  const { shown: dated, hidden } = filterByPeriod(claims, period, claim => claim.receivedDate);
+  // Work waiting (to inspect, to repair) counts every claim; the stages and money follow the chosen dates.
+  const backlog = (status: DamageClaimStatus) => claims.filter(claim => damageClaimStatus(claim) === status).length;
+  const count = (status: DamageClaimStatus) => dated.filter(claim => damageClaimStatus(claim) === status).length;
   const openCount = count('received') + count('inspected') + count('settled');
-  const settled = claims.filter(claim => claim.resolution);
+  const settled = claims.filter(claim => claim.resolution && inPeriod(claim.resolution.date, period));
   const companyCost = settled.reduce((sum, claim) => sum + damageClaimCost(claim), 0);
   const billed = settled.reduce((sum, claim) => sum + (claim.resolution?.charge ?? 0), 0);
   const unpaid = settled.reduce((sum, claim) => sum + damageChargeDue(data, claim), 0);
 
   const needle = query.trim().toLowerCase();
-  const shown = claims.filter(claim => {
+  const shown = dated.filter(claim => {
     const status = damageClaimStatus(claim);
     if (tab === 'open' && !['received', 'inspected', 'settled'].includes(status)) return false;
     if (tab === 'done' && status !== 'returned' && status !== 'closed') return false;
@@ -586,9 +591,9 @@ export function DamageClaimsView() {
 
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {[
-        { label: 'To inspect', value: String(count('received')), detail: 'Waiting for a fault decision' },
-        { label: 'To repair', value: String(count('inspected')), detail: 'Inspected, damage not assessed' },
-        { label: 'Repair cost to company', value: formatPKR(companyCost), detail: plural(settled.length, 'settled claim') },
+        { label: 'To inspect', value: String(backlog('received')), detail: 'Waiting for a fault decision' },
+        { label: 'To repair', value: String(backlog('inspected')), detail: 'Inspected, damage not assessed' },
+        { label: 'Repair cost to company', value: formatPKR(companyCost), detail: plural(settled.length, 'claim') + ' settled · ' + periodLabel(period) },
         { label: 'Damage invoices', value: formatPKR(billed), detail: unpaid > 0 ? formatPKR(unpaid) + ' unpaid' : 'All paid' },
       ].map(stat => <Card key={stat.label} className="p-4">
         <p className="text-[12.5px] font-medium text-fg-2">{stat.label}</p>
@@ -601,15 +606,16 @@ export function DamageClaimsView() {
       <PageTabs label="Claim stage" active={tab} onChange={id => setTab(id as Tab)} tabs={[
         { id: 'open', label: 'Open', count: openCount }, { id: 'received', label: 'To inspect', count: count('received') },
         { id: 'inspected', label: 'To repair', count: count('inspected') }, { id: 'settled', label: 'To send back', count: count('settled') },
-        { id: 'done', label: 'Done', count: count('returned') + count('closed') }, { id: 'all', label: 'All', count: claims.length },
+        { id: 'done', label: 'Done', count: count('returned') + count('closed') }, { id: 'all', label: 'All', count: dated.length },
       ]} />
-      <div className="w-full sm:ml-auto sm:w-72">
+      <ListTools period={period} onPeriod={setPeriod} label="Claim dates">
         <RegisterSearch label="Search damage claims" placeholder="Claim, invoice, customer or fault" value={query} onChange={setQuery} />
-      </div>
+      </ListTools>
     </RegisterToolbar>
+    <PeriodNote period={period} hidden={hidden} noun="claim" onShowAll={() => setPeriod(null)} className="-mt-2" />
     <Card className="overflow-hidden">
       {!shown.length ? <EmptyState title={claims.length ? 'No claims here' : 'No damage claims yet'}
-        description={claims.length ? 'Try another stage or search.' : 'Sales returns held for inspection appear here. A fan or motor sent in for repair is received here too.'}
+        description={claims.length ? 'Try another stage, dates or search.' : 'Sales returns held for inspection appear here. A fan or motor sent in for repair is received here too.'}
         actionLabel={claims.length ? undefined : 'Receive damaged goods'} onAction={claims.length ? undefined : () => setReceiving(true)} />
         : <ul className="divide-y divide-line">
           {shown.map(claim => {

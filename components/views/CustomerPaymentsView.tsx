@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Banknote, FileText, Pencil, Plus, Receipt, Users } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PeriodButton, PeriodNote, filterByPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { ReversePostingButton } from './ReversePostingButton';
@@ -226,10 +227,11 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
 export function CustomerPaymentsView() {
   const { data } = useErp();
   const [form, setForm] = useState<{ edit?: CustomerReceipt } | null>(null);
-  const payments = [...data.customerReceipts].sort((a, b) => b.date.localeCompare(a.date));
+  const [period, setPeriod] = useListPeriod('customer_payments');
+  const { shown: payments, hidden } = filterByPeriod([...data.customerReceipts].sort((a, b) => b.date.localeCompare(a.date)), period, payment => payment.date);
   const customers = new Map(data.dealers.map(dealer => [dealer.id, dealer.name]));
   const tiles = [
-    { label: 'Payments recorded', value: formatQty(payments.length), icon: Receipt },
+    { label: 'Payments recorded · ' + periodLabel(period), value: formatQty(payments.length), icon: Receipt },
     { label: 'Total received', value: formatPKR(payments.reduce((sum, payment) => sum + (payment.reversal ? 0 : payment.amount), 0)), icon: Banknote },
     { label: 'Customers who paid', value: formatQty(new Set(payments.map(payment => payment.dealerId)).size), icon: Users },
   ];
@@ -247,7 +249,11 @@ export function CustomerPaymentsView() {
     </section>
     <CustomerRefunds />
     <Card className="overflow-hidden">
-      <h2 className="border-b border-[var(--erp-card-border)] px-4 py-3 text-base font-semibold">Payments received</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--erp-card-border)] px-4 py-3">
+        <h2 className="text-base font-semibold">Payments received</h2>
+        <PeriodButton period={period} onChange={setPeriod} label="Payment dates" />
+      </div>
+      <PeriodNote period={period} hidden={hidden} noun="payment" onShowAll={() => setPeriod(null)} className="px-4 pt-3" />
       {payments.length ? <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px]">
           <thead className="border-b border-[var(--erp-card-border)] bg-surface-2 text-fg-3 dark:bg-surface dark:text-fg-3">
@@ -272,7 +278,7 @@ export function CustomerPaymentsView() {
             </tr>)}
           </tbody>
         </table>
-      </div> : <EmptyState title="No payments recorded yet" description="Recorded customer payments will appear here." />}
+      </div> : <EmptyState title={hidden ? 'No payments in these dates' : 'No payments recorded yet'} description={hidden ? 'Choose other dates to see earlier payments.' : 'Recorded customer payments will appear here.'} />}
     </Card>
     {form && <CustomerPaymentForm edit={form.edit} onClose={() => setForm(null)} />}
   </div>;

@@ -4,6 +4,7 @@ import { EditRegisterButton } from './EditRegisterButton';
 
 import { useState, type FormEvent } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } from '@/components/ui/icons';
+import { PeriodButton, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown, fieldControlClass } from '@/components/ui/SearchableDropdown';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
@@ -61,7 +62,9 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
   const hasPreview = item && validQuantity && !quantityError;
   const query = search.trim().toLowerCase();
   const history = data.stockMovements.filter(move => ['scrap_adjustment', 'quality_hold', 'quality_release'].includes(move.sourceType));
-  const matches = history.filter(move => {
+  const [period, setPeriod] = useListPeriod('stock_adjustments');
+  const { shown: datedHistory, hidden: hiddenHistory } = filterByPeriod(history, period, move => move.date);
+  const matches = datedHistory.filter(move => {
     const adjustedItem = items.get(move.itemId);
     return (filter === 'all' || move.direction === filter) &&
       [move.sourceRef, move.date, adjustedItem?.name, adjustedItem?.sku, move.notes].join(' ').toLowerCase().includes(query);
@@ -170,7 +173,8 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
             <h2 className="text-base font-semibold">Adjustment history</h2>
             <p className={cn(muted, 'mt-1')}>Open a posted entry to see its reason{canViewCost ? ' and average cost at posting' : ''}.</p>
           </div>
-          {history.length > 0 && <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+          {history.length > 0 && <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_10rem]">
+            <PeriodButton period={period} onChange={value => { setPeriod(value); setVisibleCount(historyPageSize); }} label="Adjustment dates" className="[&>button]:h-auto [&>button]:min-h-full" />
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
               <input type="search" aria-label="Search adjustments" placeholder="Search item, reference, or reason"
@@ -179,11 +183,12 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
             <SearchableDropdown aria-label="Filter adjustments" value={filter} onChange={value => { setFilter(value); setVisibleCount(historyPageSize); }}
               options={[{ value: 'all', label: 'All adjustments' }, { value: 'in', label: 'Increases' }, { value: 'out', label: 'Reductions' }]} />
           </div>}
+          <PeriodNote period={period} hidden={hiddenHistory} noun="adjustment" onShowAll={() => setPeriod(null)} />
         </div>
         <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit stock adjustment" choices={matches.map(move => ({ collection: 'stockMovements', id: move.id, label: move.sourceRef, detail: items.get(move.itemId)?.name }))} />
         {matches.length === 0 ? <EmptyState
           title={history.length ? 'No matching adjustments' : 'No adjustments posted yet'}
-          description={history.length ? 'Try a different search or adjustment type.' : 'Posted stock corrections will appear here.'} /> :
+          description={history.length ? 'Try other dates, a different search or adjustment type.' : 'Posted stock corrections will appear here.'} /> :
           <ul className="divide-y divide-[var(--erp-card-border)]">
             {matches.slice(0, visibleCount).map(move => {
               const adjustedItem = items.get(move.itemId);

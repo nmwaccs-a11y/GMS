@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Banknote, ChevronRight, Users, WhatsApp } from '@/components/ui/icons';
 import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { ListTools, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
 import { CollectionDetail } from './CollectionDetail';
 import { useErp } from '@/lib/erp-store';
@@ -45,7 +46,9 @@ export function CollectionsView() {
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<{ id: string; whatsapp: boolean } | null>(null);
   const [payment, setPayment] = useState<{ customerId: string; invoiceNumber: string; amount?: number } | 'new' | null>(null);
-  const rows = pendingCollections(data, today);
+  // Collections open on all dates, so money owed from earlier months is never hidden; dates narrow it to invoices of a period.
+  const [period, setPeriod] = useListPeriod('collections', 'all');
+  const { shown: rows, hidden } = filterByPeriod(pendingCollections(data, today), period, row => row.date);
   const summary = collectionSummary(rows);
   const dealers = new Map(data.dealers.map(dealer => [dealer.id, dealer]));
   const query = search.trim().toLowerCase();
@@ -99,8 +102,11 @@ export function CollectionsView() {
         { id: 'due_soon', label: 'Due in ' + DUE_SOON_DAYS + ' days', count: count('due_soon') },
         { id: 'upcoming', label: 'Later', count: count('upcoming') },
       ]} />
-      <RegisterSearch label="Search collections" placeholder="Search customer, city or invoice" value={search} onChange={setSearch} />
+      <ListTools period={period} onPeriod={setPeriod} label="Invoice dates">
+        <RegisterSearch label="Search collections" placeholder="Search customer, city or invoice" value={search} onChange={setSearch} />
+      </ListTools>
     </RegisterToolbar>
+    <PeriodNote period={period} hidden={hidden} noun="unpaid invoice" onShowAll={() => setPeriod(null)} className="-mt-2" />
 
     {groups.length ? <div className="space-y-4">
       {groups.map(group => {

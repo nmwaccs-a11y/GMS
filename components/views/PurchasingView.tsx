@@ -5,8 +5,9 @@ import { PartyRegister } from './PartyRegister';
 import { EditRegisterButton, type EditChoice } from './EditRegisterButton';
 
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { CalendarDays, ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Truck } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Truck } from '@/components/ui/icons';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { ListTools, PeriodNote, inPeriod, setListPeriod, thisMonth, useListPeriod } from '@/components/ui/PeriodFilter';
 import { ProcurementForm, type PurchaseFormState } from '@/components/views/ProcurementForm';
 import { PurchaseDeliveryEntry } from '@/components/views/PurchaseDeliveryEntry';
 import { PurchasePrintPreview } from '@/components/views/PurchasePrintPreview';
@@ -17,7 +18,7 @@ import { ReversePostingButton } from './ReversePostingButton';
 import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
-import { factoryDate, orderProgress, receiptAmount, receiptInvoice, receiptReturns, shiftDate } from '@/lib/procurement';
+import { factoryDate, orderProgress, receiptAmount, receiptInvoice, receiptReturns } from '@/lib/procurement';
 import { goodsReceiptDocument, purchaseInvoiceDocument, purchaseMoney as money, purchaseOrderDocument, purchaseReturnDocument, type PurchaseDocument } from '@/lib/print-purchase';
 import type { BaseUnit, GoodsReceipt, PurchaseInvoice } from '@/lib/erp-types';
 import { groupReturnNotes } from '@/lib/return-notes';
@@ -31,7 +32,6 @@ const tabs = [
 ] as const;
 
 type PurchaseTab = (typeof tabs)[number]['id'];
-type DateFilter = 'all' | 'week' | 'month' | 'custom';
 
 function PurchaseTable({ headers, rows, empty, editLabel }: {
   headers: string[]; rows: { id: string; cells: ReactNode[]; editChoices?: EditChoice[] }[]; empty: string; editLabel?: string;
@@ -62,10 +62,6 @@ export function PurchasingView() {
   const today = factoryDate();
   const [form, setForm] = useState<PurchaseFormState | null>(null);
   const [searchState, setSearchState] = useState({ page: '', value: '' });
-  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
-  const [dateDialog, setDateDialog] = useState(false);
-  const [range, setRange] = useState({ from: shiftDate(today, -6), to: today });
-  const [dateError, setDateError] = useState('');
   const [actionError, setActionError] = useState('');
   const [preview, setPreview] = useState<PurchaseDocument | null>(null);
   const [invoiceEntry, setInvoiceEntry] = useState(false);
@@ -73,6 +69,13 @@ export function PurchasingView() {
   const [deliveryEdit, setDeliveryEdit] = useState<{ mode: 'receipt'; edit: GoodsReceipt } | { mode: 'invoice'; edit: PurchaseInvoice } | null>(null);
 
   const tab = tabs.find(entry => entry.id === route.subpage)?.id ?? 'purchase_orders';
+  const [period, setPeriod] = useListPeriod('purchasing:' + tab);
+  const outside = { count: 0 };
+  const dated = <T,>(rows: T[], date: (row: T) => string | undefined, keep?: (row: T) => boolean) => {
+    const shown = rows.filter(row => keep?.(row) || inPeriod(date(row), period));
+    outside.count = rows.length - shown.length;
+    return shown;
+  };
   const search = searchState.page === route.subpage ? searchState.value : route.selectedId ?? '';
   const query = search.trim().toLowerCase();
   const items = useMemo(() => new Map(data.items.map(item => [item.id, item])), [data.items]);
@@ -101,7 +104,7 @@ export function PurchasingView() {
     const metrics = [
       { label: 'Open orders', value: formatQty(orders.filter(entry => entry.progress.remaining > 0).length), note: 'Orders with material still due', icon: ClipboardList, action: () => link('purchase_orders', 'open') },
       { label: 'Pending invoices', value: formatQty(receipts.filter(needsInvoice).length), note: 'Receipts awaiting a supplier invoice', icon: FileText, action: () => link('goods_receipts', 'pending_invoice') },
-      { label: 'RM received this month', value: monthlyUnits || '0', note: formatQty(monthlyReceipts.length) + (monthlyReceipts.length === 1 ? ' receipt' : ' receipts'), icon: Truck, action: () => { setDateFilter('month'); link('supplier_materials'); } },
+      { label: 'RM received this month', value: monthlyUnits || '0', note: formatQty(monthlyReceipts.length) + (monthlyReceipts.length === 1 ? ' receipt' : ' receipts'), icon: Truck, action: () => { setListPeriod('purchasing:supplier_materials', thisMonth()); link('supplier_materials'); } },
       { label: 'Purchase returns', value: formatQty(returnNotes.length), note: 'Returns posted to suppliers', icon: RotateCcw, action: () => link('debit_notes') },
     ];
     return <section aria-label="Purchasing summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -113,7 +116,7 @@ export function PurchasingView() {
         </button>
       </Card>)}
     </section>;
-  }, [items, link, needsInvoice, orders, receipts, returnNotes.length, setDateFilter, today]);
+  }, [items, link, needsInvoice, orders, receipts, returnNotes.length, today]);
 
   function documentActions(reference: string, documentName: string, onEdit: () => void, getDocument: () => PurchaseDocument) {
     const iconMotion = 'motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110 motion-safe:group-active:scale-95';
@@ -161,8 +164,9 @@ export function PurchasingView() {
 
   let content: ReactNode;
   if (tab === 'purchase_orders') {
-    const shown = orders.filter(({ order, progress }) => matching(order.poNumber, suppliers.get(order.supplierId), items.get(order.itemId)?.name) &&
-      (route.filter !== 'open' || progress.remaining > 0));
+    // Orders with material still due always show, whatever the dates, so nothing open is lost.
+    const shown = dated(orders.filter(({ order, progress }) => matching(order.poNumber, suppliers.get(order.supplierId), items.get(order.itemId)?.name) &&
+      (route.filter !== 'open' || progress.remaining > 0)), entry => entry.order.date, entry => entry.progress.remaining > 0);
     content = <div className="space-y-3">
       {route.filter === 'open' && <button type="button" onClick={() => link('purchase_orders')} className={secondaryBtnClass}>Show all orders</button>}
       {shown.length ? <div className={orderGridClass}>
@@ -190,7 +194,7 @@ export function PurchasingView() {
     content = <div className="space-y-3">
       {route.filter === 'pending_invoice' && <button type="button" onClick={() => link('goods_receipts')} className={secondaryBtnClass}>Show all receipts</button>}
       <PurchaseTable headers={['Receipt / PO', 'Supplier and material', 'Date', 'Received', 'Value', 'Invoice', 'Actions']} empty="No matching inward receipts"
-        rows={visibleReceipts.filter(entry => route.filter !== 'pending_invoice' || needsInvoice(entry)).map(receipt => {
+        rows={dated(visibleReceipts.filter(entry => route.filter !== 'pending_invoice' || needsInvoice(entry)), receipt => receipt.date, needsInvoice).map(receipt => {
           const invoice = receiptInvoice(data, receipt);
           const item = items.get(receipt.itemId);
           return { id: receipt.id, cells: [
@@ -212,7 +216,7 @@ export function PurchasingView() {
     </div>;
   } else if (tab === 'purchase_invoices') {
     content = <PurchaseTable headers={['Invoice', 'Supplier', 'PO / receipt', 'Date', 'Total', 'Return credits', 'Balance', 'Actions', 'Reversal']} empty="No matching supplier invoices"
-      rows={data.purchaseInvoices.filter(invoice => matching(invoice.invoiceNumber, invoice.supplierReference, invoice.poNumber, (invoice.receiptNumbers ?? [invoice.grnNumber]).join(' '), suppliers.get(invoice.supplierId))).map(invoice => {
+      rows={dated(data.purchaseInvoices.filter(invoice => matching(invoice.invoiceNumber, invoice.supplierReference, invoice.poNumber, (invoice.receiptNumbers ?? [invoice.grnNumber]).join(' '), suppliers.get(invoice.supplierId))), invoice => invoice.date, invoice => supplierInvoiceBalance(data, invoice) > 0).map(invoice => {
         const invoiceReceipts = (invoice.receiptNumbers ?? [invoice.grnNumber]).flatMap(number => {
           const receipt = receiptForInvoice(number);
           return receipt ? [{ receipt, item: items.get(receipt.itemId) }] : [];
@@ -231,7 +235,7 @@ export function PurchasingView() {
       })} />;
   } else if (tab === 'debit_notes') {
     content = <PurchaseTable headers={['Return ID', 'Receipt / PO', 'Supplier and material', 'Date', 'Returned', 'Credit', 'Reason', 'Actions', 'Reversal']} empty="No matching purchase returns"
-      rows={returnNotes.flatMap(note => {
+      rows={dated(returnNotes, note => note[0]?.date).flatMap(note => {
         const rows = note.flatMap(entry => {
           const receipt = receipts.find(record => record.id === entry.receiptId);
           return receipt || entry.manual ? [{ entry, receipt, invoice: data.purchaseInvoices.find(invoice => invoice.id === entry.invoiceId),
@@ -255,19 +259,8 @@ export function PurchasingView() {
         ] }];
       })} />;
   } else {
-    const from = dateFilter === 'week' ? shiftDate(today, -6) : dateFilter === 'month' ? today.slice(0, 7) + '-01' : range.from;
-    const to = dateFilter === 'custom' ? range.to : today;
-    const history = visibleReceipts.filter(receipt => items.get(receipt.itemId)?.role === 'raw_material' &&
-      (dateFilter === 'all' || (receipt.date >= from && receipt.date <= to)));
+    const history = dated(visibleReceipts.filter(receipt => items.get(receipt.itemId)?.role === 'raw_material'), receipt => receipt.date);
     content = <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <PageTabs active={dateFilter} tabs={[{ id: 'all', label: 'All dates' }, { id: 'week', label: 'Last 7 days' }, { id: 'month', label: 'This month' }, { id: 'custom', label: 'Custom dates' }]}
-          onChange={value => {
-            if (value === 'custom') { setDateError(''); setDateDialog(true); }
-            else setDateFilter(value as DateFilter);
-          }} />
-        {dateFilter !== 'all' && <span className="text-sm text-fg-3 dark:text-fg-3">{from} to {to}</span>}
-      </div>
       <p className="text-sm">{history.length} {history.length === 1 ? 'delivery' : 'deliveries'} · <strong>{money(history.reduce((sum, receipt) => sum + receiptAmount(receipt), 0))}</strong> received value</p>
       <PurchaseTable headers={['Date', 'Supplier', 'Material', 'Receipt', 'Purchase order', 'Quantity', 'Received value']} empty="No materials received in this date range"
         rows={history.map(receipt => ({ id: receipt.id, cells: [receipt.date, suppliers.get(receipt.supplierId), items.get(receipt.itemId)?.name,
@@ -300,9 +293,13 @@ export function PurchasingView() {
       {summary}
       <RegisterToolbar label="Purchasing filters">
         <PageTabs label="Purchasing views" tabs={[...tabs]} active={tab} onChange={value => link(value as PurchaseTab)} />
-        <RegisterSearch label="Search purchase documents" placeholder="Search number, supplier, or material" value={search}
-          onChange={value => setSearchState({ page: route.subpage, value })} />
+        <ListTools period={period} onPeriod={setPeriod} label="Purchasing dates">
+          <RegisterSearch label="Search purchase documents" placeholder="Search number, supplier, or material" value={search}
+            onChange={value => setSearchState({ page: route.subpage, value })} />
+        </ListTools>
       </RegisterToolbar>
+      {/* Open orders, receipts awaiting an invoice and unpaid invoices stay listed whatever the dates. */}
+      <PeriodNote period={period} hidden={outside.count} noun="entry" onShowAll={() => setPeriod(null)} className="-mt-2" />
       {actionError && <p role="alert" className="text-sm text-[var(--erp-danger)]">{actionError}</p>}
       {content}
       {deliveryEdit && <PurchaseDeliveryEntry key={deliveryEdit.edit.id} {...deliveryEdit} onClose={() => setDeliveryEdit(null)} />}
@@ -313,23 +310,6 @@ export function PurchasingView() {
       }} />}
       {form && <ProcurementForm form={form} onClose={() => setForm(null)} onPreview={setPreview} />}
       {printPreview}
-      <Modal open={dateDialog} onClose={() => setDateDialog(false)} title="Choose a date range">
-        <form className="space-y-4" onSubmit={event => {
-          event.preventDefault();
-          const fields = new FormData(event.currentTarget);
-          const from = String(fields.get('from'));
-          const to = String(fields.get('to'));
-          if (from > to) { setDateError('The end date must be on or after the start date.'); return; }
-          setRange({ from, to }); setDateFilter('custom'); setDateDialog(false);
-        }}>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1"><span>From</span><input name="from" type="date" defaultValue={range.from} required className={inputClass} /></label>
-            <label className="block space-y-1"><span>To</span><input name="to" type="date" defaultValue={range.to} required className={inputClass} /></label>
-          </div>
-          {dateError && <p role="alert" className="text-sm text-[var(--erp-danger)]">{dateError}</p>}
-          <div className="flex justify-end"><button type="submit" className={primaryBtnClass}><CalendarDays className="size-4" /> Apply dates</button></div>
-        </form>
-      </Modal>
     </div>
   );
 }

@@ -28,7 +28,6 @@ import { postCustomerRefund, postCustomerPayment, type CustomerPaymentInput } fr
 import { monthRange, type DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
-import { periodContaining } from './erp-periods';
 import { cancelDamageClaim, claimHeldReturns, inspectDamageClaim, receiveDamageClaim, returnDamageClaim, settleDamageClaim, type DamageClaimInput, type InspectionInput, type SettlementInput as DamageSettlementInput } from './damage-claims';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
@@ -48,7 +47,6 @@ import type {
   EarningMethod,
   NavSectionId,
   PaymentSchedule,
-  PeriodId,
   ProductCategory,
   ProductionRun,
   ProductionStatus,
@@ -94,8 +92,6 @@ interface ErpContextValue {
   navigate: (section: NavSectionId, subpage: SubPageId, opts?: { selectedId?: string; filter?: string }) => void;
   role: UserRole;
   setRole: (role: UserRole) => void;
-  period: PeriodId;
-  setPeriod: (period: PeriodId) => void;
   dashboardRange: DashboardRange;
   setDashboardRange: (range: DashboardRange) => void;
   darkMode: boolean;
@@ -265,7 +261,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   // A signed-in staff member always works as the role the owner gave them; the switcher is demo-only.
   const role = auth.profile?.role ?? demoRole;
   const setRole = useCallback((next: UserRole) => { if (!auth.enabled) setDemoRole(next); }, [auth.enabled]);
-  const [period, setPeriod] = useState<PeriodId>(() => periodContaining(factoryDate()));
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>(() => monthRange(factoryDate().slice(0, 7)));
   const [darkMode, setDarkMode] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
@@ -1216,8 +1211,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         navigate,
         role,
         setRole,
-        period,
-        setPeriod,
         dashboardRange,
         setDashboardRange,
         darkMode,

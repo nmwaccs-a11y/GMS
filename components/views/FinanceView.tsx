@@ -5,7 +5,6 @@ import { AccountsView } from './FinanceRegisters';
 import { MoneyEntriesView } from './MoneyEntriesView';
 import { EditRegisterButton } from './EditRegisterButton';
 
-import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, Lock } from '@/components/ui/icons';
@@ -14,8 +13,8 @@ import { REPAIR_INCOME_CODE, financialAccountType, journalProfit, postedProfitAn
 import { agedBalances, partyActivity, partyReconciliation, partyStatement } from '@/lib/party-ledger';
 import { ReversePostingButton } from './ReversePostingButton';
 import { SupplierPaymentForm } from './SupplierPaymentForm';
-import { recordsInPeriod, REPORT_PERIODS } from '@/lib/erp-periods';
-import type { PeriodId } from '@/lib/erp-types';
+import { PeriodButton, PeriodNote, filterByPeriod, inPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
+import { factoryDate } from '@/lib/procurement';
 import {
   formatPKR,
   formatQty,
@@ -38,8 +37,6 @@ export function FinanceView() {
     route,
     navigate,
     role,
-    period,
-    setPeriod,
     markPnlReviewed,
   } = useErp();
 
@@ -48,7 +45,13 @@ export function FinanceView() {
   const [agingTab, setAgingTab] = useState<'ar' | 'ap'>('ar');
 
   const accountTypes = new Map(data.accounts.map(account => [account.code, account.type]));
-  const reportRange = REPORT_PERIODS[period];
+  // Reports open on the current month; any year, month, day or range can be chosen, or all dates up to today.
+  const [period, setPeriod] = useListPeriod('finance_reports');
+  const today = factoryDate();
+  const reportRange = useMemo(() => period ?? { start: '0001-01-01', end: today }, [period, today]);
+  const [voucherPeriod, setVoucherPeriod] = useListPeriod('finance:payments');
+  const [ledgerPeriod, setLedgerPeriod] = useListPeriod('finance:general_ledger');
+  const periodButton = <PeriodButton period={period} onChange={setPeriod} label="Report dates" className="[&>button]:h-9 [&>button]:min-h-9" />;
   const pnl = useMemo(() => postedProfitAndLoss(data, reportRange.start, reportRange.end), [data, reportRange]);
   const [statementId, setStatementId] = useState('');
   const [agingDate, setAgingDate] = useState('');
@@ -60,7 +63,8 @@ export function FinanceView() {
 
   if (route.subpage === 'payments') {
     const unpaidTheka = data.accounts.find(account => account.code === '2110')?.balance ?? 0;
-    const thekaVouchers = data.payments.filter(payment => payment.payeeType === 'thursday_theka');
+    const { shown: vouchers, hidden: hiddenVouchers } = filterByPeriod(data.payments, voucherPeriod, payment => payment.date);
+    const thekaVouchers = vouchers.filter(payment => payment.payeeType === 'thursday_theka');
     const paidTheka = thekaVouchers.reduce((sum, payment) => sum + payment.amount, 0);
     const unreconciledCount = thekaVouchers.filter(payment => !payment.reconciled).length;
 
@@ -69,7 +73,8 @@ export function FinanceView() {
         <PageHeader
           title="Payments"
           subtitle="Check which supplier and payroll payments have been recorded."
-          actions={
+          actions={<>
+            <PeriodButton period={voucherPeriod} onChange={setVoucherPeriod} label="Payment dates" className="[&>button]:h-9 [&>button]:min-h-9" />
             <button
               type="button"
               onClick={() => navigate('hr_payroll', 'thursday_theka')}
@@ -77,8 +82,9 @@ export function FinanceView() {
             >
               Open Thursday Theka Desk
             </button>
-          }
+          </>}
         />
+        <PeriodNote period={voucherPeriod} hidden={hiddenVouchers} noun="payment voucher" onShowAll={() => setVoucherPeriod(null)} className="-mt-3" />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
           <Card className="p-4">
@@ -89,7 +95,7 @@ export function FinanceView() {
             <div className="text-[11px] text-fg-4 mt-0.5">Account 2110 · Pending Cash/Bank Payout</div>
           </Card>
           <Card className="p-4">
-            <div className="text-xs text-fg-3">Thursday Theka Payouts Recorded</div>
+            <div className="text-xs text-fg-3">Thursday Theka Payouts · {periodLabel(voucherPeriod)}</div>
             <div className="text-xl font-semibold text-[var(--erp-success)] mt-1 tabular-nums">
               {perms.canViewPayrollTotals ? formatPKR(paidTheka) : 'Restricted'}
             </div>
@@ -98,7 +104,7 @@ export function FinanceView() {
           <Card className="p-4">
             <div className="text-xs text-fg-3">Total Payment Vouchers</div>
             <div className="text-xl font-semibold text-fg dark:text-white mt-1 tabular-nums">
-              {data.payments.length}
+              {vouchers.length}
             </div>
             <div className="text-[11px] text-fg-4 mt-0.5">Suppliers + Thursday Theka crews</div>
           </Card>
@@ -106,7 +112,7 @@ export function FinanceView() {
 
         {perms.canViewAccountsCogs && <SupplierPaymentForm />}
         <Card className="overflow-hidden">
-          <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit payment voucher" choices={data.payments.map(payment => ({ collection: 'payments', id: payment.id, label: payment.voucherNo, detail: payment.payeeName + " · " + payment.linkedRef }))} />
+          <EditRegisterButton className="border-b border-[var(--erp-card-border)] px-4 py-2.5" label="Edit payment voucher" choices={vouchers.map(payment => ({ collection: 'payments', id: payment.id, label: payment.voucherNo, detail: payment.payeeName + " · " + payment.linkedRef }))} />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px] tabular-nums">
               <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
@@ -120,7 +126,8 @@ export function FinanceView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line dark:divide-line">
-                {data.payments.map((pv) => (
+                {!vouchers.length && <tr><td colSpan={6} className="px-5 py-8 text-center text-fg-3">No payment vouchers in {periodLabel(voucherPeriod)}.</td></tr>}
+                {vouchers.map((pv) => (
                   <tr key={pv.id}>
                     <td className="py-3 px-5">
                       <div className="font-mono text-xs font-semibold">{pv.voucherNo}</div>
@@ -159,14 +166,18 @@ export function FinanceView() {
   // SUBPAGE: GENERAL LEDGER
   // =========================================================================
   if (route.subpage === 'general_ledger') {
+    const ledgerEntries = data.journalEntries.filter(entry => inPeriod(entry.date, ledgerPeriod));
     return (
       <div className="space-y-5">
         <PageHeader
           title="General ledger"
           subtitle="See accounting entries created by purchases, production, payroll, and sales."
+          actions={<PeriodButton period={ledgerPeriod} onChange={setLedgerPeriod} label="Entry dates" className="[&>button]:h-9 [&>button]:min-h-9" />}
         />
+        <PeriodNote period={ledgerPeriod} hidden={data.journalEntries.length - ledgerEntries.length} noun="journal entry" onShowAll={() => setLedgerPeriod(null)} className="-mt-3" />
         <div className="space-y-3">
-          {data.journalEntries.map((je) => (
+          {!ledgerEntries.length && <Card className="p-8 text-center text-[13px] text-fg-3">No journal entries in {periodLabel(ledgerPeriod)}.</Card>}
+          {ledgerEntries.map((je) => (
             <Card key={je.id} className="overflow-hidden">
               <div className="px-5 py-3 bg-surface-2 dark:bg-surface border-b border-line dark:border-line flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2.5">
@@ -224,7 +235,7 @@ export function FinanceView() {
         <PageHeader
           title="Stock value"
           subtitle={'Inventory as of ' + reportRange.end}
-          actions={<SearchableDropdown aria-label="Report period" value={period} options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))} onChange={value => setPeriod(value as PeriodId)} />}
+          actions={periodButton}
         />
         <Card className="overflow-hidden">
           <h2 className="px-4 py-3 font-semibold">Stock and general ledger as of {reportRange.end}</h2>
@@ -291,9 +302,7 @@ export function FinanceView() {
           subtitle={`Posted invoice costs and production cost entries from ${reportRange.start} to ${reportRange.end}.`}
           actions={
             <>
-            <SearchableDropdown aria-label="Report period" value={period}
-              options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))}
-              onChange={value => setPeriod(value as PeriodId)} />
+            {periodButton}
             <button
               type="button"
               onClick={() => navigate('reports', 'profit_loss')}
@@ -336,7 +345,7 @@ export function FinanceView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line dark:divide-line">
-                {recordsInPeriod(data.journalEntries, period).flatMap(entry => {
+                {data.journalEntries.filter(entry => inPeriod(entry.date, period)).flatMap(entry => {
                   const amounts = journalProfit(entry, accountTypes);
                   const net = amounts.sales / 100;
                   const cogs = amounts.cogs / 100;
@@ -372,8 +381,7 @@ export function FinanceView() {
       <PageHeader title="Customer & supplier aging" subtitle={'Balances as of ' + asOf} actions={<>
         <label className="flex items-center gap-2"><span className="shrink-0">As of</span><input type="date" className={inputClass}
           value={asOf} onChange={event => setAgingDate(event.target.value)} /></label>
-        <SearchableDropdown aria-label="Report period" value={period} options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))}
-          onChange={value => { setPeriod(value as PeriodId); setAgingDate(''); }} />
+        <PeriodButton period={period} onChange={value => { setPeriod(value); setAgingDate(''); }} label="Report dates" className="[&>button]:h-9 [&>button]:min-h-9" />
       </>} />
       <PageTabs label="Party ledger type" active={agingTab} onChange={id => { setAgingTab(id as 'ar' | 'ap'); setStatementId(''); }}
         tabs={[{ id: 'ar', label: 'Customers' }, { id: 'ap', label: 'Suppliers' }]} />
@@ -496,7 +504,7 @@ export function FinanceView() {
 
   const drillCategory = pnlRows.find((row) => row.id === drillRowId)?.drill;
   const drilledJournals = drillCategory
-    ? recordsInPeriod(data.journalEntries, period).filter(entry => entry.lines.some(line => {
+    ? data.journalEntries.filter(entry => inPeriod(entry.date, period)).filter(entry => entry.lines.some(line => {
       const type = financialAccountType(accountTypes, line.accountCode);
       return drillCategory === 'sales' ? type === 'Revenue' && line.accountCode !== REPAIR_INCOME_CODE : drillCategory === 'repair' ? line.accountCode === REPAIR_INCOME_CODE
         : drillCategory === 'cogs' ? type === 'COGS' : type === 'Expense';
@@ -510,9 +518,7 @@ export function FinanceView() {
         subtitle="See what the factory earned after the cost of the goods it sold and other expenses."
         actions={
           <>
-            <SearchableDropdown aria-label="Reporting period" className="w-fit max-w-full" placeholder="Choose a reporting period" value={period}
-              onChange={value => setPeriod(value as PeriodId)}
-              options={Object.entries(REPORT_PERIODS).map(([value, option]) => ({ value, label: option.label }))} />
+            {periodButton}
             <button
               type="button"
               onClick={() => {

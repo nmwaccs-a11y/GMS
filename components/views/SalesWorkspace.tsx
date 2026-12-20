@@ -6,7 +6,7 @@ import { IconAction } from '@/components/ui/IconAction';
 import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Trash2, Truck } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { OrderCard, orderGridClass } from '@/components/ui/OrderCard';
-import { ProcurementDate } from './ProcurementControls';
+import { ListTools, PeriodNote, filterByPeriod, periodLabel, setListPeriod, thisMonth, useListPeriod } from '@/components/ui/PeriodFilter';
 import { ReversePostingButton } from './ReversePostingButton';
 import { SalesEntryForm, type SalesFormState } from './SalesEntryForm';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
@@ -14,7 +14,7 @@ import { DispatchNotesModal } from './DispatchNotesModal';
 import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
-import { factoryDate, shiftDate } from '@/lib/procurement';
+import { factoryDate } from '@/lib/procurement';
 import { customerDispatches, dispatchDate, invoiceBalance, invoiceOrderReferences, orderInvoiced, returnAmounts, salesAmount, salesOrderLines } from '@/lib/sales';
 import { purchaseMoney as money, type PurchaseDocument } from '@/lib/print-purchase';
 import { salesInvoiceDocument, salesOrderDocument, salesReturnDocument } from '@/lib/print-sales';
@@ -73,8 +73,8 @@ export function SalesWorkspace() {
   const [deleteError, setDeleteError] = useState('');
   const [invoiceFilter, setInvoiceFilter] = useState('all');
   const [searches, setSearches] = useState<Partial<Record<SalesTab, string>>>({});
-  const [range, setRange] = useState({ from: monthStart, to: today });
   const tab = tabs.find(entry => entry.id === route.subpage)?.id ?? 'sales_orders';
+  const [period, setPeriod] = useListPeriod('sales:' + tab);
   const search = searches[tab] ?? '';
   const query = search.trim().toLowerCase();
   const matches = (...values: (string | undefined)[]) => values.join(' ').toLowerCase().includes(query);
@@ -94,9 +94,11 @@ export function SalesWorkspace() {
 
   let content: ReactNode;
   if (tab === 'sales_orders') {
-    const matching = orders.filter(({ order, lines }) => matches(order.number, customer(order.dealerId), order.date, order.deliveryDate, ...lines.map(line => items.get(line.itemId)?.name)));
+    const searched = orders.filter(({ order, lines }) => matches(order.number, customer(order.dealerId), order.date, order.deliveryDate, ...lines.map(line => items.get(line.itemId)?.name)));
+    const { shown: matching, hidden } = filterByPeriod(searched, period, entry => entry.order.date);
     content = <section className="space-y-3">
       <h2 className="text-base font-semibold">Customer orders <span className="ml-1 text-sm font-normal text-fg-3 dark:text-fg-3">({matching.length})</span></h2>
+      <PeriodNote period={period} hidden={hidden} noun="order" onShowAll={() => setPeriod(null)} />
       {matching.length ? <div className={orderGridClass}>
       {matching.map(({ order, lines, quantity, invoiced }) => {
         const remaining = quantity - invoiced;
@@ -118,16 +120,17 @@ export function SalesWorkspace() {
       </div> : <Card><EmptyState title={query ? 'No matching sales orders' : 'No sales orders yet'} description={query ? 'Try a different search.' : 'Create a sales order to record what a customer requested.'} /></Card>}
     </section>;
   } else if (tab === 'sales_invoices') {
-    const matchingInvoices = data.salesInvoices.filter(invoice => {
+    const { shown: matchingInvoices, hidden } = filterByPeriod(data.salesInvoices.filter(invoice => {
       return (invoiceFilter === 'all' || invoice.status === invoiceFilter)
         && matches(invoice.invoiceNumber, customer(invoice.dealerId), invoice.date, ...invoiceOrderReferences(data, invoice), ...invoice.lines.map(line => items.get(line.itemId)?.name));
-    });
+    }), period, invoice => invoice.date);
     content = <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Invoice register <span className="ml-1 text-sm font-normal text-fg-3 dark:text-fg-3">({matchingInvoices.length})</span></h2>
         <PageTabs label="Invoice status filter" active={invoiceFilter} onChange={setInvoiceFilter}
           tabs={[{ id: 'all', label: 'All invoices' }, { id: 'draft', label: 'Drafts' }, { id: 'posted', label: 'Posted' }]} />
       </div>
+      <PeriodNote period={period} hidden={hidden} noun="invoice" onShowAll={() => setPeriod(null)} />
       <SalesTable headers={['Invoice number', 'Customer', 'Sales order', 'Invoice total', ...(canViewCost ? ['Cost of goods sold'] : []), 'Balance', 'Status', 'Actions']}
       empty="No matching sales invoices" rows={matchingInvoices.map(invoice => {
         const order = orders.find(entry => entry.order.id === invoice.salesOrderId)?.order;
@@ -159,9 +162,11 @@ export function SalesWorkspace() {
       })} />
     </section>;
   } else if (tab === 'sales_returns') {
+    const { shown: notes, hidden } = filterByPeriod(groupReturnNotes(data.salesReturns ?? []), period, note => note[0]?.date);
     content = <section className="space-y-3"><h2 className="text-base font-semibold">Return register</h2>
+      <PeriodNote period={period} hidden={hidden} noun="return" onShowAll={() => setPeriod(null)} />
       <SalesTable headers={['Return number', 'Original invoice', 'Customer', 'Product', 'Units returned', 'Customer credit', 'Reason', 'Actions']}
-      empty="No matching sales returns" rows={groupReturnNotes(data.salesReturns ?? []).flatMap(note => {
+      empty="No matching sales returns" rows={notes.flatMap(note => {
         const rows = note.flatMap(entry => {
           const invoice = entry.invoiceId ? invoices.get(entry.invoiceId) : undefined;
           const itemId = entry.manual?.itemId ?? invoice?.lines[entry.lineIndex ?? -1]?.itemId;
@@ -186,35 +191,22 @@ export function SalesWorkspace() {
         ] }];
       })} /></section>;
   } else {
-    const validDates = Boolean(range.from && range.to && range.from <= range.to);
-    const history = validDates ? customerDispatches(data, range.from, range.to)
-      .filter(entry => matches(customer(entry.customerId), dealers.get(entry.customerId)?.city)) : [];
+    const range = { from: period?.start ?? '0001-01-01', to: period?.end ?? today };
+    const history = customerDispatches(data, range.from, range.to)
+      .filter(entry => matches(customer(entry.customerId), dealers.get(entry.customerId)?.city));
     const net = history.reduce((sum, entry) => sum + entry.sent - entry.returned, 0);
     content = <div className="space-y-3">
       <Card className="space-y-4 p-4">
         <div>
-          <h2 className="font-semibold">Finished products sent to customers</h2>
-          <p className="text-sm text-fg-3 dark:text-fg-3">Dispatches and returns are counted on the dates they happened.</p>
+          <h2 className="font-semibold">Finished products sent to customers · {periodLabel(period)}</h2>
+          <p className="text-sm text-fg-3 dark:text-fg-3">Dispatches and returns are counted on the dates they happened. Change the dates with the date button above.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setRange({ from: monthStart, to: today })}>This month</button>
-          <button type="button" className={secondaryBtnClass} onClick={() => {
-            const lastDay = shiftDate(monthStart, -1);
-            setRange({ from: lastDay.slice(0, 7) + '-01', to: lastDay });
-          }}>Last month</button>
-          <button type="button" className={secondaryBtnClass} onClick={() => setRange({ from: shiftDate(today, -6), to: today })}>Last 7 days</button>
-        </div>
-        <div className="grid max-w-md grid-cols-2 gap-3">
-          <label className="space-y-1"><span>From</span><ProcurementDate value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} /></label>
-          <label className="space-y-1"><span>To</span><ProcurementDate value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} /></label>
-        </div>
-        {validDates ? <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4 dark:border-line">
+        <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4 dark:border-line">
           {[
             ['Customers served', history.filter(entry => entry.sent > 0).length], ['Units dispatched', history.reduce((sum, entry) => sum + entry.sent, 0)],
             ['Net units returned', history.reduce((sum, entry) => sum + entry.returned, 0)], ['Net units sent', net],
           ].map(([label, value]) => <div key={label}><dt className="text-fg-3 dark:text-fg-3">{label}</dt><dd className="text-lg font-semibold tabular-nums">{formatQty(Number(value))}</dd></div>)}
-        </dl> :
-          <p role="alert" className="text-sm text-[var(--erp-danger)]">Choose a start date on or before the end date.</p>}
+        </dl>
       </Card>
       <SalesTable headers={['Customer', 'Units sent', 'Net units returned', 'Net units', 'Sales invoices', 'Last dispatch']} empty="No finished goods activity in this date range"
         rows={history.map(entry => ({ id: entry.customerId, cells: [
@@ -247,7 +239,7 @@ export function SalesWorkspace() {
         { label: 'Finished goods dispatched this month', value: formatQty(monthlyFans) + ' units', note: 'Products that left the factory', icon: Truck, tab: 'finished_goods_to_customers' },
       ].map(({ label, value, note, icon: Icon, tab: target }) => <Card key={label} interactive>
         <button type="button" onClick={() => {
-          if (target === 'finished_goods_to_customers') setRange({ from: monthStart, to: today });
+          if (target === 'finished_goods_to_customers') setListPeriod('sales:' + target, thisMonth());
           link(target as SalesTab);
         }} className="flex h-full w-full flex-col items-start rounded-2xl p-3 text-left sm:p-4">
           <span className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4 shrink-0" aria-hidden="true" />{label}</span>
@@ -258,8 +250,10 @@ export function SalesWorkspace() {
     </section>
     <RegisterToolbar label="Sales filters">
       <PageTabs label="Sales views" tabs={[...tabs]} active={tab} onChange={value => link(value as SalesTab)} />
-      <RegisterSearch label="Search sales" placeholder="Search customer, number, or product" value={search}
-        onChange={value => setSearches(previous => ({ ...previous, [tab]: value }))} />
+      <ListTools period={period} onPeriod={setPeriod} label="Sales dates">
+        <RegisterSearch label="Search sales" placeholder="Search customer, number, or product" value={search}
+          onChange={value => setSearches(previous => ({ ...previous, [tab]: value }))} />
+      </ListTools>
     </RegisterToolbar>
     {content}
     {form && <SalesEntryForm form={form} onClose={() => setForm(null)} />}

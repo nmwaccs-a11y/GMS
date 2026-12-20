@@ -10,6 +10,8 @@ import { useErp } from '@/lib/erp-store';
 import { supabase } from '@/lib/supabase-browser';
 import type { Tables } from '@/lib/database.types';
 import { cn } from '@/lib/utils';
+import { PeriodButton, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
+import { shiftDate } from '@/lib/procurement';
 import { BusyLabel, ListSkeleton } from '@/components/ui/Loading';
 
 type Change = Tables<'erp_record_history'>;
@@ -61,19 +63,25 @@ export function ChangeHistoryView() {
   const [action, setAction] = useState('all');
   const [open, setOpen] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // History is already newest first, so it opens on all dates; a period narrows it to factory (Pakistan) days.
+  const [period, setPeriod] = useListPeriod('change_history', 'all');
+  const from = period && period.start + 'T00:00:00+05:00';
+  const until = period && shiftDate(period.end, 1) + 'T00:00:00+05:00';
   const allowed = sharedLedger && role === 'owner_admin';
 
   const load = useCallback(async (before?: string) => {
     let query = supabase().from('erp_record_history').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(PAGE);
     if (collection !== 'all') query = query.eq('collection', collection);
     if (action !== 'all') query = query.eq('action', action);
+    if (from) query = query.gte('at', from);
+    if (until) query = query.lt('at', until);
     if (before) query = query.lt('at', before);
     const { data, error: failure } = await query;
     if (failure) { setError(failure.message); return; }
     setError('');
     setMore(data.length === PAGE);
     setRows(previous => before ? [...(previous ?? []), ...data] : data);
-  }, [collection, action]);
+  }, [collection, action, from, until]);
 
   useEffect(() => {
     if (!allowed) return;
@@ -98,11 +106,12 @@ export function ChangeHistoryView() {
         <SearchableDropdown aria-label="Change type" className="w-40" value={action}
           onChange={value => { setRows(null); setAction(value); }}
           options={[{ value: 'all', label: 'All changes' }, ...Object.entries(ACTIONS).map(([value, label]) => ({ value, label }))]} />
+        <PeriodButton period={period} onChange={value => { setRows(null); setPeriod(value); }} label="Change dates" className="sm:ml-auto [&>button]:h-9 [&>button]:min-h-9" />
       </div>
       <Card className="overflow-hidden">
         {error ? <p role="alert" className="p-5 text-[13px] text-danger">Could not load the history: {error}</p>
           : !rows ? <ListSkeleton rows={8} label="Loading history…" />
-            : !rows.length ? <p className="p-5 text-[13px] text-fg-3">No changes recorded yet.</p>
+            : !rows.length ? <p className="p-5 text-[13px] text-fg-3">{period ? 'No changes in ' + periodLabel(period) + '.' : 'No changes recorded yet.'}</p>
               : <ul className="divide-y divide-line">
                 {rows.map(change => {
                   const expanded = open === change.id;

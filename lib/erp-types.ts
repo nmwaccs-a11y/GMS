@@ -4,7 +4,6 @@ export type UserRole =
   | 'accounts_officer'
   | 'dispatch_clerk';
 
-export type PeriodId = 'nov_2026' | 'q4_2026' | 'fy_2026_27';
 
 export type NavSectionId =
   | 'dashboard'

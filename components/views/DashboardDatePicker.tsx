@@ -38,8 +38,11 @@ export function DashboardDatePicker({ range, onChange, label = 'Dashboard date r
   </>;
 }
 
-function RangeDialog({ initial, onClose, onApply }: {
+export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date range', onAll }: {
   initial: DashboardRange; onClose: () => void; onApply: (range: DashboardRange) => void;
+  title?: string;
+  /** Offers "All dates", for lists that can show every entry. */
+  onAll?: () => void;
 }) {
   const [month, setMonth] = useState(initial.start.slice(0, 7));
   const [showDays, setShowDays] = useState(false);
@@ -87,14 +90,15 @@ function RangeDialog({ initial, onClose, onApply }: {
     });
   }
 
-  return <Modal open compact title="Dashboard date range" subtitle="Choose a year, a month, or dates from the calendar." onClose={onClose}
+  return <Modal open compact title={title} subtitle="Choose a year, a month, one day, or a from–to range on the calendar." onClose={onClose}
     footer={<div className="flex flex-wrap items-center justify-between gap-3">
       <div role="status" className="min-w-0">
         <p className="text-xs text-fg-3 dark:text-fg-3">Selected</p>
         <p className="text-sm font-semibold">{dashboardRangeLabel(selection.range)}</p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        {onAll ? <button type="button" className={secondaryBtnClass} onClick={onAll}>All dates</button>
+          : <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>}
         <button type="button" className={primaryBtnClass} onClick={() => onApply(selection.range)}>Apply dates</button>
       </div>
     </div>}>

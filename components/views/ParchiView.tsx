@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { PeriodButton, PeriodNote, inPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { Select } from '@/components/ui/Select';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -283,7 +284,10 @@ export function ParchiRegister() {
   const reminders = parchiReminders(data, today);
   const report = parchiReport(data, today);
   const term = query.trim().toLowerCase();
-  const rows = all.filter(parchi => {
+  // Parchis with money still outstanding always show; dates narrow the rest by parchi date.
+  const [period, setPeriod] = useListPeriod('parchi');
+  const dated = all.filter(parchi => parchiOutstanding(parchi) > 0 || inPeriod(parchi.issueDate, period));
+  const rows = dated.filter(parchi => {
     if (direction !== 'all' && parchi.direction !== direction) return false;
     const outstanding = parchiOutstanding(parchi);
     if (status === 'outstanding' && outstanding <= 0) return false;
@@ -312,15 +316,17 @@ export function ParchiRegister() {
     </div>
     <RegisterToolbar label="Parchi filters">
       <PageTabs label="Direction" active={direction} onChange={id => setDirection(id as typeof direction)} tabs={[
-        { id: 'all', label: 'All', count: all.length },
-        { id: 'received', label: 'Received', count: all.filter(row => row.direction === 'received').length },
-        { id: 'issued', label: 'Issued', count: all.filter(row => row.direction === 'issued').length },
+        { id: 'all', label: 'All', count: dated.length },
+        { id: 'received', label: 'Received', count: dated.filter(row => row.direction === 'received').length },
+        { id: 'issued', label: 'Issued', count: dated.filter(row => row.direction === 'issued').length },
       ]} />
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+        <PeriodButton period={period} onChange={setPeriod} label="Parchi dates" />
         <div className="w-full sm:w-52"><Select aria-label="Status" value={status} onChange={setStatus} options={STATUS_FILTERS} /></div>
         <RegisterSearch label="Search parchis" placeholder="Search number, slip or party" value={query} onChange={setQuery} />
       </div>
     </RegisterToolbar>
+    <PeriodNote period={period} hidden={all.length - dated.length} noun="settled parchi" onShowAll={() => setPeriod(null)} className="-mt-2" />
     <Card className="overflow-hidden">
       {rows.length ? <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px]">

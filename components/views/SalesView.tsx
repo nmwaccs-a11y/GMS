@@ -27,6 +27,7 @@ import {
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
 import { cn } from '@/lib/utils';
+import { PeriodButton, PeriodNote, inPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 
 export function SalesView() {
   const {
@@ -45,6 +46,7 @@ export function SalesView() {
   const [vehicleMap, setVehicleMap] = useState<Record<string, string>>({});
   const [biltyMap, setBiltyMap] = useState<Record<string, string>>({});
   const [openDispatchId, setOpenDispatchId] = useState<string | null>(null);
+  const [dispatchPeriod, setDispatchPeriod] = useListPeriod('dispatch');
 
   // =========================================================================
   // SUBPAGE: CUSTOMERS & DEALERS
@@ -62,13 +64,19 @@ export function SalesView() {
     const openVehicle = openDispatch ? vehicleMap[openDispatch.id] ?? (openDispatch.vehicleNumber === 'Pending Loading' ? '' : openDispatch.vehicleNumber) : '';
     const openReceipt = openDispatch ? biltyMap[openDispatch.id] ?? (openDispatch.biltyNumber === 'Pending Gate Pass' ? '' : openDispatch.biltyNumber) : '';
     const readyCount = data.dispatches.filter((d) => d.status === 'ready_to_ship' && !data.salesInvoices.some(invoice => invoice.invoiceNumber === d.invoiceNumber && invoice.voidedDate)).length;
+    const live = data.dispatches.filter(dsp => !data.salesInvoices.some(invoice => invoice.invoiceNumber === dsp.invoiceNumber && invoice.voidedDate));
+    // Shipments still to leave are work to do, so they show whatever the dates.
+    const shownDispatches = live.filter(dsp => dsp.status === 'ready_to_ship' || inPeriod(dsp.date, dispatchPeriod));
+    const dispatchRows = { shown: shownDispatches, hidden: live.length - shownDispatches.length };
 
     return (
       <div className="space-y-5">
         <PageHeader
           title="Dispatch"
-          subtitle={`${readyCount} ${readyCount === 1 ? 'shipment is' : 'shipments are'} ready to leave the factory.`}
+          subtitle={`${readyCount} ${readyCount === 1 ? 'shipment is' : 'shipments are'} ready to leave the factory. Shipments still to leave always show, whatever the dates.`}
+          actions={<PeriodButton period={dispatchPeriod} onChange={setDispatchPeriod} label="Dispatch dates" />}
         />
+        <PeriodNote period={dispatchPeriod} hidden={dispatchRows.hidden} noun="shipment" onShowAll={() => setDispatchPeriod(null)} className="-mt-2" />
 
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
@@ -84,7 +92,7 @@ export function SalesView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line dark:divide-line">
-                {data.dispatches.filter(dsp => !data.salesInvoices.some(invoice => invoice.invoiceNumber === dsp.invoiceNumber && invoice.voidedDate)).map((dsp) => {
+                {dispatchRows.shown.map((dsp) => {
                   const dealer = dealersById[dsp.dealerId];
                   const invoice = data.salesInvoices.find(entry => entry.invoiceNumber === dsp.invoiceNumber);
                   return (

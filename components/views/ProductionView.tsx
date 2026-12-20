@@ -46,6 +46,7 @@ import {
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
 import { cn } from '@/lib/utils';
+import { PeriodButton, PeriodNote, inPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Select } from '@/components/ui/Select';
 
 type ScrapEntry = NonNullable<ProductionInput['scrap']>[number];
@@ -349,6 +350,9 @@ function ProductionRegister() {
   const stageUnit = stage === 'winding' ? 'sub-assemblies' : 'products';
   const itemsById = useMemo(() => Object.fromEntries(data.items.map(item => [item.id, item])), [data.items]);
   const [runFilter, setRunFilter] = useState(route.filter ?? 'all');
+  const [period, setPeriod] = useListPeriod('production:' + (route.subpage || 'production_runs'));
+  // Drafts and batches waiting for approval are still work to do, so they show whatever the dates.
+  const datedRuns = data.productionRuns.filter(run => run.status === 'draft' || run.status === 'pending_approval' || inPeriod(run.date, period));
   const [entry, setEntry] = useState<{ stage: ProductionRun['stage']; editing?: ProductionRun } | null>(() => {
     const run = stage && data.productionRuns.find(batch => batch.id === route.selectedId && batch.stage === stage);
     return run && canEditProduction(run)
@@ -379,10 +383,11 @@ function ProductionRegister() {
   </>;
 
   if (route.subpage === 'quality_wastage') {
-    const windingRuns = data.productionRuns.filter((r) => r.stage === 'winding' && r.status === 'posted');
+    const periodRuns = data.productionRuns.filter(run => inPeriod(run.date, period));
+    const windingRuns = periodRuns.filter((r) => r.stage === 'winding' && r.status === 'posted');
     const totalPlannedCu = windingRuns.reduce((s, r) => s + (r.plannedCopperKg ?? 0), 0);
     const totalActualCu = windingRuns.reduce((s, r) => s + (r.actualCopperKg ?? 0), 0);
-    const totalScrapCu = data.productionRuns.filter(run => run.status === 'posted')
+    const totalScrapCu = periodRuns.filter(run => run.status === 'posted')
       .flatMap(run => batchScrapLines(run, data.items))
       .filter(line => line.unit === 'kg' && (itemsById[line.itemId]?.profile?.specs.material ?? itemsById[line.itemId]?.name ?? '').toLowerCase().includes('copper'))
       .reduce((total, line) => total + line.quantity, 0);
@@ -392,7 +397,9 @@ function ProductionRegister() {
         <PageHeader
           title="Rejects & scrap"
           subtitle="Compare expected and actual copper use, and review rejected output and recovered scrap from both stages."
+          actions={<PeriodButton period={period} onChange={setPeriod} label="Batch dates" />}
         />
+        <PeriodNote period={period} hidden={data.productionRuns.length - periodRuns.length} noun="batch" onShowAll={() => setPeriod(null)} className="-mt-3" />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 tabular-nums">
           <Card className="p-4">
             <div className="text-xs text-fg-3">Planned Copper Issued</div>
@@ -432,7 +439,7 @@ function ProductionRegister() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line dark:divide-line">
-                {data.productionRuns.map((run) => (
+                {periodRuns.map((run) => (
                   <tr key={run.id}>
                     <td className="py-3 px-5 font-mono text-xs font-semibold">{run.batchNumber}</td>
                     <td className="py-3 px-4 text-xs">
@@ -474,14 +481,15 @@ function ProductionRegister() {
   // =========================================================================
   // DEFAULT SUBPAGE: PRODUCTION RUNS LIST (Draft / Pending Approval / Posted / Reversed)
   // =========================================================================
-  const runs = stage ? data.productionRuns.filter(run => run.stage === stage) : data.productionRuns;
+  const allRuns = stage ? data.productionRuns.filter(run => run.stage === stage) : data.productionRuns;
+  const runs = stage ? datedRuns.filter(run => run.stage === stage) : datedRuns;
   const postedRuns = runs.filter(run => run.status === 'posted');
   const focusedRun = !stage && route.selectedId;
-  const filteredRuns = runs.filter(run => focusedRun
+  const filteredRuns = (focusedRun ? allRuns : runs).filter(run => focusedRun
     ? run.id === focusedRun
     : runFilter === 'all' || run.status === runFilter);
   const summaries = [
-    { label: 'Recorded batches', value: runs.length, detail: 'All batch statuses', icon: ClipboardList },
+    { label: 'Recorded batches', value: runs.length, detail: periodLabel(period) + ' · all statuses', icon: ClipboardList },
     { label: 'Awaiting approval', value: runs.filter(run => run.status === 'pending_approval').length, detail: 'Submitted batches', icon: Factory },
     { label: `Accepted ${stageUnit}`, value: postedRuns.reduce((total, run) => total + run.goodQty, 0), detail: 'From posted batches', icon: CheckCircle2 },
     { label: `Rejected ${stageUnit}`, value: postedRuns.reduce((total, run) => total + run.rejectQty, 0), detail: 'From posted batches', icon: AlertTriangle },
@@ -516,7 +524,7 @@ function ProductionRegister() {
         <button type="button" className={secondaryBtnClass} onClick={() => navigate('production', 'production_runs')}>
           Show all batches
         </button>
-      ) : <PageTabs
+      ) : <div className="flex flex-wrap items-center gap-3"><PageTabs
         label="Batch status"
         active={runFilter}
         onChange={setRunFilter}
@@ -543,13 +551,14 @@ function ProductionRegister() {
             count: runs.filter((r) => r.status === 'reversed').length,
           },
         ]}
-      />}
+      /><div className="sm:ml-auto"><PeriodButton period={period} onChange={setPeriod} label="Batch dates" /></div></div>}
+      {!focusedRun && <PeriodNote period={period} hidden={allRuns.length - runs.length} noun="batch" onShowAll={() => setPeriod(null)} className="-mt-3" />}
 
       <Card className="overflow-hidden">
         {filteredRuns.length === 0 ? (
           <EmptyState
-            title={runs.length ? "No batches with this status" : "No batches recorded"}
-            description={runs.length ? "Choose another status to see more batches." : "Record a batch to start tracking production output."}
+            title={runs.length ? "No batches with this status" : allRuns.length ? "No batches in these dates" : "No batches recorded"}
+            description={runs.length ? "Choose another status to see more batches." : allRuns.length ? "Choose other dates or show all dates." : "Record a batch to start tracking production output."}
             actionLabel={runs.length ? undefined : stage === 'assembly' ? 'Record final assembly' : 'Record sub-assembly'}
             onAction={runs.length ? undefined : () => setEntry({ stage: stage ?? 'winding' })}
           />

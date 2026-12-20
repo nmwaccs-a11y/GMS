@@ -14,6 +14,7 @@ import { purchaseMoney as money } from '@/lib/print-purchase';
 import type { CatalogItem, MovementSource, StockMovement } from '@/lib/erp-types';
 import { ITEM_KINDS, UNIT_LABELS, availableStock, itemKind } from '@/lib/item-master';
 import { itemCategory, productCategories } from '@/lib/product-categories';
+import { ListTools, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { cn } from '@/lib/utils';
@@ -74,6 +75,7 @@ export function InventoryView() {
   const { data, route, navigate, role } = useErp();
   const canViewCost = getRolePermissions(role).canViewUnitCosts;
   const [search, setSearch] = useState('');
+  const [period, setPeriod] = useListPeriod('stock_movements');
   const [family, setFamily] = useState('all');
   const categories = productCategories(data);
   const [location, setLocation] = useState('all');
@@ -138,10 +140,11 @@ export function InventoryView() {
     if (location !== 'all' && stockLocation(item) !== location) return false;
     return matches(item.sku, item.name, item.category, item.specNote, ...Object.values(item.profile?.specs ?? {}));
   });
-  const moves = movementTab ? data.stockMovements.map(move => ({ move, party: movementParty(move) }))
+  const searchedMoves = movementTab ? data.stockMovements.map(move => ({ move, party: movementParty(move) }))
     .filter(({ move, party }) => (source === 'all' || move.sourceType === source || (source === 'party' && partySources.has(move.sourceType)))
       && matches(items.get(move.itemId)?.sku, items.get(move.itemId)?.name, move.sourceRef, move.notes, move.lot, party, sourceLabels[move.sourceType]))
     .sort((a, b) => b.move.date.localeCompare(a.move.date)) : [];
+  const { shown: moves, hidden: hiddenMoves } = filterByPeriod(searchedMoves, period, ({ move }) => move.date);
   const valuation = tab === 'valuation' && canViewCost;
   const metrics = [
     ...(canViewCost ? [{ label: 'Stock value', value: money(data.items.reduce((sum, item) => sum + inventoryValue(item), 0)),
@@ -181,8 +184,11 @@ export function InventoryView() {
         setLocation('all');
         openTab(id);
       }} />
-      <RegisterSearch label="Search inventory" placeholder="Search inventory" value={search} onChange={setSearch} />
+      {movementTab ? <ListTools period={period} onPeriod={setPeriod} label="Movement dates">
+        <RegisterSearch label="Search inventory" placeholder="Search inventory" value={search} onChange={setSearch} />
+      </ListTools> : <RegisterSearch label="Search inventory" placeholder="Search inventory" value={search} onChange={setSearch} />}
     </RegisterToolbar>
+    {movementTab && <PeriodNote period={period} hidden={hiddenMoves} noun="movement" onShowAll={() => setPeriod(null)} className="-mt-2" />}
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 dark:border-line">
         <div>
