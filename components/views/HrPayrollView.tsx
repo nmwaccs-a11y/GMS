@@ -1,5 +1,6 @@
 'use client';
 
+import { CrewsView } from './CrewsView';
 import { useErp } from '@/lib/erp-store';
 import { WorkListsView } from './WorkListsView';
 import { AttendanceView } from './AttendanceView';
@@ -17,6 +18,7 @@ export function HrPayrollView() {
   if (route.subpage === 'shifts_leave') return <ShiftsView />;
   if (route.subpage === 'pay_agreements') return <PayAgreementsView key="agreements" />;
   if (route.subpage === 'piece_rates') return <PieceRatesView />;
+  if (route.subpage === 'crews') return <CrewsView />;
   if (route.subpage === 'other_payroll') return <PayAgreementsView key="wages" wagesOnly />;
   return <ThursdayThekaView />;
 }

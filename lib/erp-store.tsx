@@ -18,6 +18,7 @@ import { applyThekaAction, lockedThekaBatch, weeklyThekaLines, type ThekaAction 
 import { applyWorkShift, type ShiftInput } from './work-shifts';
 import { applyPieceRate, batchPieceRate, type PieceRateInput } from './piece-rates';
 import { applyAttendance, type AttendanceInput } from './attendance';
+import { applyCrew, removeCrew, type CrewInput } from './crews';
 import { buildEmployee, canAddEmployee, EARNING_METHODS, PAYMENT_SCHEDULES, type NewEmployee } from './employee-records';
 import { applyEntryEdit, type EntryEdit } from './entry-edits';
 import { applySale, type SaleAction } from './sales';
@@ -151,6 +152,8 @@ interface ErpContextValue {
   createAndSaveProductionRun: (input: ProductionInput) => { batchNumber: string } | { error: string };
   transitionProductionStatus: (runId: string, nextStatus: ProductionStatus, reason?: string) => string | undefined;
   saveEmployee: (input: NewEmployee, employeeId?: string) => { code: string } | { error: string };
+  saveCrew: (input: CrewInput) => { crewId: string } | { error: string };
+  removeCrew: (crewId: string) => { error: string } | undefined;
   saveAttendance: (input: AttendanceInput) => { error: string } | undefined;
   saveWorkShift: (input: ShiftInput, editId?: string) => { error: string } | undefined;
   updatePayAgreement: (
@@ -1007,6 +1010,32 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   }, [role, showToast, setData]);
 
+  const saveCrew = useCallback((input: CrewInput) => {
+    if (!canAddEmployee(role)) return { error: 'Your role cannot manage crews.' };
+    try {
+      const current = currentData.current;
+      const result = applyCrew(current, input, crypto.randomUUID().slice(0, 8));
+      setData({ ...current, employees: result.employees });
+      showToast(input.crewId ? 'Crew updated' : 'Crew created', result.name);
+      return { crewId: result.crewId };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'The crew could not be saved.' };
+    }
+  }, [role, showToast, setData]);
+
+  const removeCrewAction = useCallback((crewId: string) => {
+    if (!canAddEmployee(role)) return { error: 'Your role cannot manage crews.' };
+    try {
+      const name = currentData.current.employees.find(employee => employee.crewId === crewId)?.crewName ?? 'Crew';
+      const current = currentData.current;
+      setData({ ...current, employees: removeCrew(current, crewId) });
+      showToast('Crew removed', name);
+      return undefined;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'The crew could not be removed.' };
+    }
+  }, [role, showToast, setData]);
+
   const saveAttendance = useCallback((input: AttendanceInput) => {
     const today = factoryDate();
     try {
@@ -1207,6 +1236,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       value={{
         data: viewData,
         liveThekaLines,
+        saveCrew,
+        removeCrew: removeCrewAction,
         route,
         navigate,
         role,

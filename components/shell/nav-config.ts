@@ -107,6 +107,7 @@ export const ERP_NAVIGATION: NavGroupConfig[] = [
     children: [
       { id: 'attendance', label: 'Attendance', description: 'Daily shift attendance and overtime register' },
       { id: 'shifts_leave', label: 'Shifts', description: 'Manage employee shift schedules' },
+      { id: 'crews', label: 'Crews', description: 'Piecework crews, their people and how their pay is shared' },
       { id: 'thursday_theka', label: 'Thursday piecework pay', description: 'Review, approve, and record Thursday theka wages' },
       { id: 'other_payroll', label: 'Salary & wage payroll', description: 'Monthly, daily, and fixed weekly wages' },
       { id: 'pay_agreements', label: 'Pay agreements', description: 'Earning method separate from payout schedule' },

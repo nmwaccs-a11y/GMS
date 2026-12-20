@@ -151,7 +151,7 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
                   <datalist id={formId + '-crews'}>
                     {productionCrews(data.employees).map(crew => <option key={crew.id} value={crew.name} />)}
                   </datalist>
-                  <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Pick a crew or type a new name. Batches are posted against the crew and its Thursday pay is split among its members.</span>
+                  <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Pick a crew or type a new name. Batches are posted against the crew and its Thursday pay is split among its members. See every crew in People & payroll → Crews.</span>
                 </label>
                 <label className="block space-y-1 text-sm font-medium">
                   <span>Share of crew pay (%)</span>

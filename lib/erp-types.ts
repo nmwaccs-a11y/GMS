@@ -59,6 +59,7 @@ export type SubPageId =
   | 'shifts_leave'
   | 'pay_agreements'
   | 'piece_rates'
+  | 'crews'
   | 'thursday_theka'
   | 'other_payroll'
   // Finance & Reports
