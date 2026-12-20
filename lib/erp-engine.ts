@@ -169,43 +169,6 @@ export function calculateProductionCosting(params: {
   };
 }
 
-export interface CrewSplitAllocation {
-  employeeId: string;
-  employeeCode: string;
-  employeeName: string;
-  designation: string;
-  splitPct: number;
-  grossShare: number;
-  netShare: number;
-  bankAccount: string;
-}
-
-/**
- * Splits a crew's Thursday Theka earnings across its members based on configured percentages.
- */
-export function computeCrewSplit(
-  line: ThekaPayrollLine,
-  employees: Employee[]
-): CrewSplitAllocation[] {
-  const members = employees.filter((e) => e.crewId === line.crewId);
-  if (members.length === 0) return [];
-
-  const totalPct = members.reduce((sum, m) => sum + (m.crewSplitPct ?? 0), 0) || 100;
-  return members.map((m) => {
-    const normalizedPct = ((m.crewSplitPct ?? Math.round(100 / members.length)) / totalPct) * 100;
-    return {
-      employeeId: m.id,
-      employeeCode: m.code,
-      employeeName: m.name,
-      designation: m.designation,
-      splitPct: Math.round(normalizedPct * 10) / 10,
-      grossShare: Math.round((line.grossEarnings * normalizedPct) / 100),
-      netShare: Math.round((line.netPay * normalizedPct) / 100),
-      bankAccount: m.bankAccount,
-    };
-  });
-}
-
 /**
  * Derives live Thursday Theka lines by merging posted production runs with base payroll records.
  */

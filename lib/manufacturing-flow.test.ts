@@ -60,6 +60,7 @@ test('two recipes use their own measured materials and stage postings never issu
     }),
     scrapLines: [{ itemId: 'item-scrap-cu', quantity: 0.025, unit: 'kg', unitCost: 0 }],
   };
+  data.employees = [...data.employees, { ...data.employees.find(row => row.earningMethod === 'theka_piece_rate')!, id: 'pilot-worker', crewId: 'pilot', crewName: 'Pilot crew' }];
   const prepared = prepareProduction(data, winding, true);
   assert.equal(prepared.plannedCopperKg, 2);
   assert.equal(prepared.actualCopperKg, 2.015);

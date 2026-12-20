@@ -5,6 +5,7 @@ import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, CrewSplitAllocation, Employee, JournalEntry, JournalLine, ProductionRun, ThekaPayrollLine, UserRole } from './erp-types';
 import { checkDate, documentNumber, shiftDate } from './procurement';
 import { operationList } from './work-lists';
+import { thekaWorkerPay, unassignedBatches } from './worker-output';
 
 const legacyPayDate = '2026-11-26';
 const payable = { accountCode: '2110', accountName: 'Thursday Theka Payroll Payable' };
@@ -101,34 +102,6 @@ export function lockedThekaBatch(data: ErpSeedData, run: ProductionRun, crewId =
   });
 }
 
-export function thekaCrewSplit(line: ThekaPayrollLine, employees: Employee[]): CrewSplitAllocation[] {
-  if (line.crewSplits) return line.crewSplits;
-  const crew = employees.filter(employee => employee.crewId === line.crewId);
-  if (!crew.length) return [];
-  // Members without a set share divide what the set shares leave of 100% equally.
-  const set = crew.reduce((sum, employee) => sum + Math.max(0, employee.crewSplitPct ?? 0), 0);
-  const unset = crew.filter(employee => employee.crewSplitPct === undefined).length;
-  const weights = crew.map(employee => employee.crewSplitPct === undefined
-    ? Math.max(0, 100 - set) / unset : Math.max(0, employee.crewSplitPct));
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const shares = weights.map(weight => total ? weight / total : 1 / crew.length);
-  function split(amount: number) {
-    const cents = Math.round(Math.max(0, amount) * 100);
-    const exact = shares.map(share => cents * share);
-    const parts = exact.map(Math.floor);
-    const remainder = cents - parts.reduce((sum, part) => sum + part, 0);
-    const order = exact.map((part, i) => ({ i, fraction: part - parts[i] })).sort((a, b) => b.fraction - a.fraction);
-    for (const entry of order.slice(0, remainder)) parts[entry.i]++;
-    return parts.map(part => part / 100);
-  }
-  const gross = split(line.grossEarnings);
-  const net = split(line.netPay);
-  return crew.map((employee, i) => ({
-    employeeId: employee.id, employeeCode: employee.code, employeeName: employee.name, designation: employee.designation,
-    splitPct: money(shares[i] * 100), grossShare: gross[i], netShare: net[i], bankAccount: '',
-  }));
-}
-
 export function thekaApprovalIssue(data: ErpSeedData, line: ThekaPayrollLine, today: string) {
   if (!line.payDate || today < line.payDate) return 'This pay cycle is still open.';
   if (isLocked(line)) return 'This crew’s weekly payroll is already approved.';
@@ -140,7 +113,9 @@ export function thekaApprovalIssue(data: ErpSeedData, line: ThekaPayrollLine, to
   if (data.productionRuns.some(run => run.crewId === line.crewId && run.status === 'pending_approval' && batchPayDate(run.date) === line.payDate)) {
     return 'This crew has production batches waiting for approval.';
   }
-  if (!thekaCrewSplit(line, data.employees).length) return 'This crew has no members assigned for the pay split.';
+  const unassigned = unassignedBatches(data, line);
+  if (unassigned.length) return `Enter how many units each person made in ${unassigned.map(run => run.batchNumber).join(', ')}.`;
+  if (!thekaWorkerPay(data, line).length) return 'No one in this crew has units to be paid for.';
 }
 
 export type ThekaAction =
@@ -190,7 +165,7 @@ export function applyThekaAction(data: ErpSeedData, action: ThekaAction, actor: 
       const adjustment = money(line.adjustments - (line.adjustmentBaseline ?? 0));
       const ref = adjustment ? line.id + '-adjustment-' + id : undefined;
       const locked: ThekaPayrollLine = { ...line, approvalStatus: 'approved', approvedAt: at,
-        crewSplits: thekaCrewSplit(line, next.employees), adjustmentJournalRef: ref };
+        crewSplits: thekaWorkerPay(next, line), adjustmentJournalRef: ref };
       if (!ref) return withLine(next, locked);
       const offset = adjustment > 0 ? bonusAccount : deductionAccount;
       const amount = Math.abs(adjustment);

@@ -8,9 +8,11 @@ import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { formatPayRate } from '@/lib/employee-records';
 import { getRolePermissions } from '@/lib/erp-engine';
 import { useErp } from '@/lib/erp-store';
-import type { ThekaPayrollLine } from '@/lib/erp-types';
+import type { ProductionRun, ThekaPayrollLine } from '@/lib/erp-types';
 import { factoryDate, shiftDate } from '@/lib/procurement';
-import { batchPayDate, thekaApprovalIssue, thekaCrewSplit, thekaCycleExceptions, thursdayOnOrAfter, type ThekaAction } from '@/lib/theka-payroll';
+import { batchPayDate, thekaApprovalIssue, thekaCycleExceptions, thursdayOnOrAfter, type ThekaAction } from '@/lib/theka-payroll';
+import { batchWorkerOutput, batchWorkerPay, crewMembers, thekaWorkerPay, unassignedBatches } from '@/lib/worker-output';
+import { batchLaborCost } from '@/lib/cost-adjustments';
 import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
 
 const dateFormat = new Intl.DateTimeFormat('en-PK', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -117,6 +119,8 @@ export function ThursdayThekaView() {
               </td>
               <td className="px-4 py-3 align-top">
                 <div className="flex items-center justify-end gap-2">
+                  {status === 'pending' && canManage && unassignedBatches(data, line).length > 0 && <button type="button" className={secondaryBtnClass}
+                    onClick={() => setDialog({ type: 'details', id: line.id })}>Enter units</button>}
                   {status === 'pending' && perms.canApprovePayroll && !issue && <button type="button" className={secondaryBtnClass}
                     onClick={() => setDialog({ type: 'approve', ids: [line.id] })}>Approve</button>}
                   {status === 'approved' && canManage && line.netPay > 0 && <button type="button" className={primaryBtnClass}
@@ -172,36 +176,125 @@ export function ThursdayThekaView() {
 
 function CrewDetails({ line, onClose }: { line: ThekaPayrollLine; onClose: () => void }) {
   const { data, role, navigate } = useErp();
-  const canView = getRolePermissions(role).canViewPayrollTotals;
-  const members = thekaCrewSplit(line, data.employees);
+  const perms = getRolePermissions(role);
+  const canView = perms.canViewPayrollTotals;
+  const locked = line.approvalStatus === 'approved' || line.paymentStatus !== 'unpaid';
+  const canAssign = !locked && (perms.canApproveProduction || role === 'accounts_officer');
+  const [editing, setEditing] = useState<string | null>(null);
+  const people = thekaWorkerPay(data, line);
+  const missing = unassignedBatches(data, line);
+  const legacy = people.length > 0 && people.every(person => person.units === undefined);
+  const adjusted = people.some(person => Math.abs(person.netShare - person.grossShare) >= 0.005);
   return <Modal open compact maxWidth="max-w-3xl" onClose={onClose} title={line.crewName}
     subtitle={line.payDate ? 'Payday ' + displayDate(line.payDate) : undefined}>
     <div className="space-y-4">
+      <p className="text-sm text-[var(--erp-chart-caption)]">The crew is paid as one amount. Each person gets the pay for the accepted units they made, at the batch piece rate.</p>
       <PayrollFormSection title="Production batches" icon={ClipboardList}>
         {line.batchNumbers.length ? <ul className="divide-y divide-[var(--erp-card-border)]">
           {line.batchNumbers.map(number => {
             const batch = data.productionRuns.find(entry => entry.batchNumber === number);
-            return <li key={number} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              {batch ? <button type="button" className="font-medium underline underline-offset-2"
-                onClick={() => { onClose(); navigate('production', 'production_runs', { selectedId: batch.id }); }}>{number}</button> : <span>{number}</span>}
-              {batch && <span className="text-[var(--erp-chart-caption)]">
-                {batch.goodQty} accepted{canView ? ' · ' + formatPayRate(batch.directLaborCost) : ''}
-              </span>}
+            if (!batch) return <li key={number} className="py-2 text-sm">{number}</li>;
+            const pay = batchWorkerPay(data, batch);
+            return <li key={number} className="py-2.5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" className="font-medium underline underline-offset-2"
+                  onClick={() => { onClose(); navigate('production', 'production_runs', { selectedId: batch.id }); }}>{number}</button>
+                <span className="text-[var(--erp-chart-caption)] tabular-nums">
+                  {batch.goodQty} accepted · {formatPayRate(batch.pieceRate)} a unit{canView ? ' · ' + formatPayRate(batchLaborCost(data, batch).total) : ''}
+                </span>
+              </div>
+              {editing === batch.id ? <WorkerOutputEditor batch={batch} onDone={() => setEditing(null)} />
+                : pay ? <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {pay.map(row => <span key={row.employeeId} className="rounded-md bg-[var(--field-surface-muted)] px-2 py-0.5 text-xs tabular-nums">
+                    {row.employeeName} <strong className="font-semibold">{row.goodQty}</strong>{canView ? ' · ' + formatPayRate(row.pay) : ''}
+                  </span>)}
+                  {canAssign && crewMembers(data.employees, batch.crewId).length > 1 && <button type="button"
+                    className="text-xs font-medium text-[var(--erp-chart-caption)] underline underline-offset-2 hover:text-[var(--foreground)]"
+                    onClick={() => setEditing(batch.id)}>Change</button>}
+                </div>
+                : <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-warning-soft px-2 py-1.5 text-xs">
+                  <span className="flex-1">Units made by each person are not entered yet, so this batch’s pay cannot be handed out.</span>
+                  {canAssign && <button type="button" className={secondaryBtnClass} onClick={() => setEditing(batch.id)}>Enter units</button>}
+                </div>}
             </li>;
           })}
         </ul> : <p className="text-sm text-[var(--erp-chart-caption)]">No posted batches for this crew in this cycle.</p>}
       </PayrollFormSection>
-      {canView && <PayrollFormSection title={line.crewSplits ? 'Approved crew split' : 'Crew split preview'} icon={Banknote}>
-        {members.length ? <dl className="divide-y divide-[var(--erp-card-border)]">
-          {members.map(member => <PayrollPreviewRow key={member.employeeId} label={member.employeeName}>
-            {member.splitPct}% · {formatPayRate(member.netShare)}
-          </PayrollPreviewRow>)}
-        </dl> : <p className="text-sm text-[var(--erp-chart-caption)]">No crew members assigned.</p>}
+      {canView && <PayrollFormSection title={line.crewSplits ? 'Approved pay by units made' : 'Pay by units made'} icon={Banknote}>
+        {people.length ? <table className="w-full text-left text-sm">
+          <thead className="text-xs text-[var(--erp-chart-caption)]">
+            <tr>
+              <th scope="col" className="py-1.5 font-medium">Person</th>
+              <th scope="col" className="py-1.5 text-right font-medium">{legacy ? 'Share' : 'Units'}</th>
+              {adjusted && <th scope="col" className="py-1.5 text-right font-medium">Earned</th>}
+              <th scope="col" className="py-1.5 text-right font-medium">Pay</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--erp-card-border)]">
+            {people.map(person => <tr key={person.employeeId}>
+              <th scope="row" className="py-2 font-medium">{person.employeeName}</th>
+              <td className="py-2 text-right tabular-nums">{person.units ?? person.splitPct + '%'}</td>
+              {adjusted && <td className="py-2 text-right tabular-nums">{formatPayRate(person.grossShare)}</td>}
+              <td className="py-2 text-right font-semibold tabular-nums">{formatPayRate(person.netShare)}</td>
+            </tr>)}
+          </tbody>
+          <tfoot className="border-t border-[var(--erp-card-border)] font-semibold">
+            <tr>
+              <th scope="row" className="py-2">Crew total</th>
+              <td className="py-2 text-right tabular-nums">{legacy ? '' : people.reduce((sum, person) => sum + (person.units ?? 0), 0)}</td>
+              {adjusted && <td className="py-2 text-right tabular-nums">{formatPayRate(people.reduce((sum, person) => sum + person.grossShare, 0))}</td>}
+              <td className="py-2 text-right tabular-nums">{formatPayRate(people.reduce((sum, person) => sum + person.netShare, 0))}</td>
+            </tr>
+          </tfoot>
+        </table> : <p className="text-sm text-[var(--erp-chart-caption)]">
+          {missing.length ? `Enter the units each person made in ${missing.map(run => run.batchNumber).join(', ')} to see each person’s pay.` : 'No one has units to be paid for.'}
+        </p>}
+        {adjusted && <p className="text-xs text-[var(--erp-chart-caption)]">The crew’s bonus or deduction is shared in proportion to what each person earned.</p>}
+        {legacy && <p className="text-xs text-[var(--erp-chart-caption)]">This week was approved before pay followed units, so it shows the shares used then.</p>}
         {line.adjustmentReason && <p className="text-sm text-[var(--erp-chart-caption)]">{line.adjustmentReason}</p>}
         {line.reopenReason && <p className="text-sm text-[var(--erp-chart-caption)]">Reopened: {line.reopenReason}</p>}
       </PayrollFormSection>}
     </div>
   </Modal>;
+}
+
+/** Enter how many accepted units each person made in one batch. */
+function WorkerOutputEditor({ batch, onDone }: { batch: ProductionRun; onDone: () => void }) {
+  const { data, saveWorkerOutput } = useErp();
+  const current = batchWorkerOutput(batch, data.employees) ?? [];
+  const members = crewMembers(data.employees, batch.crewId);
+  const ids = [...new Set([...members.map(member => member.id), ...current.map(row => row.employeeId)])];
+  const name = (id: string) => data.employees.find(employee => employee.id === id)?.name ?? current.find(row => row.employeeId === id)?.employeeName ?? id;
+  const [units, setUnits] = useState<Record<string, string>>(() => Object.fromEntries(ids.map(id => [id, String(current.find(row => row.employeeId === id)?.goodQty ?? '')])));
+  const [error, setError] = useState('');
+  const total = ids.reduce((sum, id) => sum + (Number(units[id]) || 0), 0);
+  const left = batch.goodQty - total;
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const result = saveWorkerOutput(batch.id, ids.map(id => ({ employeeId: id, goodQty: units[id] === '' ? 0 : Number(units[id]) })));
+    if (result) setError(result.error); else onDone();
+  }
+  return <form onSubmit={save} className="mt-2 space-y-2 rounded-lg border border-[var(--erp-card-border)] p-3">
+    <p className="text-xs font-medium">Accepted units made by each person</p>
+    <div className="grid gap-2 sm:grid-cols-2">
+      {ids.map(id => <label key={id} className="flex items-center justify-between gap-2 text-sm">
+        <span className="truncate">{name(id)}</span>
+        <input type="number" min="0" step="1" inputMode="numeric" value={units[id]} aria-label={'Units made by ' + name(id)}
+          onChange={event => { setUnits(previous => ({ ...previous, [id]: event.target.value })); setError(''); }}
+          className={inputClass + ' h-8 w-24 text-right tabular-nums'} />
+      </label>)}
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className={'text-xs tabular-nums ' + (left ? 'text-[var(--erp-danger)]' : 'text-[var(--erp-chart-caption)]')}>
+        {total} of {batch.goodQty} units{left > 0 ? ` · ${left} still to give` : left < 0 ? ` · ${-left} too many` : ' · all given'}
+      </span>
+      <span className="flex gap-2">
+        <button type="button" className={secondaryBtnClass} onClick={onDone}>Cancel</button>
+        <button type="submit" className={primaryBtnClass}>Save units</button>
+      </span>
+    </div>
+    {error && <p role="alert" className="text-xs text-[var(--erp-danger)]">{error}</p>}
+  </form>;
 }
 
 function ThekaDialog({ dialog, line, approvalLines, exceptionText, payDate, today, onClose }: {

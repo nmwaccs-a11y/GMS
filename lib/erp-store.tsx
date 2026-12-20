@@ -37,7 +37,7 @@ import { addDuplicateDispatchNote, deleteDuplicateDispatchNote, type DuplicateDi
 import { deletePriceListRecord, savePriceListRecord, type PriceList, type PriceListInput } from './price-lists';
 import { withCurrentAccountNames } from './account-names';
 import { departmentList, saveDepartment as saveDepartmentRecord, saveWorkOperation as saveOperationRecord, type WorkListInput } from './work-lists';
-import { canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
+import { assignWorkerOutput, withWorkerOutput, canEditProduction, nextProductionNumber, prepareProduction, priceProductionScrap, type ProductionInput } from './production-records';
 import { postProduction, reverseProduction } from './production-ledger';
 import type {
   Dealer,
@@ -153,6 +153,8 @@ interface ErpContextValue {
   transitionProductionStatus: (runId: string, nextStatus: ProductionStatus, reason?: string) => string | undefined;
   saveEmployee: (input: NewEmployee, employeeId?: string) => { code: string } | { error: string };
   saveCrew: (input: CrewInput) => { crewId: string } | { error: string };
+  /** Records the accepted units each person made in a batch, for piecework pay. */
+  saveWorkerOutput: (runId: string, rows: { employeeId: string; goodQty: number }[]) => { error: string } | undefined;
   removeCrew: (crewId: string) => { error: string } | undefined;
   saveAttendance: (input: AttendanceInput) => { error: string } | undefined;
   saveWorkShift: (input: ShiftInput, editId?: string) => { error: string } | undefined;
@@ -946,7 +948,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       }
       const priced = nextStatus === 'posted' ? prepareProduction(previous, {
         ...current, status: 'posted', pieceRate: batchPieceRate(previous, current.stage, current.outputItemId, current.date, current),
-      }, true) : current;
+      }, true) : nextStatus === 'pending_approval' ? withWorkerOutput(previous, current, true) : current;
       const ledger = nextStatus === 'posted' ? postProduction(previous, priced) :
         nextStatus === 'reversed' ? reverseProduction(previous, current, factoryDate(), reason) : previous;
       return { ...ledger, productionRuns: ledger.productionRuns.map(batch => batch.id === runId ? { ...priced, status: nextStatus } : batch) };
@@ -984,7 +986,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         : [...previous.employees, employee];
       if (!existing) return { employee, next: { ...previous, employees } };
       const visibleFields = ['name', 'designation', 'department', 'shift', 'status',
-        'startDate', 'earningMethod', 'paymentSchedule', 'baseRate', 'crewName', 'crewSplitPct'] as const;
+        'startDate', 'earningMethod', 'paymentSchedule', 'baseRate', 'crewName'] as const;
       const changed = visibleFields.filter(field => employee[field] !== existing[field]);
       const sensitiveChanged = employee.phone !== existing.phone || employee.cnic !== existing.cnic ||
         employee.bankName !== existing.bankName || employee.bankAccount !== existing.bankAccount;
@@ -1020,6 +1022,19 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       return { crewId: result.crewId };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'The crew could not be saved.' };
+    }
+  }, [role, showToast, setData]);
+
+  const saveWorkerOutput = useCallback((runId: string, rows: { employeeId: string; goodQty: number }[]) => {
+    if (!getRolePermissions(role).canApproveProduction && role !== 'accounts_officer') return { error: 'Your role cannot change who made a batch.' };
+    try {
+      const current = currentData.current;
+      const next = assignWorkerOutput(current, runId, rows, { id: crypto.randomUUID(), at: new Date().toISOString(), role });
+      setData(next);
+      showToast('Units saved', next.productionRuns.find(run => run.id === runId)?.batchNumber);
+      return undefined;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'The units could not be saved.' };
     }
   }, [role, showToast, setData]);
 
@@ -1237,6 +1252,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         data: viewData,
         liveThekaLines,
         saveCrew,
+        saveWorkerOutput,
         removeCrew: removeCrewAction,
         route,
         navigate,

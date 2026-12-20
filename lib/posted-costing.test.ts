@@ -39,7 +39,8 @@ function scenario(data = inventoryFixture(), mixedOpening = false) {
     const run: ProductionRun = { id: batch, batchNumber: batch, stage, date, outputItemId: output, bomId: batch + '-bom', crewId, crewName: 'QA',
       plannedQty: quantity, goodQty: quantity, rejectQty: 0, pieceRate: rate, directLaborCost: quantity * rate, materialCost: quantity * component.weightedAvgCost,
       consumptionLines: [{ itemId: input, proposedQty: quantity, actualQty: quantity, extraRejectedQty: 0, unit: component.baseUnit, unitCost: component.weightedAvgCost }],
-      unitOutputCost: component.weightedAvgCost + rate, scrapCredit: 0, status: 'posted' };
+      unitOutputCost: component.weightedAvgCost + rate, scrapCredit: 0, status: 'posted',
+      workerOutput: [{ employeeId: crewId + '-worker', employeeName: 'QA worker', goodQty: quantity }] };
     data = postProduction({ ...data, productionRuns: [run, ...data.productionRuns] }, run);
   }
   produce('MOTOR-QA', 'winding', 'item-cu-26', 'item-mtr-56', 60, 20);

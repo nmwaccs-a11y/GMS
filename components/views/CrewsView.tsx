@@ -6,7 +6,8 @@ import { Card, EmptyState, Modal, PageHeader, inputClass, primaryBtnClass, secon
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee } from '@/lib/employee-records';
-import { crewCandidates, crewShares, crewSummaries, type CrewSummary } from '@/lib/crews';
+import { crewCandidates, crewSummaries, type CrewSummary } from '@/lib/crews';
+import { PeriodButton, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { formatPKR } from '@/lib/erp-engine';
 import { departmentList, stageOf } from '@/lib/work-lists';
 import { cn } from '@/lib/utils';
@@ -23,17 +24,21 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 export function CrewsView() {
   const { data, role, navigate } = useErp();
   const canManage = canAddEmployee(role);
-  const crews = useMemo(() => crewSummaries(data), [data]);
+  const [period, setPeriod] = useListPeriod('crews');
+  const crews = useMemo(() => crewSummaries(data, period ? { from: period.start, to: period.end } : undefined), [data, period]);
   const loose = crewCandidates(data).filter(employee => !employee.crewId);
   const [editing, setEditing] = useState<CrewSummary | 'new' | null>(null);
   const [removing, setRemoving] = useState<CrewSummary | null>(null);
   const people = crews.reduce((sum, crew) => sum + crew.members.length, 0);
 
   return <div className="space-y-5">
-    <PageHeader title="Crews" subtitle="Groups of piecework workers. Production batches are recorded against a crew, and its Thursday pay is split among its people."
-      actions={canManage && <button type="button" className={primaryBtnClass} onClick={() => setEditing('new')}>
-        <Plus className="size-4" aria-hidden="true" /> New crew
-      </button>} />
+    <PageHeader title="Crews" subtitle="Groups of piecework workers. Batches are recorded against a crew, and each person is paid for the units they make."
+      actions={<div className="flex flex-wrap items-center gap-2">
+        <PeriodButton period={period} onChange={setPeriod} label="Units and pay for" />
+        {canManage && <button type="button" className={primaryBtnClass} onClick={() => setEditing('new')}>
+          <Plus className="size-4" aria-hidden="true" /> New crew
+        </button>}
+      </div>} />
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[
@@ -75,17 +80,15 @@ export function CrewsView() {
           </div>}
         </div>
         <ul className="flex-1 divide-y divide-line px-4">
-          {crew.members.map(({ employee, sharePct, setShare }) => <li key={employee.id} className="flex items-center gap-3 py-2.5">
+          {crew.members.map(({ employee, units, pay }) => <li key={employee.id} className="flex items-center gap-3 py-2.5">
             <Avatar name={employee.name} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium">{employee.name}</p>
               <p className="truncate text-[11.5px] text-fg-3">{employee.designation} · {employee.department}{employee.status === 'on_leave' ? ' · On leave' : ''}</p>
             </div>
-            <div className="w-24 shrink-0 text-right">
-              <p className="text-[13px] font-semibold tabular-nums">{sharePct}%</p>
-              <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-3" title={setShare ? 'Set share' : 'Equal share of the rest'}>
-                <div className={cn('h-full rounded-full', setShare ? 'bg-accent' : 'bg-accent/50')} style={{ width: sharePct + '%' }} />
-              </div>
+            <div className="shrink-0 text-right" title={'Accepted units made and pay earned, ' + periodLabel(period).toLowerCase()}>
+              <p className="text-[13px] font-semibold tabular-nums">{units.toLocaleString('en-PK')} <span className="font-normal text-fg-3">units</span></p>
+              <p className="text-[11.5px] tabular-nums text-fg-3">{pay ? formatPKR(pay) : '—'}</p>
             </div>
           </li>)}
         </ul>
@@ -115,13 +118,13 @@ export function CrewsView() {
   </div>;
 }
 
-type Row = { employeeId: string; share: string };
+type Row = { employeeId: string };
 
 function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void }) {
   const { data, saveCrew } = useErp();
   const formId = useId();
   const [name, setName] = useState(crew?.name ?? '');
-  const [rows, setRows] = useState<Row[]>(() => crew?.members.map(({ employee }) => ({ employeeId: employee.id, share: employee.crewSplitPct === undefined ? '' : String(employee.crewSplitPct) })) ?? []);
+  const [rows, setRows] = useState<Row[]>(() => crew?.members.map(({ employee }) => ({ employeeId: employee.id })) ?? []);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const candidates = crewCandidates(data);
@@ -130,15 +133,13 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
   const term = query.trim().toLowerCase();
   const available = candidates.filter(employee => !chosen.has(employee.id) &&
     (!term || [employee.name, employee.code, employee.department, employee.crewName].some(value => value?.toLowerCase().includes(term))));
-  const shares = crewShares(rows.map(row => ({ crewSplitPct: row.share === '' ? undefined : Number(row.share) })));
-  const setTotal = rows.reduce((sum, row) => sum + (row.share === '' ? 0 : Number(row.share) || 0), 0);
   const departments = departmentList(data);
   const stages = [...new Set(rows.map(row => stageOf(departments, byId.get(row.employeeId)?.department)))].filter(stage => stage !== 'none');
   const moving = rows.map(row => byId.get(row.employeeId)).filter(employee => employee?.crewId && employee.crewId !== crew?.id);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = saveCrew({ crewId: crew?.id, name, members: rows.map(row => ({ employeeId: row.employeeId, sharePct: row.share === '' ? undefined : Number(row.share) })) });
+    const result = saveCrew({ crewId: crew?.id, name, members: rows });
     if ('error' in result) setError(result.error); else onClose();
   }
 
@@ -149,17 +150,11 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
       <dl className="mt-2 divide-y divide-[var(--erp-card-border)]">
         <PayrollPreviewRow label="People">{rows.length}</PayrollPreviewRow>
         <PayrollPreviewRow label="Can record">{stages.length ? stages.map(stage => STAGE_LABEL[stage as keyof typeof STAGE_LABEL]).join(', ') : 'No stage yet'}</PayrollPreviewRow>
-        <PayrollPreviewRow label="Set shares">{rows.some(row => row.share !== '') ? Math.round(setTotal * 100) / 100 + '%' : 'All equal'}</PayrollPreviewRow>
+        <PayrollPreviewRow label="Pay">By units each person makes</PayrollPreviewRow>
       </dl>
-      {rows.length > 0 && <div className="mt-3 space-y-2">
-        {rows.map((row, i) => <div key={row.employeeId}>
-          <div className="flex justify-between text-xs"><span className="truncate">{byId.get(row.employeeId)?.name}</span><span className="tabular-nums">{shares[i]}%</span></div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: shares[i] + '%' }} /></div>
-        </div>)}
-      </div>}
       {moving.length > 0 && <p className="mt-3 text-xs text-[var(--erp-chart-caption)]">
         {moving.map(employee => employee!.name + ' moves from ' + employee!.crewName).join('; ')}.</p>}
-      <p className="mt-3 text-xs text-[var(--erp-chart-caption)]">Leave a share empty to split what is left of 100% equally. Thursday pay not yet paid is split by these shares.</p>
+      <p className="mt-3 text-xs text-[var(--erp-chart-caption)]">There are no fixed shares. When a batch is posted you enter how many accepted units each person made, and each person is paid for their own units at the batch piece rate.</p>
     </PayrollPreview>}>
     <PayrollFormSection title="Crew name" icon={Users}>
       <label className="block space-y-1 text-sm font-medium">Name
@@ -176,12 +171,6 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
               <p className="truncate text-[13px] font-medium">{employee?.name}</p>
               <p className="truncate text-[11.5px] text-fg-3">{employee?.department}</p>
             </div>
-            <label className="flex shrink-0 items-center gap-1 text-xs text-fg-3">
-              <span className="sr-only">Share for {employee?.name}</span>
-              <input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={row.share} placeholder={String(shares[i])}
-                onChange={event => setRows(list => list.map((entry, k) => k === i ? { ...entry, share: event.target.value } : entry))}
-                className={cn(inputClass, 'h-8 w-20 text-right tabular-nums')} />%
-            </label>
             <button type="button" aria-label={'Take ' + employee?.name + ' out of the crew'} title="Take out of the crew"
               onClick={() => setRows(list => list.filter((_, k) => k !== i))}
               className="grid size-7 shrink-0 place-items-center rounded-md text-fg-3 hover:bg-danger-soft hover:text-danger"><X className="size-3.5" aria-hidden="true" /></button>
@@ -190,8 +179,6 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
       </ul> : <p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-sm text-fg-3">Add people from the list below.</p>}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-fg-3">Add piecework workers</span>
-        {rows.some(row => row.share !== '') && <button type="button" className="text-xs font-medium text-fg-3 underline underline-offset-2 hover:text-fg"
-          onClick={() => setRows(list => list.map(row => ({ ...row, share: '' })))}>Split equally</button>}
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
@@ -199,7 +186,7 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
       </div>
       <ul className="max-h-48 space-y-1 overflow-y-auto">
         {available.map(employee => <li key={employee.id}>
-          <button type="button" onClick={() => { setRows(list => [...list, { employeeId: employee.id, share: '' }]); setError(''); }}
+          <button type="button" onClick={() => { setRows(list => [...list, { employeeId: employee.id }]); setError(''); }}
             className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2">
             <Avatar name={employee.name} className="size-6 text-[10px]" />
             <span className="min-w-0 flex-1">

@@ -178,6 +178,16 @@ test('A to Z: one factory month from item setup to closed books and reports', ()
   assert.throws(() => postSupplierPayment(data, { invoiceId: capBill.id, amount: 12000.01, method: 'Cash', date: '2026-11-03' }, 'pay-over', owner).data,
     'cannot pay more than the bill balance (24,400 − 2,400 returned − 10,000 paid)');
 
+  // Piecework crews: one person each, so every accepted unit is theirs.
+  const employee = (id: string, name: string, crewId: string) => {
+    const row = buildEmployee(data.employees, { name, designation: 'Karigar', department: crewId === 'crew-w' ? 'Motor Winding' : 'Fan Assembly', shift: 'Unassigned', status: 'active',
+      earningMethod: 'theka_piece_rate', paymentSchedule: 'weekly_thursday', baseRate: 1, phone: '', cnic: '', bankName: '', bankAccount: '',
+      startDate: '2026-11-02' } as Parameters<typeof buildEmployee>[1], id);
+    data = { ...data, employees: [...data.employees, { ...row, crewId, crewName: crewId }] };
+  };
+  employee('emp-w', 'Winding lead', 'crew-w');
+  employee('emp-a', 'Assembly lead', 'crew-a');
+
   // ── 5. Production: winding then assembly, with scrap ─────────────────────
   let produced = run(data, { id: 'wdg-1', stage: 'winding', date: '2026-11-04', output: 'motor', good: 100, rate: 150, crewId: 'crew-w',
     issued: { wire: { issuedQty: 51, returnedQty: 0.5 } }, scrapKg: 0.3 });
@@ -213,7 +223,7 @@ test('A to Z: one factory month from item setup to closed books and reports', ()
   for (const row of beforeWrong.items) assert.equal(byId(data.items, row.id).onHand, row.onHand, 'reversal restores ' + row.sku);
   for (const account of beforeWrong.accounts) assert.equal(balance(data, account.code), account.balance, 'reversal restores ' + account.code);
   assertBooksIntegrity(data, 'production reversal');
-  assert.throws(() => prepareProduction(data, { ...assembly, id: 'too-many', goodQty: 30, plannedQty: 30,
+  assert.throws(() => prepareProduction(data, { ...assembly, id: 'too-many', goodQty: 30, plannedQty: 30, workerOutput: undefined,
     consumptionLines: assembly.consumptionLines.map(line => ({ ...line, issuedQty: undefined })) }, true), /stock|available|enough/i,
   'cannot assemble more fans than motors in stock');
 
@@ -224,14 +234,6 @@ test('A to Z: one factory month from item setup to closed books and reports', ()
   assertBooksIntegrity(data, 'stock count and hold');
 
   // ── 7. Attendance and Thursday theka payroll (pay date Thu 5 Nov) ───────
-  const employee = (id: string, name: string, crewId: string) => {
-    const row = buildEmployee(data.employees, { name, designation: 'Karigar', department: crewId === 'crew-w' ? 'Motor Winding' : 'Fan Assembly', shift: 'Unassigned', status: 'active',
-      earningMethod: 'theka_piece_rate', paymentSchedule: 'weekly_thursday', baseRate: 1, phone: '', cnic: '', bankName: '', bankAccount: '',
-      startDate: '2026-11-02' } as Parameters<typeof buildEmployee>[1], id);
-    data = { ...data, employees: [...data.employees, { ...row, crewId, crewName: crewId, crewSplitPct: 100 }] };
-  };
-  employee('emp-w', 'Winding lead', 'crew-w');
-  employee('emp-a', 'Assembly lead', 'crew-a');
   data = applyAttendance(data, { employeeId: 'emp-w', date: '2026-11-04', status: 'P', checkIn: '09:00', checkOut: '17:00', checkOutNextDay: false }, today);
   data = applyAttendance(data, { employeeId: 'emp-a', date: '2026-11-04', status: 'A', checkIn: '', checkOut: '', checkOutNextDay: false }, today);
   assert.throws(() => applyAttendance(data, { employeeId: 'emp-w', date: '2026-12-31', status: 'P', checkIn: '', checkOut: '', checkOutNextDay: false }, today), /today or an earlier/);

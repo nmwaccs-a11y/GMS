@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createInitialSeedData } from './erp-seed';
-import { applyCrew, crewShares, crewSummaries, removeCrew } from './crews';
+import { applyCrew, crewSummaries, removeCrew } from './crews';
 import { weeklyThekaLines } from './theka-payroll';
 
 const base = () => {
@@ -10,27 +10,29 @@ const base = () => {
   return { ...data, productionRuns: data.productionRuns.map(run => run.status === 'draft' || run.status === 'pending_approval' ? { ...run, status: 'posted' as const } : run) };
 };
 
-test('crew shares follow the Thursday pay split', () => {
-  assert.deepEqual(crewShares([{ crewSplitPct: 60 }, {}, {}]), [60, 20, 20]);
-  assert.deepEqual(crewShares([{}, {}]), [50, 50]);
-  assert.deepEqual(crewShares([{ crewSplitPct: 30 }, { crewSplitPct: 30 }]), [50, 50], 'set shares that do not reach 100% are scaled');
+test('crew members show the units they made and the pay they earned', () => {
+  const data = createInitialSeedData();
+  const crew = crewSummaries(data).find(entry => entry.id === 'crew-rasheed')!;
+  assert.deepEqual(crew.members.map(member => [member.employee.id, member.units]), [['emp-01', 50], ['emp-02', 36], ['emp-03', 32]]);
+  assert.equal(crew.members.reduce((sum, member) => sum + member.pay, 0), 19470);
+  const none = crewSummaries(data, { from: '2027-01-01', to: '2027-01-31' }).find(entry => entry.id === 'crew-rasheed')!;
+  assert.ok(none.members.every(member => member.units === 0 && member.pay === 0));
 });
 
 test('a crew can be created, renamed and given new members', () => {
   const data = base();
   const piece = data.employees.filter(employee => employee.earningMethod === 'theka_piece_rate');
   const [a, b] = piece;
-  const made = applyCrew(data, { name: '  Night   line ', members: [{ employeeId: a.id, sharePct: 70 }, { employeeId: b.id }] }, 'n1');
+  const made = applyCrew(data, { name: '  Night   line ', members: [{ employeeId: a.id }, { employeeId: b.id }] }, 'n1');
   assert.equal(made.crewId, 'crew-n1');
   assert.equal(made.name, 'Night line');
   const next = { ...data, employees: made.employees };
   const crew = crewSummaries(next).find(entry => entry.id === 'crew-n1')!;
-  assert.deepEqual(crew.members.map(member => [member.employee.id, member.sharePct]), [[a.id, 70], [b.id, 30]]);
+  assert.deepEqual(new Set(crew.members.map(member => member.employee.id)), new Set([a.id, b.id]));
 
   const renamed = applyCrew(next, { crewId: 'crew-n1', name: 'Night shift line', members: [{ employeeId: a.id }] }, 'x');
   const after = renamed.employees;
   assert.equal(after.find(employee => employee.id === a.id)?.crewName, 'Night shift line');
-  assert.equal(after.find(employee => employee.id === a.id)?.crewSplitPct, undefined);
   assert.equal(after.find(employee => employee.id === b.id)?.crewId, undefined, 'a person taken out of the crew leaves it');
 });
 
@@ -43,8 +45,7 @@ test('crew rules are checked', () => {
   assert.throws(() => applyCrew(data, { name: taken.crewName!.toUpperCase(), members: [{ employeeId: piece[0].id }] }, 'x'), /already exists/);
   assert.throws(() => applyCrew(data, { name: 'New', members: [] }, 'x'), /at least one/);
   assert.throws(() => applyCrew(data, { name: 'New', members: [{ employeeId: salaried.id }] }, 'x'), /piecework/);
-  assert.throws(() => applyCrew(data, { name: 'New', members: [{ employeeId: piece[0].id, sharePct: 60 }, { employeeId: piece[1].id, sharePct: 30 }] }, 'x'), /add up to 90%/);
-  assert.throws(() => applyCrew(data, { name: 'New', members: [{ employeeId: piece[0].id, sharePct: 110 }] }, 'x'), /0 to 100/);
+  assert.throws(() => applyCrew(data, { name: 'New', members: [{ employeeId: piece[0].id }, { employeeId: piece[0].id }] }, 'x'), /only once/);
 });
 
 test('a crew with batches awaiting approval cannot be emptied', () => {

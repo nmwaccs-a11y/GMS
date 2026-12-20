@@ -4,7 +4,6 @@ import {
   computeWeightedAverageCost,
   explodeBomForBatch,
   calculateProductionCosting,
-  computeCrewSplit,
   aggregateThekaFromRuns,
   computeProfitAndLoss,
   getRolePermissions,
@@ -133,90 +132,6 @@ test('calculateProductionCosting nets recoverable copper scrap credit and adds d
     costing.materialCost + costing.directLaborCost - costing.scrapCredit
   );
   assert.ok(costing.unitOutputCost > 2400 && costing.unitOutputCost < 2500);
-});
-
-test('computeCrewSplit divides Thursday Theka earnings accurately by crew member shares', () => {
-  const line: ThekaPayrollLine = {
-    id: 'th-1',
-    crewId: 'crew-rasheed',
-    crewName: 'Ustad Rasheed Winding Crew',
-    department: 'Motor Winding',
-    operation: 'Motor Winding',
-    approvedUnits: 200,
-    rate: 165,
-    grossEarnings: 33000,
-    adjustments: -3000,
-    netPay: 30000,
-    batchNumbers: ['WDG-2026-112', 'WDG-2026-115'],
-    approvalStatus: 'pending',
-    paymentStatus: 'unpaid',
-  };
-
-  const employees: Employee[] = [
-    {
-      id: 'e1',
-      code: 'EMP-011',
-      name: 'Ustad Rasheed',
-      department: 'Motor Winding',
-      designation: 'Head Winder',
-      crewId: 'crew-rasheed',
-      crewName: 'Ustad Rasheed Winding Crew',
-      crewSplitPct: 40,
-      earningMethod: 'theka_piece_rate',
-      paymentSchedule: 'weekly_thursday',
-      baseRate: 165,
-      shift: 'Shift A (08:00–17:00)',
-      cnic: '',
-      bankName: 'Meezan Bank',
-      bankAccount: 'PK44MEZN0001',
-      phone: '',
-      status: 'active',
-    },
-    {
-      id: 'e2',
-      code: 'EMP-012',
-      name: 'Bilal Ahmed',
-      department: 'Motor Winding',
-      designation: 'Winder',
-      crewId: 'crew-rasheed',
-      crewName: 'Ustad Rasheed Winding Crew',
-      crewSplitPct: 30,
-      earningMethod: 'theka_piece_rate',
-      paymentSchedule: 'weekly_thursday',
-      baseRate: 165,
-      shift: 'Shift A (08:00–17:00)',
-      cnic: '',
-      bankName: 'Meezan Bank',
-      bankAccount: 'PK44MEZN0002',
-      phone: '',
-      status: 'active',
-    },
-    {
-      id: 'e3',
-      code: 'EMP-013',
-      name: 'Kashif Mehmood',
-      department: 'Motor Winding',
-      designation: 'Assistant Winder',
-      crewId: 'crew-rasheed',
-      crewName: 'Ustad Rasheed Winding Crew',
-      crewSplitPct: 30,
-      earningMethod: 'theka_piece_rate',
-      paymentSchedule: 'weekly_thursday',
-      baseRate: 165,
-      shift: 'Shift A (08:00–17:00)',
-      cnic: '',
-      bankName: 'HBL',
-      bankAccount: 'PK91HABB0003',
-      phone: '',
-      status: 'active',
-    },
-  ];
-
-  const splits = computeCrewSplit(line, employees);
-  assert.equal(splits.length, 3);
-  assert.equal(splits[0].netShare, 12000);
-  assert.equal(splits[1].netShare, 9000);
-  assert.equal(splits[2].netShare, 9000);
 });
 
 test('aggregateThekaFromRuns only includes posted batches, excluding drafts and pending approvals', () => {

@@ -30,7 +30,8 @@ import { itemCategory, productCategories } from '@/lib/product-categories';
 import { departmentList } from '@/lib/work-lists';
 import { bomReleaseIssue, buildConsumption, canBuildItem, effectiveBom, type MaterialEntry } from '@/lib/manufacturing-boms';
 import { batchPieceRate } from '@/lib/piece-rates';
-import { productionCrews } from '@/lib/employee-records';
+import { formatPayRate, productionCrews } from '@/lib/employee-records';
+import { batchWorkerOutput, crewMembers } from '@/lib/worker-output';
 import { factoryDate } from '@/lib/procurement';
 import { batchScrapLines, canEditProduction, nextProductionNumber, productionScrapValue, type ProductionInput } from '@/lib/production-records';
 import {
@@ -179,6 +180,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
   const [crewId, setCrewId] = useState(editing?.crewId ?? '');
   const [good, setGood] = useState(editing?.goodQty ?? 0);
   const [rejects, setRejects] = useState(editing?.rejectQty ?? 0);
+  const [unitsBy, setUnitsBy] = useState<Record<string, string>>(() => Object.fromEntries((editing?.workerOutput ?? []).map(row => [row.employeeId, String(row.goodQty)])));
   const [planned, setPlanned] = useState(editing?.plannedQty);
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [varianceReason, setVarianceReason] = useState(editing?.varianceReason ?? '');
@@ -210,6 +212,10 @@ function ProductionBatchForm({ stage, editing, onClose }: {
   const crew = crews.find(candidate => candidate.id === crewId) ?? (editing?.crewId === crewId
     ? { id: editing.crewId, name: editing.crewName } : undefined);
   const crewOptions = crew && !crews.some(candidate => candidate.id === crew.id) ? [...crews, crew] : crews;
+  const members = crew ? crewMembers(data.employees, crew.id) : [];
+  const workerOutput = members.length > 1 ? members.map(member => ({ employeeId: member.id, employeeName: member.name, goodQty: Number(unitsBy[member.id]) || 0 }))
+    .filter(row => row.goodQty > 0) : undefined;
+  const unitsGiven = workerOutput?.reduce((sum, row) => sum + row.goodQty, 0) ?? good;
 
   function selectOutput(id: string) {
     setOutput(id);
@@ -227,7 +233,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
     const result = createAndSaveProductionRun({
       editId: editing?.id, targetStatus, stage, outputItemId: output, bomId: activeRecipe.id, crewId: crew.id,
       crewName: crew.name, goodQty: good, plannedQty: planned ?? good + rejects, rejectQty: rejects,
-      consumptionLines: lines, pieceRate, scrap, notes, varianceReason,
+      consumptionLines: lines, pieceRate, scrap, notes, varianceReason, workerOutput,
     });
     if ('error' in result) setError(result.error);
     else onClose();
@@ -290,7 +296,29 @@ function ProductionBatchForm({ stage, editing, onClose }: {
                 onChange={event => setPlanned(event.target.value ? Number(event.target.value) : undefined)} /></label>}
           </div>
         </EntrySection>
-        <EntrySection title="Material issues and returns">
+        {members.length > 0 && <EntrySection title="Units made by each person">
+          {members.length === 1 ? <p className="text-sm text-[var(--erp-chart-caption)]">
+            {members[0].name} is the only person in this crew, so all {good} accepted units and their pay ({formatPayRate(cost.directLaborCost)}) go to them.
+          </p> : <div className="space-y-3">
+            <p className="text-sm text-[var(--erp-chart-caption)]">Each person is paid for the accepted units they made, at {formatPayRate(pieceRate)} a unit. Needed before the batch is submitted or posted.</p>
+            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+              {members.map(member => {
+                const units = Number(unitsBy[member.id]) || 0;
+                return <label key={member.id} className="flex items-center gap-3 text-sm">
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{member.name}</span>
+                    <span className="block text-xs tabular-nums text-[var(--erp-chart-caption)]">{units ? formatPayRate(Math.round(units * pieceRate * 100) / 100) : 'No units'}</span></span>
+                  <input type="number" min="0" step="1" inputMode="numeric" aria-label={'Units made by ' + member.name} value={unitsBy[member.id] ?? ''}
+                    onChange={event => { setUnitsBy(previous => ({ ...previous, [member.id]: event.target.value })); setError(''); }}
+                    className={cn(inputClass, 'h-9 w-24 text-right tabular-nums')} />
+                </label>;
+              })}
+            </div>
+            <p className={cn('text-xs tabular-nums', unitsGiven === good ? 'text-[var(--erp-chart-caption)]' : 'text-[var(--erp-danger)]')}>
+              {unitsGiven} of {good} accepted units given{unitsGiven < good ? ` · ${good - unitsGiven} still to give` : unitsGiven > good ? ` · ${unitsGiven - good} too many` : ''}
+            </p>
+          </div>}
+        </EntrySection>}
+                <EntrySection title="Material issues and returns">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead><tr>{['Component', 'BOM quantity', 'Issue / return', 'Net used', 'Available / shortage'].map(label =>
@@ -598,6 +626,7 @@ function ProductionRegister() {
                       </td>
                       <td className="py-3 px-4 text-xs text-fg-2">
                         {run.crewName}
+                        <WorkerUnits run={run} />
                       </td>
                       <td className="py-3 px-3 text-right tabular-nums text-xs">
                         <span className="font-semibold text-[var(--erp-success)]">{run.goodQty}</span>
@@ -650,4 +679,16 @@ function ProductionRegister() {
       {entryDialogs}
     </div>
   );
+}
+
+/** Who made a batch's accepted units, under the crew name. */
+function WorkerUnits({ run }: { run: ProductionRun }) {
+  const { data } = useErp();
+  if (run.status === 'reversed') return null;
+  const rows = batchWorkerOutput(run, data.employees);
+  if (rows) return rows.length > 1 ? <div className="mt-0.5 max-w-56 text-[11px] leading-snug text-fg-4">
+    {rows.map(row => row.employeeName + ' ' + row.goodQty).join(' · ')}
+  </div> : null;
+  return crewMembers(data.employees, run.crewId).length > 1
+    ? <div className="mt-0.5 text-[11px] text-warning">Units per person not entered</div> : null;
 }

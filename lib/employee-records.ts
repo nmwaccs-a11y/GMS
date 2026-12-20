@@ -28,12 +28,10 @@ export function formatPayRate(rate: number) {
   });
 }
 
-export type NewEmployee = Omit<Employee, 'id' | 'code' | 'crewId' | 'crewName' | 'crewSplitPct' | 'startDate'> & {
+export type NewEmployee = Omit<Employee, 'id' | 'code' | 'crewId' | 'crewName' | 'startDate'> & {
   startDate: string;
   /** Piece-rate workers only. A new name starts a new crew; an empty name takes the worker off their crew. Omit to keep the current crew. */
   crewName?: string;
-  /** Share of the crew's weekly theka. Leave undefined to share what is left equally. */
-  crewSplitPct?: number;
 };
 
 export type ProductionCrew = { id: string; name: string; members: Employee[] };
@@ -90,22 +88,14 @@ export function buildEmployee(employees: Employee[], input: NewEmployee, id: str
   if (Boolean(bankName) !== Boolean(bankAccount)) throw new Error('Enter both the bank name and the account number, or leave both empty.');
 
   const crewName = input.crewName?.trim().replace(/\s+/g, ' ');
-  const split = input.crewSplitPct;
-  if (split !== undefined && (!Number.isFinite(split) || split < 0 || split > 100 || Math.round(split * 100) !== split * 100)) {
-    throw new Error('Enter a crew pay share between 0 and 100%, with up to two decimal places.');
-  }
-  let crew: Pick<Employee, 'crewId' | 'crewName' | 'crewSplitPct'> = {
-    crewId: existing?.crewId, crewName: existing?.crewName, crewSplitPct: existing?.crewSplitPct,
-  };
+  let crew: Pick<Employee, 'crewId' | 'crewName'> = { crewId: existing?.crewId, crewName: existing?.crewName };
   if (input.earningMethod !== 'theka_piece_rate' || crewName === '') {
-    crew = { crewId: undefined, crewName: undefined, crewSplitPct: undefined };
+    crew = { crewId: undefined, crewName: undefined };
   } else if (crewName !== undefined) {
     const same = (name?: string) => name?.toLowerCase() === crewName.toLowerCase();
     const match = employees.find(employee => employee.id !== id && employee.crewId && same(employee.crewName));
     crew = { crewId: match?.crewId ?? (existing?.crewId && same(existing.crewName) ? existing.crewId : 'crew-' + id),
-      crewName: match?.crewName ?? crewName, crewSplitPct: split };
-  } else if (input.crewSplitPct !== undefined) {
-    crew = { ...crew, crewSplitPct: split };
+      crewName: match?.crewName ?? crewName };
   }
 
   const sequence = employees.reduce((highest, employee) => {
@@ -113,10 +103,13 @@ export function buildEmployee(employees: Employee[], input: NewEmployee, id: str
     return match ? Math.max(highest, Number(match[1])) : highest;
   }, 100);
 
-  const { crewName: _crewName, crewSplitPct: _crewSplitPct, ...details } = input;
-  void _crewName; void _crewSplitPct;
+  const { crewName: _crewName, ...details } = input;
+  void _crewName;
+  // Older records carried a fixed share of crew pay. Pay now follows the units each person makes.
+  const { crewSplitPct: _legacyShare, ...kept } = (existing ?? {}) as Employee & { crewSplitPct?: number };
+  void _legacyShare;
   return {
-    ...existing, ...details, ...crew, id, code: existing?.code ?? 'GMS-' + (sequence + 1), name, designation, phone,
+    ...kept, ...details, ...crew, id, code: existing?.code ?? 'GMS-' + (sequence + 1), name, designation, phone,
     startDate: input.startDate || undefined, shift: shift?.id ?? 'Unassigned',
     cnic: cnic ? cnic.replace(/^(\d{5})(\d{7})(\d)$/, '$1-$2-$3') : '',
     bankName, bankAccount,

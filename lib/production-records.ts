@@ -1,5 +1,6 @@
 import { lockedThekaBatch } from './theka-payroll';
-import type { CatalogItem, ProductionRun, ProductionScrapLine, ProductionStatus, StockMovement } from './erp-types';
+import type { CatalogItem, ProductionRun, ProductionScrapLine, ProductionStatus, StockMovement, WorkerOutput } from './erp-types';
+import type { EntryCorrection } from './entry-edits';
 import type { ErpSeedData } from './erp-seed';
 import { documentNumber } from './procurement';
 import { bomReleaseIssue, effectiveBom, standardComponentQty } from './manufacturing-boms';
@@ -7,9 +8,10 @@ import { availableStock, itemKind, roundQuantity, validQuantity } from './item-m
 import { calculateProductionCosting, productionValue } from './erp-engine';
 import { lastKnownCost, valueMovement } from './inventory-cost';
 import { productCategories } from './product-categories';
+import { batchWorkerOutput, normalizeWorkerOutput, workerOutputIssue } from './worker-output';
 
 export type ProductionInput = Pick<ProductionRun, 'stage' | 'outputItemId' | 'bomId' | 'crewId' | 'crewName' |
-  'plannedQty' | 'goodQty' | 'rejectQty' | 'plannedCopperKg' | 'actualCopperKg' | 'consumptionLines' | 'pieceRate' | 'notes' | 'varianceReason'> & {
+  'plannedQty' | 'goodQty' | 'rejectQty' | 'plannedCopperKg' | 'actualCopperKg' | 'consumptionLines' | 'pieceRate' | 'notes' | 'varianceReason' | 'workerOutput'> & {
   editId?: string;
   correctionReason?: string;
   targetStatus: Exclude<ProductionStatus, 'reversed'>;
@@ -48,7 +50,22 @@ export function productionPostingIssue(items: CatalogItem[], batch: ProductionRu
   }
 }
 
+/**
+ * The batch with the accepted units each person made. A one-person crew gets every unit;
+ * a larger crew must have its units entered, and they must add up to the accepted count,
+ * because each person is paid for their own units.
+ */
+export function withWorkerOutput(data: Pick<ErpSeedData, 'employees'>, batch: ProductionRun, required: boolean): ProductionRun {
+  const entered = normalizeWorkerOutput(batch.workerOutput, data.employees);
+  const rows = batchWorkerOutput({ ...batch, workerOutput: entered }, data.employees);
+  if (!required) return { ...batch, workerOutput: entered };
+  const issue = workerOutputIssue(rows ?? [], batch.goodQty, data.employees, batch.crewId);
+  if (issue) throw new Error(issue);
+  return { ...batch, workerOutput: rows };
+}
+
 export function prepareProduction(data: ErpSeedData, batch: ProductionRun, posting: boolean): ProductionRun {
+  batch = withWorkerOutput(data, batch, posting || batch.status === 'pending_approval');
   const { items } = data;
   const level = batch.stage === 'winding' ? 1 : 2;
   const bom = effectiveBom(data.boms, batch.outputItemId, level, batch.date);
@@ -189,4 +206,29 @@ export function productionCorrectionBase(data: ErpSeedData, run: ProductionRun, 
     ...data, items, stockMovements: data.stockMovements.filter(move => !moves.includes(move)),
     journalEntries: data.journalEntries.filter(entry => entry !== journal[0]),
   } };
+}
+
+/**
+ * Records how many accepted units each person made in a batch that is already saved or posted,
+ * so the crew's Thursday pay can be handed out by units. Stock and costs do not change.
+ */
+export function assignWorkerOutput(data: ErpSeedData, runId: string, rows: Pick<WorkerOutput, 'employeeId' | 'goodQty'>[],
+  actor: Pick<EntryCorrection, 'id' | 'at' | 'role'>): ErpSeedData {
+  const run = data.productionRuns.find(entry => entry.id === runId);
+  if (!run) throw new Error('This batch could not be found.');
+  if (run.status === 'reversed') throw new Error('This batch was reversed, so it has no pay to hand out.');
+  if (lockedThekaBatch(data, run)) throw new Error('This crew’s pay for the batch week is already approved. Reopen it on the Thursday pay page to change the units.');
+  const workerOutput = normalizeWorkerOutput(rows, data.employees) ?? [];
+  const issue = workerOutputIssue(workerOutput, run.goodQty, data.employees, run.crewId);
+  if (issue) throw new Error(issue);
+  const describe = (list?: WorkerOutput[]) => (list ?? []).map(row => `${row.employeeName} ${row.goodQty}`).join(', ') || 'Not entered';
+  const correction: EntryCorrection = {
+    ...actor, collection: 'productionRuns', recordId: run.id, reason: 'Units made by each person',
+    before: { workerOutput: describe(run.workerOutput) }, after: { workerOutput: describe(workerOutput) },
+  };
+  return {
+    ...data,
+    productionRuns: data.productionRuns.map(entry => entry.id === run.id ? { ...entry, workerOutput } : entry),
+    entryCorrections: [correction, ...(data.entryCorrections ?? [])],
+  };
 }

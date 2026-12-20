@@ -42,7 +42,6 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
       startDate: value('startDate'), cnic: value('cnic'), bankName: value('bankName'), bankAccount: value('bankAccount'),
       department, shift, status, earningMethod, paymentSchedule, baseRate: Number(value('baseRate')),
       crewName: piecework ? value('crewName') : '',
-      crewSplitPct: piecework && value('crewSplitPct') !== '' ? Number(value('crewSplitPct')) : undefined,
     }, employee?.id);
     if ('error' in result) setError(result.error);
     else onClose();
@@ -143,22 +142,15 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
                 <span>{rateLabels[earningMethod]}</span>
                 <input name="baseRate" defaultValue={employee?.baseRate} type="number" min={employee?.baseRate === 0 ? 0 : 0.01} step="0.01" className={inputClass} required />
               </label>
-              {earningMethod === 'theka_piece_rate' && <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <label className="block space-y-1 text-sm font-medium">
-                  <span>Production crew</span>
-                  <input name="crewName" list={formId + '-crews'} defaultValue={employee?.crewName} className={inputClass} maxLength={80}
-                    placeholder="e.g. Rasheed winding crew" required />
-                  <datalist id={formId + '-crews'}>
-                    {productionCrews(data.employees).map(crew => <option key={crew.id} value={crew.name} />)}
-                  </datalist>
-                  <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Pick a crew or type a new name. Batches are posted against the crew and its Thursday pay is split among its members. See every crew in People & payroll → Crews.</span>
-                </label>
-                <label className="block space-y-1 text-sm font-medium">
-                  <span>Share of crew pay (%)</span>
-                  <input name="crewSplitPct" type="number" min="0" max="100" step="0.01" defaultValue={employee?.crewSplitPct} className={inputClass} placeholder="Equal" />
-                  <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Blank shares equally.</span>
-                </label>
-              </div>}
+              {earningMethod === 'theka_piece_rate' && <label className="block space-y-1 text-sm font-medium">
+                <span>Production crew</span>
+                <input name="crewName" list={formId + '-crews'} defaultValue={employee?.crewName} className={inputClass} maxLength={80}
+                  placeholder="e.g. Rasheed winding crew" required />
+                <datalist id={formId + '-crews'}>
+                  {productionCrews(data.employees).map(crew => <option key={crew.id} value={crew.name} />)}
+                </datalist>
+                <span className="block text-xs font-normal text-[var(--erp-chart-caption)]">Pick a crew or type a new name. Batches are posted against the crew. Each person is paid for the units they make, at the batch piece rate. See every crew in People & payroll → Crews.</span>
+              </label>}
             </div>
           </Card>
 

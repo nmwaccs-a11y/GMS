@@ -10,6 +10,8 @@ import { availableStock, roundQuantity } from './item-master';
 import { daysBetween } from './parchi';
 import { itemCategory, productCategories } from './product-categories';
 import { weeklyThekaLines } from './theka-payroll';
+import { batchLaborCost } from './cost-adjustments';
+import { batchWorkerPay } from './worker-output';
 
 /* ------------------------------------------------------------------ */
 /* Catalogue                                                            */
@@ -1486,6 +1488,54 @@ function thekaSummary(ctx: ReportContext): ReportResult {
   };
 }
 
+function workerPay(ctx: ReportContext): ReportResult {
+  const people = new Map<string, { name: string; crew: string; units: number; batches: number; pay: number }>();
+  const unassigned = new Map<string, { crew: string; units: number; batches: number; pay: number }>();
+  for (const run of ctx.data.productionRuns) {
+    if (run.status !== 'posted' || !within(run.date, ctx)) continue;
+    const pay = batchWorkerPay(ctx.data, run);
+    if (!pay) {
+      const entry = unassigned.get(run.crewId) ?? { crew: run.crewName, units: 0, batches: 0, pay: 0 };
+      unassigned.set(run.crewId, { ...entry, units: entry.units + run.goodQty, batches: entry.batches + 1, pay: r2(entry.pay + batchLaborCost(ctx.data, run).total) });
+      continue;
+    }
+    for (const row of pay) {
+      const entry = people.get(row.employeeId) ?? { name: row.employeeName, crew: run.crewName, units: 0, batches: 0, pay: 0 };
+      people.set(row.employeeId, { ...entry, units: entry.units + row.goodQty, batches: entry.batches + 1, pay: r2(entry.pay + row.pay) });
+    }
+  }
+  const employee = (id: string) => ctx.data.employees.find(row => row.id === id);
+  const rows = [
+    ...[...people].map(([id, entry]) => ({ id, values: {
+      code: employee(id)?.code ?? '', employee: employee(id)?.name ?? entry.name, crew: employee(id)?.crewName ?? entry.crew,
+      batches: entry.batches, units: entry.units, rate: entry.units ? r2(entry.pay / entry.units) : null, pay: entry.pay,
+    } })).sort((a, b) => b.values.pay - a.values.pay),
+    ...[...unassigned].map(([id, entry]) => ({ id: 'unassigned-' + id, tone: 'warning' as const, values: {
+      code: '', employee: 'Units not given to people yet', crew: entry.crew, batches: entry.batches, units: entry.units, rate: null, pay: entry.pay,
+    } })),
+  ];
+  const pay = sum(rows.map(row => Number(row.values.pay)));
+  const units = rows.reduce((total, row) => total + Number(row.values.units), 0);
+  const waiting = sum([...unassigned.values()].map(entry => entry.pay));
+  return {
+    stats: [
+      { label: 'Piecework earned', value: pay, format: 'money' },
+      { label: 'Accepted units', value: units, format: 'count' },
+      { label: 'People paid', value: people.size, format: 'count' },
+      { label: 'Not given to people', value: waiting, format: 'money', tone: waiting ? 'warning' : undefined },
+    ],
+    columns: [
+      { key: 'code', label: 'Code', muted: true }, { key: 'employee', label: 'Person' }, { key: 'crew', label: 'Crew', muted: true },
+      { key: 'batches', label: 'Batches', format: 'count' }, { key: 'units', label: 'Units made', format: 'count' },
+      { key: 'rate', label: 'Average rate', format: 'money' }, { key: 'pay', label: 'Earned', format: 'money' },
+    ],
+    rows,
+    totals: { units, pay },
+    note: 'Each person is paid for the accepted units they made, at the batch piece rate, by batch date. Crew bonuses and deductions on the Thursday pay page are not included.',
+    empty: 'No posted piecework batches in this period.',
+  };
+}
+
 function attendanceSummary(ctx: ReportContext): ReportResult {
   const rows = ctx.data.employees.map(employee => {
     const record = ctx.data.attendance.find(entry => entry.employeeId === employee.id);
@@ -1684,6 +1734,7 @@ export const REPORTS: ReportDef[] = [
   { id: 'wastage', category: 'production_reports', title: 'Rejects & scrap', summary: 'Rejected units and scrap recovered, batch by batch', access: 'all', range: 'period', build: wastage },
   // Payroll & HR
   { id: 'theka_summary', category: 'payroll_reports', title: 'Piecework pay by crew', summary: 'Thursday piecework earned, paid and unpaid for each crew', access: 'payroll', range: 'period', build: thekaSummary },
+  { id: 'worker_pay', category: 'payroll_reports', title: 'Piecework pay by person', summary: 'Units each person made and what they earned for them', access: 'payroll', range: 'period', build: workerPay },
   { id: 'attendance_summary', category: 'payroll_reports', title: 'Attendance summary', summary: 'Present, absent, leave and overtime days per employee', access: 'payroll', range: 'period', build: attendanceSummary },
   { id: 'headcount', category: 'payroll_reports', title: 'Headcount', summary: 'Employees by department and how they are paid', access: 'all', range: 'none', build: headcount },
 ];

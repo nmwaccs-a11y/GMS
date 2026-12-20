@@ -62,7 +62,7 @@ export function EmployeesView() {
             <div><dt className="text-xs text-[var(--erp-chart-caption)]">Shift</dt><dd className="mt-0.5 font-medium">{shift ? shift.name : 'Unassigned'}{shift && <span className="block text-xs text-[var(--erp-chart-caption)]">{shiftHoursLabel(shift)}</span>}</dd></div>
             <div><dt className="text-xs text-[var(--erp-chart-caption)]">Earning method</dt><dd className="mt-0.5 font-medium">{EARNING_LABELS[employee.earningMethod]}</dd></div>
             <div><dt className="text-xs text-[var(--erp-chart-caption)]">Payment schedule</dt><dd className="mt-0.5 font-medium">{SCHEDULE_LABELS[employee.paymentSchedule]}</dd></div>
-            {employee.earningMethod === 'theka_piece_rate' && <div><dt className="text-xs text-[var(--erp-chart-caption)]">Production crew</dt><dd className="mt-0.5 font-medium">{employee.crewName ?? 'Not in a crew'}{employee.crewName && employee.crewSplitPct !== undefined && <span className="block text-xs text-[var(--erp-chart-caption)]">{employee.crewSplitPct}% of crew pay</span>}</dd></div>}
+            {employee.earningMethod === 'theka_piece_rate' && <div><dt className="text-xs text-[var(--erp-chart-caption)]">Production crew</dt><dd className="mt-0.5 font-medium">{employee.crewName ?? 'Not in a crew'}{employee.crewName && <span className="block text-xs text-[var(--erp-chart-caption)]">Paid for the units they make</span>}</dd></div>}
             {employee.startDate && <div><dt className="text-xs text-[var(--erp-chart-caption)]">Start date</dt><dd className="mt-0.5">{employee.startDate}</dd></div>}
             {employee.phone && <div><dt className="text-xs text-[var(--erp-chart-caption)]">Phone</dt><dd className="mt-0.5">{employee.phone}</dd></div>}
           </dl>

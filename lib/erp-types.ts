@@ -379,6 +379,14 @@ export interface ProductionRun {
   status: ProductionStatus;
   notes?: string;
   varianceReason?: string;
+  /** Accepted units made by each person in the crew; each is paid for their own units. */
+  workerOutput?: WorkerOutput[];
+}
+
+export interface WorkerOutput {
+  employeeId: string;
+  employeeName: string;
+  goodQty: number;
 }
 
 export interface ProductionScrapLine {
@@ -411,7 +419,6 @@ export interface Employee {
   designation: string;
   crewId?: string;
   crewName?: string;
-  crewSplitPct?: number;
   earningMethod: EarningMethod;
   paymentSchedule: PaymentSchedule;
   baseRate: number; // monthly salary, daily wage, weekly wage, or piece rate reference
@@ -480,6 +487,9 @@ export interface CrewSplitAllocation {
   employeeCode: string;
   employeeName: string;
   designation: string;
+  /** Accepted units this person made in the week. Missing on pay approved before pay by units. */
+  units?: number;
+  /** Share of the crew's pay in percent, for information. */
   splitPct: number;
   grossShare: number;
   netShare: number;
