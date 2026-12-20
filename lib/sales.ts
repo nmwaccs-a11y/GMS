@@ -1,7 +1,7 @@
 import { claimForReturn } from './damage-claims';
 import { appendJournal, requireOpenDate } from './accounting-controls';
 import { adjustedMovementCost } from './cost-adjustments';
-import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, lastKnownCost, paise, valueMovement, zeroCost } from './inventory-cost';
+import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, lastKnownCost, paise, scaleCost, valueMovement, zeroCost } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import { availableStock, roundQuantity } from './item-master';
 import type { AccountHead, JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesReturn, SalesOrderLine, UserRole } from './erp-types';
@@ -300,7 +300,10 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     let tax = 0;
     checkStockDate(data, date, [item.id]);
     // With no invoice to trace, fans return at the current average, or at the last cost on record when none are in stock.
-    let returnCost = costIn('unclassified', paise(lastKnownCost(item, data.stockMovements) * quantity));
+    // With units in stock they carry the stock's own split of materials and labour, so profit reports stay itemised.
+    let returnCost = item.onHand > 0 && item.inventoryCost
+      ? scaleCost(item.inventoryCost, paise(item.weightedAvgCost * quantity))
+      : costIn('unclassified', paise(lastKnownCost(item, data.stockMovements) * quantity));
     if (!manual) {
       const dispatched = invoice && dispatchDate(data, invoice);
       if (!invoice || !line || !dispatched) throw new Error('Choose a finished product from a dispatched invoice.');

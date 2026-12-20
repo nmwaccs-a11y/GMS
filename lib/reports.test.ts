@@ -142,3 +142,11 @@ test('party ledger shows customer sales as debits, supplier bills as credits, wi
   assert.equal(balanceSide('supplier', 100), 'Cr');
   assert.equal(balanceSide('supplier', -100), 'Dr');
 });
+
+test('a return without an invoice takes the stock cost split, even for more units than are in stock', async () => {
+  const { scaleCost, costTotal } = await import('./inventory-cost');
+  const shape = { materials: 600, winding: 300, assembly: 100, overhead: 0, scrap: 0, unclassified: 0 };
+  const cost = scaleCost(shape, 2501);
+  assert.equal(costTotal(cost), 2501);
+  assert.deepEqual([cost.materials, cost.winding, cost.assembly], [1501, 750, 250]);
+});

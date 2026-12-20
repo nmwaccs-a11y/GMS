@@ -58,6 +58,22 @@ export function allocatePaise(value: number, quantity: number, available: number
   return (Math.sign(value) * Number((BigInt(2) * numerator + divisor) / (BigInt(2) * divisor))) || 0;
 }
 
+/** A cost of exactly `total` paise, split across components in the same proportions as `shape`. */
+export function scaleCost(shape: InventoryCost, total: number): InventoryCost {
+  const whole = costTotal(shape);
+  if (whole <= 0) return costIn('unclassified', total);
+  const result = zeroCost();
+  let cumulative = 0;
+  let allocated = 0;
+  for (const component of components) {
+    cumulative += shape[component];
+    const share = Math.round(cumulative * total / whole);
+    result[component] = share - allocated;
+    allocated = share;
+  }
+  return result;
+}
+
 export function allocateCost(cost: InventoryCost, quantity: number, available: number): InventoryCost {
   const result = zeroCost();
   let cumulative = 0;

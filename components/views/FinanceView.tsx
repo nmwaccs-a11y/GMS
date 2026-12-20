@@ -10,7 +10,7 @@ import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, Lock } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
-import { financialAccountType, journalProfit, postedProfitAndLoss, stockReconciliation } from '@/lib/posted-reports';
+import { REPAIR_INCOME_CODE, financialAccountType, journalProfit, postedProfitAndLoss, stockReconciliation } from '@/lib/posted-reports';
 import { agedBalances, partyActivity, partyReconciliation, partyStatement } from '@/lib/party-ledger';
 import { ReversePostingButton } from './ReversePostingButton';
 import { SupplierPaymentForm } from './SupplierPaymentForm';
@@ -311,9 +311,11 @@ export function FinanceView() {
             {([
               ['Materials and freight', pnl.directMaterialCogs], ['Sub-assembly labour', pnl.directWindingLaborCogs],
               ['Final assembly labour', pnl.directAssemblyLaborCogs], ['Overhead', pnl.otherCogs],
-              ['Scrap credit', pnl.factoryWastageCogs], ['Variances and unclassified cost', pnl.unclassifiedCogs],
-              ['Total COGS', pnl.totalCogs],
-            ] as const).map(([label, amount]) => <div key={label}><dt className="text-sm">{label}</dt><dd className="font-semibold">{formatPKR(amount)}</dd></div>)}
+              ['Scrap credit', pnl.factoryWastageCogs], ['Product cost not split', pnl.unclassifiedCogs],
+              ['Production variances', pnl.productionVarianceCogs], ['Stock count differences', pnl.countVarianceCogs],
+              ['Warranty & repair cost', pnl.repairCogs], ['Total COGS', pnl.totalCogs],
+            ] as const).filter(([label, amount]) => amount || label === 'Total COGS')
+              .map(([label, amount]) => <div key={label}><dt className="text-sm">{label}</dt><dd className="font-semibold">{formatPKR(amount)}</dd></div>)}
           </dl>
         </Card>
 
@@ -444,15 +446,27 @@ export function FinanceView() {
       amount: pnl.netSales,
       type: 'header',
       drill: 'sales',
-      note: 'Revenue from posted dealer invoices',
+      note: 'Product sales on posted invoices, less returns',
     },
+    ...(pnl.repairIncome ? [{
+      id: 'repair',
+      label: 'Repair charges',
+      amount: pnl.repairIncome,
+      type: 'subtotal',
+      drill: 'repair',
+      note: 'Damage invoices billed to customers for damage they caused',
+    }] : []),
     {
       id: 'cogs',
       label: 'Cost of goods sold (COGS)',
-      amount: -pnl.totalCogs,
+      amount: -pnl.totalCogs || 0,
       type: 'subtotal',
       drill: 'cogs',
-      note: 'Posted sale costs, returns, and valuation adjustments',
+      note: [
+        'Products sold ' + formatPKR(pnl.productCogs),
+        pnl.repairCogs ? 'warranty & repairs ' + formatPKR(pnl.repairCogs) : '',
+        pnl.productionVarianceCogs || pnl.countVarianceCogs ? 'variances ' + formatPKR(pnl.productionVarianceCogs + pnl.countVarianceCogs) : '',
+      ].filter(Boolean).join(' · '),
     },
     {
       id: 'gp',
@@ -460,12 +474,12 @@ export function FinanceView() {
       amount: pnl.grossProfit,
       type: 'highlight',
       drill: null,
-      note: `Sales minus the cost of goods sold · ${pnl.grossMarginPct}% of sales`,
+      note: `${pnl.repairIncome ? 'Sales and repair charges' : 'Sales'} minus the cost of goods sold · ${pnl.grossMarginPct}% margin`,
     },
     {
       id: 'opex',
       label: 'Operating expenses',
-      amount: -pnl.operatingExpenses,
+      amount: -pnl.operatingExpenses || 0,
       type: 'subtotal',
       drill: 'expense',
       note: 'Recorded factory and office expenses',
@@ -484,7 +498,8 @@ export function FinanceView() {
   const drilledJournals = drillCategory
     ? recordsInPeriod(data.journalEntries, period).filter(entry => entry.lines.some(line => {
       const type = financialAccountType(accountTypes, line.accountCode);
-      return drillCategory === 'sales' ? type === 'Revenue' : drillCategory === 'cogs' ? type === 'COGS' : type === 'Expense';
+      return drillCategory === 'sales' ? type === 'Revenue' && line.accountCode !== REPAIR_INCOME_CODE : drillCategory === 'repair' ? line.accountCode === REPAIR_INCOME_CODE
+        : drillCategory === 'cogs' ? type === 'COGS' : type === 'Expense';
     }))
     : [];
 

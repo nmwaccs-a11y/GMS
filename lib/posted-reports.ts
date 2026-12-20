@@ -29,18 +29,46 @@ export function controlBalanceAt(data: ErpSeedData, code: string, end: string, n
   return paise(account?.balance ?? 0) - (normal === 'debit' ? futureDebit : -futureDebit);
 }
 
-export function postedProfitAndLoss(data: ErpSeedData, start: string, end: string): ProfitLossSummary & { otherCogs: number; unclassifiedCogs: number } {
+/** Income from damage invoices: shown apart from product sales. */
+export const REPAIR_INCOME_CODE = '4150';
+/** Cost-of-sales accounts that are not the cost of products sold. */
+const COGS_LINES = { '5130': 'productionVarianceCogs', '5140': 'countVarianceCogs', '5150': 'repairCogs' } as const;
+
+export type PostedProfitAndLoss = ProfitLossSummary & {
+  otherCogs: number;
+  /** Cost of products sold (5010) that carries no material/labour split, e.g. returns of older sales. */
+  unclassifiedCogs: number;
+  /** Repair charges billed on damage invoices (4150). Not part of net sales. */
+  repairIncome: number;
+  /** Cost of products sold, net of returns (5010). */
+  productCogs: number;
+  productionVarianceCogs: number;
+  countVarianceCogs: number;
+  /** Spare parts, replacement units and write-offs on damage claims (5150). */
+  repairCogs: number;
+};
+
+export function postedProfitAndLoss(data: ErpSeedData, start: string, end: string): PostedProfitAndLoss {
   const types = new Map(data.accounts.map(account => [account.code, account.type]));
   let sales = 0;
   let cogs = 0;
   let expense = 0;
+  let repairIncome = 0;
+  const cogsLines = { productionVarianceCogs: 0, countVarianceCogs: 0, repairCogs: 0 };
   for (const entry of data.journalEntries) {
     if (entry.date < start || entry.date > end) continue;
     const movement = journalProfit(entry, types);
     sales += movement.sales;
     cogs += movement.cogs;
     expense += movement.expense;
+    for (const line of entry.lines) {
+      const debit = paise(line.debit) - paise(line.credit);
+      if (line.accountCode === REPAIR_INCOME_CODE) repairIncome -= debit;
+      const key = COGS_LINES[line.accountCode as keyof typeof COGS_LINES];
+      if (key) cogsLines[key] += debit;
+    }
   }
+  sales -= repairIncome;
   let split = zeroCost();
   for (const move of data.stockMovements) {
     if (move.date < start || move.date > end || !move.cost || (move.sourceType !== 'sales_invoice' && move.sourceType !== 'sales_return')) continue;
@@ -54,12 +82,17 @@ export function postedProfitAndLoss(data: ErpSeedData, start: string, end: strin
       if (move) split = addCost(split, change.cost, move.direction === 'out' ? 1 : -1);
     }
   }
-  const gross = sales - cogs;
+  // Revenue is product sales plus repair charges; margins are on that total.
+  const revenue = sales + repairIncome;
+  const gross = revenue - cogs;
   const net = gross - expense;
+  const productCogs = cogs - cogsLines.productionVarianceCogs - cogsLines.countVarianceCogs - cogsLines.repairCogs;
   return { netSales: sales / 100, totalCogs: cogs / 100, grossProfit: gross / 100, operatingExpenses: expense / 100, netProfit: net / 100,
+    repairIncome: repairIncome / 100, productCogs: productCogs / 100, productionVarianceCogs: cogsLines.productionVarianceCogs / 100,
+    countVarianceCogs: cogsLines.countVarianceCogs / 100, repairCogs: cogsLines.repairCogs / 100,
     directMaterialCogs: split.materials / 100, directWindingLaborCogs: split.winding / 100, directAssemblyLaborCogs: split.assembly / 100,
-    factoryWastageCogs: split.scrap / 100, otherCogs: split.overhead / 100, unclassifiedCogs: (cogs - costTotal(split) + split.unclassified) / 100,
-    grossMarginPct: sales > 0 ? Math.round(gross / sales * 1000) / 10 : 0, netMarginPct: sales > 0 ? Math.round(net / sales * 1000) / 10 : 0 };
+    factoryWastageCogs: split.scrap / 100, otherCogs: split.overhead / 100, unclassifiedCogs: (productCogs - costTotal(split) + split.unclassified) / 100,
+    grossMarginPct: revenue > 0 ? Math.round(gross / revenue * 1000) / 10 : 0, netMarginPct: revenue > 0 ? Math.round(net / revenue * 1000) / 10 : 0 };
 }
 
 export function stockReconciliation(data: ErpSeedData, end: string) {

@@ -12,6 +12,7 @@ import { partyActivity } from './party-ledger';
 import { reversePosting } from './posting-reversals';
 import { applySale } from './sales';
 import { damageClaimDocument } from './print-damage';
+import { postedProfitAndLoss } from './posted-reports';
 import { applyStockAdjustment } from './stock-adjustments';
 
 const today = '2026-12-19';
@@ -93,6 +94,9 @@ test('a customer fault: damaged parts are billed on a damage invoice with labour
   assert.equal(data.dealers[0].outstandingBalance, 2700);
   assert.deepEqual(partyActivity(data, 'ar').get('dlr')!.map(line => [line.reference, line.amount]), [['DI-2026-001', 2700]]);
   assertBooksIntegrity(data, 'customer billed', today);
+  // The profit and loss keeps repair charges and repair cost apart from product sales.
+  const pl = postedProfitAndLoss(data, '2026-12-01', today);
+  assert.deepEqual([pl.netSales, pl.repairIncome, pl.productCogs, pl.repairCogs, pl.totalCogs, pl.grossProfit], [0, 2700, 0, 960, 960, 1740]);
   // The printed damage invoice lists the billed parts and labour, and the amount due.
   const paper = damageClaimDocument(data, claim);
   assert.equal(paper.title, 'Damage invoice');
