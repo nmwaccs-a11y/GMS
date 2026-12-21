@@ -235,6 +235,15 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     if (!voiding && !changedPrice) return { reference: invoice.invoiceNumber, data: next };
     const number = documentNumber(delta > 0 ? 'SDB' : 'SCR', date, (data.salesPriceNotes ?? []).map(note => note.number));
     const note: SalesPriceNote = { id, number, date, invoiceId: invoice.id, discount, unitPrices, amount: delta, reason, ...actor, voidsInvoice: voiding };
+    // A price correction restates the invoice's own date, so that month's sales and profit show the right price. A void
+    // brings stock back and stays on the day it is posted.
+    const posted = voiding ? date : invoice.date;
+    if (!voiding) {
+      note.postedDate = posted;
+      if (data.accountingClosedThrough && posted <= data.accountingClosedThrough) {
+        throw new Error('This correction restates ' + posted + ', but accounting is closed through ' + data.accountingClosedThrough + '. Reopen that period first.');
+      }
+    }
     const lines: JournalLine[] = [];
     if (invoice.taxRate) next = { ...next, accounts: withTaxAccount(next.accounts) };
     const line = (accountCode: string, amount: number) => {
@@ -267,8 +276,9 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     }
     next = { ...next, dealers: updateDealer(invoice.dealerId, delta), salesPriceNotes: [note, ...(data.salesPriceNotes ?? [])] };
     return { reference: number, data: appendJournal(next, {
-      id: 'je-' + id, entryNo: documentNumber('JV', date, data.journalEntries.map(entry => entry.entryNo)), date,
-      sourceRef: number, relatedRef: invoice.invoiceNumber, dealerId: invoice.dealerId, description: reason, category: 'sales', lines,
+      id: 'je-' + id, entryNo: documentNumber('JV', posted, data.journalEntries.map(entry => entry.entryNo)), date: posted,
+      sourceRef: number, relatedRef: invoice.invoiceNumber, dealerId: invoice.dealerId,
+      description: reason + (posted !== date ? ' · restated to ' + posted : ''), category: 'sales', lines,
     }) };
   }
 

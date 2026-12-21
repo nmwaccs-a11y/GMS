@@ -57,6 +57,7 @@ export function adjustReceiptCost(data: ErpSeedData, input: {
   }, {
     code: invoice ? '2010' : '2025', name: invoice ? 'Accounts Payable — Suppliers' : 'Goods Received Not Invoiced',
     label: 'Purchase cost correction', relatedRef: invoice?.invoiceNumber ?? receipt.grnNumber, supplierId: invoice ? receipt.supplierId : undefined,
+    ledgerDate: invoice?.date,
   });
 }
 
@@ -87,7 +88,7 @@ export function adjustProductionRate(data: ErpSeedData, input: { runId: string; 
 
 function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: InventoryCost,
   details: Omit<CostAdjustment, 'number' | 'movementChanges' | 'stockChanges'>,
-  offset: { code: string; name: string; label: string; relatedRef: string; supplierId?: string }) {
+  offset: { code: string; name: string; label: string; relatedRef: string; supplierId?: string; ledgerDate?: string }) {
   const { id, date, reason } = details;
   const delta = costTotal(adjustment);
   // Traverse the same posting sequence used by the original moving average. Each production input
@@ -104,10 +105,6 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
     }
   }
   const returned = new Map<string, { quantity: number; correction: InventoryCost }>();
-  let cogs = 0;
-  let purchaseVariance = 0;
-  let countVariance = 0;
-  let repairCost = 0;
   for (const move of sequence) {
     const pool = pools.get(move.itemId) ?? zeroCost();
     const linkedId = move.reversesMovementId ?? move.costSourceMovementId;
@@ -175,55 +172,87 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
       changes.set(move.id, { movementId: move.id, cost: correction, before: pool });
     }
     if (empty(correction)) continue;
-    const value = costTotal(correction);
     if (batch && move.direction === 'out' && !move.reversesMovementId) batches.set(batch.id, addCost(pending ?? zeroCost(), correction));
-    else if (move.sourceType === 'sales_invoice' || move.sourceType === 'sales_return') cogs += move.direction === 'out' ? value : -value;
-    else if (move.sourceType === 'purchase_return') purchaseVariance += move.direction === 'out' ? value : -value;
-    else if (move.sourceType === 'scrap_adjustment') countVariance += move.direction === 'out' ? value : -value;
-    else if (move.sourceType === 'damage_repair') repairCost += move.direction === 'out' ? value : -value;
-    else if (move.direction === 'out' && !move.reversesMovementId) throw new Error('Review the cost destination for ' + move.sourceRef + '.');
+    else if (move.direction === 'out' && !move.reversesMovementId && !['sales_invoice', 'sales_return', 'purchase_return', 'scrap_adjustment', 'damage_repair'].includes(move.sourceType)) {
+      throw new Error('Review the cost destination for ' + move.sourceRef + '.');
+    }
   }
   if ([...batches.values()].some(cost => !empty(cost))) throw new Error('A dependent batch has no costed output.');
   if (data.costAdjustments?.some(note => note.date > date && (note.stockChanges.some(line => pools.has(line.itemId)) ||
     note.movementChanges.some(line => changes.has(line.movementId))))) {
     throw new Error('This adjustment would precede a later correction in the same cost trace.');
   }
-  const amounts = new Map<string, { name: string; value: number }>();
-  function account(code: string, name: string, value: number) {
-    amounts.set(code, { name, value: (amounts.get(code)?.value ?? 0) + value });
-  }
   const stockChanges: CostAdjustment['stockChanges'] = [];
   const items = data.items.map(item => {
     const cost = pools.get(item.id);
     if (!cost || empty(cost)) return item;
     stockChanges.push({ itemId: item.id, cost });
-    const asset = stockAsset(item);
-    account(asset.accountCode, asset.accountName, costTotal(cost));
     return withInventoryCost(item, item.onHand, addCost(itemCost(item), cost));
   });
-  account('5010', 'Cost of Goods Sold', cogs);
-  account('5130', 'Purchase Return Variance', purchaseVariance);
-  account('5140', 'Inventory Count Variance', countVariance);
-  account('5150', 'Warranty & Repair Cost', repairCost);
-  account(offset.code, offset.name, -delta);
-  const number = documentNumber(details.productionRunId ? 'LCA' : 'PCA', date, (data.costAdjustments ?? []).map(note => note.number));
-  const note: CostAdjustment = { ...details, number, stockChanges, movementChanges: [...changes.values()] };
-  const lines: JournalLine[] = [...amounts].filter(([, entry]) => entry.value).map(([accountCode, entry]) => ({
-    accountCode, accountName: data.accounts.find(account => account.code === accountCode)?.name ?? entry.name,
-    debit: Math.max(0, entry.value) / 100, credit: Math.max(0, -entry.value) / 100,
-  }));
-  const accounts = [...data.accounts];
-  for (const code of ['5130', '5140', '5150']) {
-    if (amounts.get(code)?.value && !accounts.some(entry => entry.code === code)) {
-      accounts.push({ code, name: amounts.get(code)!.name, type: 'COGS', balance: 0 });
+  // Restate: book each changed stock entry on its own date, so every month shows what it would have shown had the
+  // rate been right first time. The supplier or payroll side lands on the receipt, bill or batch date.
+  const byDate = new Map<string, Map<string, { name: string; value: number }>>();
+  function account(day: string, code: string, name: string, value: number) {
+    if (!value) return;
+    const amounts = byDate.get(day) ?? new Map<string, { name: string; value: number }>();
+    amounts.set(code, { name, value: (amounts.get(code)?.value ?? 0) + value });
+    byDate.set(day, amounts);
+  }
+  const itemsById = new Map(data.items.map(item => [item.id, item]));
+  for (const change of changes.values()) {
+    const move = originals.get(change.movementId)!;
+    const value = costTotal(change.cost);
+    if (!value) continue;
+    const asset = stockAsset(itemsById.get(move.itemId)!);
+    account(move.date, asset.accountCode, asset.accountName, move.direction === 'in' ? value : -value);
+    const batch = move.productionRunId ? data.productionRuns.find(run => run.id === move.productionRunId) : undefined;
+    if (batch && move.direction === 'out' && !move.reversesMovementId) continue;
+    const expense = move.sourceType === 'sales_invoice' || move.sourceType === 'sales_return' ? ['5010', 'Cost of Goods Sold']
+      : move.sourceType === 'purchase_return' ? ['5130', 'Purchase Return Variance']
+        : move.sourceType === 'scrap_adjustment' ? ['5140', 'Inventory Count Variance']
+          : move.sourceType === 'damage_repair' ? ['5150', 'Warranty & Repair Cost'] : undefined;
+    if (expense) account(move.date, expense[0], expense[1], move.direction === 'out' ? value : -value);
+  }
+  const ledgerDate = offset.ledgerDate && offset.ledgerDate > source.date ? offset.ledgerDate : source.date;
+  if (ledgerDate !== source.date) {
+    // Received first and billed later: goods received not invoiced carries the change until the bill date.
+    account(source.date, '2025', 'Goods Received Not Invoiced', -delta);
+    account(ledgerDate, '2025', 'Goods Received Not Invoiced', delta);
+  }
+  account(ledgerDate, offset.code, offset.name, -delta);
+  for (const [day, amounts] of byDate) {
+    if ([...amounts.values()].reduce((total, entry) => total + entry.value, 0) !== 0) {
+      throw new Error('The correction does not balance on ' + day + '. Review the stock entries posted that day before repricing.');
     }
   }
-  return { reference: number, data: appendJournal({ ...data, accounts, items, costAdjustments: [note, ...(data.costAdjustments ?? [])],
+  const number = documentNumber(details.productionRunId ? 'LCA' : 'PCA', date, (data.costAdjustments ?? []).map(note => note.number));
+  const note: CostAdjustment = { ...details, number, stockChanges, movementChanges: [...changes.values()], restated: true, ledgerDate };
+  const accounts = [...data.accounts];
+  for (const amounts of byDate.values()) {
+    for (const code of ['5130', '5140', '5150']) {
+      if (amounts.get(code)?.value && !accounts.some(entry => entry.code === code)) {
+        accounts.push({ code, name: amounts.get(code)!.name, type: 'COGS', balance: 0 });
+      }
+    }
+  }
+  let next: ErpSeedData = { ...data, accounts, items, costAdjustments: [note, ...(data.costAdjustments ?? [])],
     suppliers: data.suppliers.map(supplier => offset.supplierId && supplier.id === offset.supplierId
-      ? { ...supplier, payableBalance: (paise(supplier.payableBalance) + delta) / 100 } : supplier),
-  }, {
-    id: 'je-' + id, entryNo: documentNumber('JV', date, data.journalEntries.map(entry => entry.entryNo)), date, sourceRef: number,
-    relatedRef: offset.relatedRef, supplierId: offset.supplierId,
-    category: 'adjustment', description: offset.label + ' · ' + source.sourceRef + ' · ' + reason, lines,
-  }) };
+      ? { ...supplier, payableBalance: (paise(supplier.payableBalance) + delta) / 100 } : supplier) };
+  const days = [...byDate.keys()].sort();
+  const closed = days.find(day => data.accountingClosedThrough && day <= data.accountingClosedThrough);
+  if (closed) throw new Error('This correction restates ' + closed + ', but accounting is closed through ' + data.accountingClosedThrough + '. Reopen that period first.');
+  days.forEach((day, index) => {
+    const amounts = byDate.get(day)!;
+    const lines: JournalLine[] = [...amounts].filter(([, entry]) => entry.value).map(([accountCode, entry]) => ({
+      accountCode, accountName: next.accounts.find(account => account.code === accountCode)?.name ?? entry.name,
+      debit: Math.max(0, entry.value) / 100, credit: Math.max(0, -entry.value) / 100,
+    }));
+    if (!lines.length) return;
+    next = appendJournal(next, {
+      id: 'je-' + id + (index ? '-' + index : ''), entryNo: documentNumber('JV', day, next.journalEntries.map(entry => entry.entryNo)), date: day,
+      sourceRef: number, relatedRef: offset.relatedRef, supplierId: amounts.has(offset.code) ? offset.supplierId : undefined,
+      category: 'adjustment', description: offset.label + ' · ' + source.sourceRef + ' · ' + reason + (day !== date ? ' · restated to ' + day : ''), lines,
+    });
+  });
+  return { reference: number, data: next };
 }

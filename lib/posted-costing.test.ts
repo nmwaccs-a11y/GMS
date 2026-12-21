@@ -203,6 +203,12 @@ test('a blank ledger starts at zero and reconciles after purchase, both producti
   assert.equal(pnl.netProfit, 28050);
 });
 
+/** Corrections restate the original dates: the change in COGS over the whole history, and nothing on the day entered. */
+function restatedCogs(after: ErpSeedData, before: ErpSeedData, entered: string) {
+  assert.equal(postedProfitAndLoss(after, entered, entered).totalCogs, postedProfitAndLoss(before, entered, entered).totalCogs);
+  return Math.round((postedProfitAndLoss(after, '2026-01-01', entered).totalCogs - postedProfitAndLoss(before, '2026-01-01', entered).totalCogs) * 100) / 100;
+}
+
 function costTotalInPaise(amount: number) {
   return Math.round(amount * 100);
 }
@@ -220,7 +226,7 @@ test('late acquisition correction follows the exact sales return reversal, inclu
   assert.equal(customerDispatches(replaced, date, returnDay)[0].returned, 2);
   const revised = adjustReceiptCost(replaced, { receiptId: replaced.goodsReceipts[0].id, rate: 3100, landedCost: 0,
     reason: 'Late supplier price', date: '2026-12-07', role: actor.role }, 'after-return-correction').data;
-  assert.equal(postedProfitAndLoss(revised, '2026-12-07', '2026-12-07').totalCogs, 1300);
+  assert.equal(restatedCogs(revised, replaced, '2026-12-07'), 1300);
   assert.equal(inventoryValue(revised.items.find(item => item.id === 'item-fan-56d')!), 53210);
   assert.ok(stockReconciliation(revised, '2026-12-07').accounts.every(row => row.difference === 0));
 });
@@ -243,7 +249,7 @@ test('reversing a count issue also reverses its variance when a late receipt cos
   const revised = adjustReceiptCost(reversed, { receiptId: reversed.goodsReceipts[0].id, rate: 3100, landedCost: 0,
     reason: 'Late supplier price', date: '2026-12-06', role: actor.role }, 'after-count-reversal').data;
   assert.equal(revised.accounts.find(account => account.code === '5140')?.balance, 0);
-  assert.equal(postedProfitAndLoss(revised, '2026-12-06', '2026-12-06').totalCogs, 1500);
+  assert.equal(restatedCogs(revised, reversed, '2026-12-06'), 1500);
   assert.ok(stockReconciliation(revised, '2026-12-06').accounts.every(row => row.difference === 0));
 });
 
@@ -273,7 +279,7 @@ test('party reconciliation exposes missing history and respects the payment cuto
   assert.equal(partyReconciliation(missing, 'ap', date).difference, 300000);
 });
 
-test('supplier rate deltas reach raw stock, motors, fans and COGS, preserving historical reports', () => {
+test('supplier rate deltas reach raw stock, motors, fans and COGS, restating the dates they affected', () => {
   const original = scenario();
   const receiptId = original.goodsReceipts[0].id;
   const revised = adjustReceiptCost(original, { receiptId, rate: 3100, landedCost: 0, reason: 'Supplier rate change', date: '2026-12-06', role: actor.role }, 'cost-1').data;
@@ -281,8 +287,9 @@ test('supplier rate deltas reach raw stock, motors, fans and COGS, preserving hi
   for (const [id, net] of [['item-cu-26', 4000], ['item-mtr-56', 3000], ['item-fan-56d', 1500]] as const) {
     assert.equal(inventoryValue(revised.items.find(item => item.id === id)!) - inventoryValue(original.items.find(item => item.id === id)!), net);
   }
-  assert.equal(postedProfitAndLoss(revised, date, date).totalCogs, 45450);
-  assert.equal(postedProfitAndLoss(revised, '2026-12-06', '2026-12-06').totalCogs, 1500);
+  assert.equal(postedProfitAndLoss(original, date, date).totalCogs, 45450);
+  assert.equal(postedProfitAndLoss(revised, date, date).totalCogs, 46950);
+  assert.equal(restatedCogs(revised, original, '2026-12-06'), 1500);
   assert.equal(postedProfitAndLoss(revised, date, '2026-12-06').directAssemblyLaborCogs, 150);
   assert.equal(postedProfitAndLoss(revised, date, '2026-12-06').directWindingLaborCogs, 300);
   assert.ok(stockReconciliation(revised, date).accounts.every(row => row.difference === 0));
@@ -329,9 +336,8 @@ test('Theka changes follow the original motor batch into inventory and sold fans
     date: '2026-12-06', reason: 'Approved piece rate', role: actor.role }, 'theka-delta').data;
   assert.equal(original.productionRuns.find(run => run.id === motorRun.id)?.pieceRate, 20);
   assert.equal(batchLaborCost(revised, motorRun).total, 1275);
-  const pnl = postedProfitAndLoss(revised, '2026-12-06', '2026-12-06');
-  assert.equal(pnl.totalCogs, 18.75);
-  assert.equal(pnl.directWindingLaborCogs, 18.75);
+  assert.equal(restatedCogs(revised, original, '2026-12-06'), 18.75);
+  assert.equal(postedProfitAndLoss(revised, date, '2026-12-06').directWindingLaborCogs - postedProfitAndLoss(original, date, '2026-12-06').directWindingLaborCogs, 18.75);
   assert.equal(revised.accounts.find(account => account.code === '2110')!.balance, 1575);
   assert.ok(stockReconciliation(revised, '2026-12-06').accounts.every(row => row.difference === 0));
 });
@@ -353,7 +359,7 @@ test('acquisition changes flow back into a linked saleable return before reachin
   const restocked = adjusted.items.find(item => item.id === 'item-fan-56d')!;
   assert.equal(restocked.onHand, 18);
   assert.equal(inventoryValue(restocked), 56340);
-  assert.equal(postedProfitAndLoss(adjusted, '2026-12-07', '2026-12-07').totalCogs, 1200);
+  assert.equal(restatedCogs(adjusted, returned, '2026-12-07'), 1200);
   assert.ok(stockReconciliation(adjusted, '2026-12-07').accounts.every(row => row.difference === 0));
 });
 

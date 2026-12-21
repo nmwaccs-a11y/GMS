@@ -611,6 +611,8 @@ export interface SalesPriceNote {
   voidsInvoice?: boolean;
   /** The revenue change per invoice line, excluding sales tax (PKR). Adds up to the note's revenue posting. */
   lineRevenue?: number[];
+  /** Set when the correction is booked on the invoice's own date (restated) rather than on the day it was entered. */
+  postedDate?: string;
 }
 
 export interface CostAdjustment {
@@ -626,6 +628,12 @@ export interface CostAdjustment {
   reason: string;
   movementChanges: { movementId: string; cost: InventoryCost; before?: InventoryCost }[];
   stockChanges: { itemId: string; cost: InventoryCost }[];
+  /**
+   * Restated corrections are booked on the original dates: each changed stock entry on its own date, and the supplier
+   * or payroll side on the receipt, bill or batch date (`ledgerDate`). Older corrections carry neither and sit on `date`.
+   */
+  restated?: boolean;
+  ledgerDate?: string;
 }
 
 export interface DispatchRecord {

@@ -1,7 +1,7 @@
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, JournalEntry } from './erp-types';
 import type { ProfitLossSummary } from './erp-engine';
-import { addCost, costTotal, inventoryValue, paise, zeroCost } from './inventory-cost';
+import { addCost, costChangeEntries, costTotal, inventoryValue, paise, zeroCost } from './inventory-cost';
 import { roundQuantity, stockAsset } from './item-master';
 
 export function financialAccountType(types: ReadonlyMap<string, AccountHead['type']>, code: string) {
@@ -74,13 +74,9 @@ export function postedProfitAndLoss(data: ErpSeedData, start: string, end: strin
     if (move.date < start || move.date > end || !move.cost || (move.sourceType !== 'sales_invoice' && move.sourceType !== 'sales_return')) continue;
     split = addCost(split, move.cost, move.direction === 'out' ? 1 : -1);
   }
-  const saleMoves = new Map(data.stockMovements.filter(move => move.sourceType === 'sales_invoice' || move.sourceType === 'sales_return').map(move => [move.id, move]));
-  for (const note of data.costAdjustments ?? []) {
-    if (note.date < start || note.date > end) continue;
-    for (const change of note.movementChanges) {
-      const move = saleMoves.get(change.movementId);
-      if (move) split = addCost(split, change.cost, move.direction === 'out' ? 1 : -1);
-    }
+  for (const entry of costChangeEntries(data)) {
+    if (entry.date < start || entry.date > end || (entry.move.sourceType !== 'sales_invoice' && entry.move.sourceType !== 'sales_return')) continue;
+    split = addCost(split, entry.cost, entry.move.direction === 'out' ? 1 : -1);
   }
   // Revenue is product sales plus repair charges; margins are on that total.
   const revenue = sales + repairIncome;
@@ -105,12 +101,18 @@ export function stockReconciliation(data: ErpSeedData, end: string) {
     row.quantity = roundQuantity(row.quantity + sign * move.quantity, row.item.baseUnit);
     row.value += sign * paise(move.totalValue);
   }
+  // Take back cost corrections booked after the date: restated ones by each stock entry's date, older ones by their own.
   for (const note of data.costAdjustments ?? []) {
-    if (note.date <= end) continue;
+    if (note.restated || note.date <= end) continue;
     for (const change of note.stockChanges) {
       const row = endItems.get(change.itemId);
       if (row) row.value -= costTotal(change.cost);
     }
+  }
+  for (const entry of costChangeEntries(data)) {
+    if (!entry.note.restated || entry.date <= end || entry.move.sourceType === 'quality_hold' || entry.move.sourceType === 'quality_release') continue;
+    const row = endItems.get(entry.move.itemId);
+    if (row) row.value -= costTotal(entry.cost) * (entry.move.direction === 'in' ? 1 : -1);
   }
   const codes = ['1210', '1220', '1230', '1240'];
   const byAccount = codes.map(code => {

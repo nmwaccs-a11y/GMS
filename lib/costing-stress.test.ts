@@ -160,3 +160,31 @@ test('a supplier bill rate correction updates the bill register and keeps stock 
   assert.equal(bill.balance, 110000);
   assert.equal(bill.paid, 0);
 });
+
+test('a late supplier rate or selling price correction restates the month it belongs to', () => {
+  // November: copper bought, wound, assembled and sold. December: other activity. The corrections are entered on 20 December.
+  function history(rate: number, price: number) {
+    let data = buyCopper(fixture(), '2026-11-02', rate);
+    data = produce(data, 'MOTOR-N', 'winding', 'item-cu-26', 'item-mtr-56', 60, 20, '2026-11-03');
+    data = produce(data, 'FAN-N', 'assembly', 'item-mtr-56', 'item-fan-56d', 40, 10, '2026-11-04');
+    const sale = sell(data, 'sale-nov', '2026-11-10', 10, price);
+    data = sell(sale.data, 'sale-dec', '2026-12-05', 5).data;
+    return data;
+  }
+  const right = history(1100, 5200);
+  let late = history(1000, 5000);
+  late = adjustReceiptCost(late, { receiptId: late.goodsReceipts[0].id, rate: 1100, landedCost: 0, reason: 'supplier rate', date: '2026-12-20', role: 'owner_admin' }, 'pca-late').data;
+  const invoice = late.salesInvoices.find(row => row.date === '2026-11-10')!;
+  const fix = { kind: 'correct_invoice_details' as const, date: '2026-12-20', invoiceId: invoice.id, details: { notes: '', vehicleNumber: 'LEA-1', driverName: '' },
+    lines: [{ quantity: 10, unitPrice: 5200 }], reason: 'agreed price' };
+  assert.throws(() => applySale({ ...late, accountingClosedThrough: '2026-11-30' }, fix, 'closed', actor('2026-12-20')), /restates 2026-11-10.*closed through/);
+  late = applySale(late, fix, 'price-late', actor('2026-12-20')).data;
+  for (const [start, end] of [['2026-11-01', '2026-11-30'], ['2026-12-01', today]]) {
+    assert.deepEqual(postedProfitAndLoss(late, start, end), postedProfitAndLoss(right, start, end), start);
+    for (const id of ['sales_margin', 'sales_by_customer', 'sales_trend', 'stock_summary', 'trial_balance', 'balance_sheet', 'purchase_register']) {
+      const report = REPORTS.find(row => row.id === id)!;
+      const a = runReport(report, { data: late, start, end, today })!, b = runReport(report, { data: right, start, end, today })!;
+      assert.deepEqual([a.stats, a.totals], [b.stats, b.totals], id + ' ' + start);
+    }
+  }
+});

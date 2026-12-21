@@ -60,7 +60,7 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     }
     for (const note of data.salesPriceNotes ?? []) {
       const invoice = data.salesInvoices.find(row => row.id === note.invoiceId);
-      if (invoice) add(invoice.dealerId, { ...note, reference: note.number, description: note.voidsInvoice ? 'Invoice reversal' : 'Price adjustment' });
+      if (invoice) add(invoice.dealerId, { ...note, date: note.postedDate ?? note.date, reference: note.number, description: note.voidsInvoice ? 'Invoice reversal' : 'Price adjustment' });
     }
     for (const row of data.salesReturns ?? []) {
       const party = row.manual?.partyId ?? data.salesInvoices.find(invoice => invoice.id === row.invoiceId)?.dealerId;
@@ -79,7 +79,7 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     }
     for (const note of data.costAdjustments ?? []) {
       const invoice = data.purchaseInvoices.find(row => row.id === note.invoiceId);
-      if (invoice) add(invoice.supplierId, { ...note, reference: note.number, description: 'Acquisition cost adjustment' });
+      if (invoice) add(invoice.supplierId, { ...note, date: note.ledgerDate ?? note.date, reference: note.number, description: 'Acquisition cost adjustment' });
     }
     for (const row of data.purchaseReturns ?? []) {
       const receipt = data.goodsReceipts.find(entry => entry.id === row.receiptId);
@@ -158,7 +158,7 @@ export function agedBalances(invoices: (SalesInvoice | PurchaseInvoice)[], activ
 
 /** The supplier bill as it stands today: the original total plus every purchase cost correction posted against it. */
 export function supplierBillTotal(data: ErpSeedData, invoice: PurchaseInvoice, end = '9999-12-31') {
-  const corrections = (data.costAdjustments ?? []).filter(note => note.invoiceId === invoice.id && note.date <= end);
+  const corrections = (data.costAdjustments ?? []).filter(note => note.invoiceId === invoice.id && (note.ledgerDate ?? note.date) <= end);
   return (paise(invoice.totalAmount) + corrections.reduce((sum, note) => sum + paise(note.amount), 0)) / 100;
 }
 

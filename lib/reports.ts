@@ -5,7 +5,7 @@ import { invoiceBalance, invoicePriceTerms, lineRevenueSplit, orderInvoiced, sal
 import { orderProgress, receiptAmount, shiftDate } from './procurement';
 import { partyActivity, partyStatement, supplierBillTotal } from './party-ledger';
 import { cashbookKind } from './finance-registers';
-import { allocatePaise, costTotal, inventoryValue, paise } from './inventory-cost';
+import { allocatePaise, costChangeEntries, costTotal, inventoryValue, paise } from './inventory-cost';
 import { availableStock, roundQuantity } from './item-master';
 import { daysBetween } from './parchi';
 import { itemCategory, productCategories } from './product-categories';
@@ -196,8 +196,9 @@ function noteLineRevenue(data: ErpSeedData, invoice: SalesInvoice, note: SalesPr
 }
 
 /**
- * Sales lines on the same basis as the books: each invoice at its posted amounts on its own date, and each later price
- * correction or void on the date it was posted. Net sales therefore agree with the profit and loss in any period.
+ * Sales lines on the same basis as the books: each invoice at its posted amounts on its own date, each later price
+ * correction restated to the invoice's date, and a void on the date it was posted. Net sales therefore agree with the
+ * profit and loss in any period.
  */
 function saleLines(ctx: ReportContext): SaleLine[] {
   const { data } = ctx;
@@ -211,12 +212,13 @@ function saleLines(ctx: ReportContext): SaleLine[] {
   }
   for (const note of data.salesPriceNotes ?? []) {
     const invoice = invoices.get(note.invoiceId);
-    if (!invoice || !within(note.date, ctx)) continue;
+    const noteDate = note.postedDate ?? note.date;
+    if (!invoice || !within(noteDate, ctx)) continue;
     const revenue = noteLineRevenue(data, invoice, note);
     invoice.lines.forEach((line, index) => {
       // A void brings the units back into stock at the cost they left at.
       const back = note.voidsInvoice ? data.stockMovements.find(move => move.reversesMovementId === line.stockMovementId && move.sourceRef === note.number) : undefined;
-      lines.push({ invoiceId: invoice.id, invoiceNumber: note.number, date: note.date, dealerId: invoice.dealerId, itemId: line.itemId,
+      lines.push({ invoiceId: invoice.id, invoiceNumber: note.number, date: noteDate, dealerId: invoice.dealerId, itemId: line.itemId,
         qty: note.voidsInvoice ? -line.qty : 0, amount: (revenue[index] ?? 0) / 100, cost: back ? -back.totalValue : 0, adjustment: true });
     });
   }
@@ -248,19 +250,12 @@ function saleReturns(ctx: ReportContext): SaleReturnLine[] {
   });
 }
 
-/** Cost corrections (PCA/LCA) posted in the period on units already sold or returned, by item: the same amounts the P&L books to 5010. */
+/** Cost corrections (PCA/LCA) on units sold or returned in the period, by item: the same amounts the P&L books to 5010. */
 function saleCostCorrections(ctx: ReportContext) {
-  const moves = new Map(ctx.data.stockMovements.filter(move => move.sourceType === 'sales_invoice' || move.sourceType === 'sales_return')
-    .map(move => [move.id, move]));
   const byItem = new Map<string, number>();
-  for (const note of ctx.data.costAdjustments ?? []) {
-    if (!within(note.date, ctx)) continue;
-    for (const change of note.movementChanges) {
-      const move = moves.get(change.movementId);
-      if (!move) continue;
-      const delta = costTotal(change.cost) * (move.direction === 'out' ? 1 : -1);
-      byItem.set(move.itemId, (byItem.get(move.itemId) ?? 0) + delta);
-    }
+  for (const { move, cost, date } of costChangeEntries(ctx.data)) {
+    if (!within(date, ctx) || (move.sourceType !== 'sales_invoice' && move.sourceType !== 'sales_return')) continue;
+    byItem.set(move.itemId, (byItem.get(move.itemId) ?? 0) + costTotal(cost) * (move.direction === 'out' ? 1 : -1));
   }
   return byItem;
 }
@@ -492,7 +487,7 @@ function salesMargin(ctx: ReportContext): ReportResult {
     ],
     rows,
     totals: { qty: sum(rows.map(row => Number(row.values.qty))), sales, cost, profit: r2(sales - cost), margin: pct(sales - cost, sales) },
-    note: 'Cost is the stock cost recorded on each invoice line, less the cost recovered on returns, plus purchase and labour cost corrections posted in the period on units already sold.',
+    note: 'Cost is the stock cost recorded on each invoice line, less the cost recovered on returns, plus any later purchase or labour rate correction on those units, booked back on the sale date.',
     empty: 'No posted sales in this period.',
   };
 }
@@ -1321,22 +1316,18 @@ function stockLedger(ctx: ReportContext): ReportResult {
       ref: move.sourceRef, unit: move.unit, in: move.direction === 'in' ? move.quantity : null, out: move.direction === 'out' ? move.quantity : null,
       rate: move.unitCost, value: move.direction === 'in' ? move.totalValue : -move.totalValue } };
   });
-  // Purchase and labour cost corrections revalue movements already posted; show them on their own date so the ledger
-  // still adds up to the stock value.
-  const byId = new Map(ctx.data.stockMovements.map(move => [move.id, move]));
-  const corrections = (ctx.data.costAdjustments ?? []).filter(note => within(note.date, ctx)).flatMap(note => {
-    // Keep the receipt side and the issue side apart, so value in and value out read as if the rate had been right.
-    const totals = new Map<string, { in: number; out: number }>();
-    for (const change of note.movementChanges) {
-      const move = byId.get(change.movementId);
-      if (!move || QUALITY.has(move.sourceType)) continue;
-      const total = totals.get(move.itemId) ?? { in: 0, out: 0 };
-      total[move.direction] += costTotal(change.cost);
-      totals.set(move.itemId, total);
-    }
-    return [...totals].filter(([, total]) => total.in || total.out).map(([itemId, total]) => ({ id: note.id + '-' + itemId, date: note.date, itemId,
-      ref: note.number, in: total.in / 100, out: total.out / 100, value: (total.in - total.out) / 100 }));
-  });
+  // One row per correction, item and date. Restated corrections sit on the date of the stock entries they changed. The
+  // receipt side and the issue side stay apart, so value in and value out read as if the rate had been right.
+  const totals = new Map<string, { id: string; date: string; itemId: string; ref: string; in: number; out: number }>();
+  for (const { note, move, cost, date } of costChangeEntries(ctx.data)) {
+    if (!within(date, ctx) || QUALITY.has(move.sourceType)) continue;
+    const key = note.id + '-' + move.itemId + '-' + date;
+    const total = totals.get(key) ?? { id: key, date, itemId: move.itemId, ref: note.number, in: 0, out: 0 };
+    total[move.direction] += costTotal(cost);
+    totals.set(key, total);
+  }
+  const corrections = [...totals.values()].filter(total => total.in || total.out)
+    .map(total => ({ ...total, in: total.in / 100, out: total.out / 100, value: (total.in - total.out) / 100 }));
   for (const entry of corrections) {
     const item = itemOf(ctx.data, entry.itemId);
     rows.push({ id: entry.id, values: { date: entry.date, item: item?.name ?? 'Unknown item', source: 'Cost correction', ref: entry.ref,

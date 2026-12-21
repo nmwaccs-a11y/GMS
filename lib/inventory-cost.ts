@@ -108,10 +108,22 @@ export function valueMovement(item: CatalogItem, direction: StockMovement['direc
   } };
 }
 
+/**
+ * Every stock entry a cost correction changed, with the date the change is booked: a restated correction on the
+ * entry's own date, an older one on the day it was entered.
+ */
+export function costChangeEntries(data: Pick<ErpSeedData, 'stockMovements' | 'costAdjustments'>) {
+  const moves = new Map(data.stockMovements.map(move => [move.id, move]));
+  return (data.costAdjustments ?? []).flatMap(note => note.movementChanges.flatMap(change => {
+    const move = moves.get(change.movementId);
+    return move ? [{ note, move, cost: change.cost, date: note.restated ? move.date : note.date }] : [];
+  }));
+}
+
 export function checkStockDate(data: Pick<ErpSeedData, 'stockMovements' | 'costAdjustments'>, date: string, itemIds: Iterable<string>) {
   const affected = new Set(itemIds);
   const later = data.stockMovements.find(move => affected.has(move.itemId) && move.date > date);
   if (later) throw new Error('The stock date precedes ' + later.sourceRef + ' on ' + later.date + '. Use an approved correction.');
-  const laterCost = data.costAdjustments?.find(note => note.date > date && note.stockChanges.some(line => affected.has(line.itemId)));
+  const laterCost = data.costAdjustments?.find(note => !note.restated && note.date > date && note.stockChanges.some(line => affected.has(line.itemId)));
   if (laterCost) throw new Error('The stock date precedes valuation adjustment ' + laterCost.number + ' on ' + laterCost.date + '.');
 }
