@@ -5,8 +5,9 @@ import { EditRegisterButton } from './EditRegisterButton';
 import { useState, type FormEvent } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } from '@/components/ui/icons';
 import { PeriodButton, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
-import { Card, EmptyState, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
+import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown, fieldControlClass } from '@/components/ui/SearchableDropdown';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { availableStock, quantityStep, validQuantity as isValidQty } from '@/lib/item-master';
@@ -190,14 +191,13 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
         {matches.length === 0 ? <EmptyState
           title={history.length ? 'No matching adjustments' : 'No adjustments posted yet'}
           description={history.length ? 'Try other dates, a different search or adjustment type.' : 'Posted stock corrections will appear here.'} /> :
-          <ul className="divide-y divide-[var(--erp-card-border)]">
+          <GlassAccordion variant="tiles" multiple bounce={false} className="p-3 sm:p-4">
             {matches.slice(0, visibleCount).map(move => {
               const adjustedItem = items.get(move.itemId);
               const added = move.direction === 'in';
               const Icon = added ? ArrowUpRight : ArrowDownRight;
-              return <li key={move.id}>
-                <details className="group open:bg-[var(--erp-workspace)]">
-                  <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-[var(--erp-workspace)] sm:px-5 [&::-webkit-details-marker]:hidden">
+              return <GlassAccordionItem key={move.id} value={move.id}>
+                  <GlassAccordionTrigger className="font-normal!"><span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-left">
                     <span className="min-w-0">
                       <span className="block wrap-break-word text-sm font-semibold">{adjustedItem?.name ?? move.itemId}</span>
                       <span className="mt-1 flex flex-wrap gap-x-2 text-xs text-fg-3 dark:text-fg-3">
@@ -215,19 +215,19 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                         </span>
                         {canViewCost && <span className="mt-1 block text-fg-3 dark:text-fg-3">{purchaseMoney(move.totalValue)}</span>}
                       </span>
-                      <ChevronDown className="size-4 shrink-0 text-fg-3 group-open:rotate-180" aria-hidden="true" />
                     </span>
-                  </summary>
-                  <dl className="grid gap-2 px-4 pb-4 text-sm sm:px-5">
+                  </span></GlassAccordionTrigger>
+                  <GlassAccordionContent>
+                  <dl className="grid gap-2 text-sm">
                     <div><dt className="font-semibold">Reason</dt><dd className="whitespace-pre-wrap wrap-break-word">{move.notes || '—'}</dd></div>
                     {canViewCost && <div><dt className="font-semibold">Average cost at posting</dt><dd>{purchaseMoney(move.unitCost)} / {move.unit}</dd></div>}
                   </dl>
-                </details>
-              </li>;
+                  </GlassAccordionContent>
+              </GlassAccordionItem>;
             })}
-          </ul>}
+          </GlassAccordion>}
         {matches.length > visibleCount && <div className="flex justify-center border-t border-[var(--erp-card-border)] p-4">
-          <button type="button" className={secondaryBtnClass} onClick={() => setVisibleCount(count => count + historyPageSize)}>Show more adjustments</button>
+          <SecondaryButton type="button" onClick={() => setVisibleCount(count => count + historyPageSize)}>Show more adjustments</SecondaryButton>
         </div>}
       </Card>
     </div>

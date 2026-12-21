@@ -3,9 +3,10 @@
 import { parchiReminders } from '@/lib/parchi';
 import { collectionSummary, pendingCollections } from '@/lib/collections';
 import { DashboardDatePicker } from './DashboardDatePicker';
+import { SecondaryButton } from '@/components/ui/Glass';
 
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
-import { secondaryBtnClass } from '@/components/ui/Primitives';
+
 import { cn } from '@/lib/utils';
 import { ActivityHeatmap, ProductionChart } from '@/components/views/DashboardCharts';
 import { activityMonths, dashboardRangeLabel, previousDashboardRange, recordsInRange } from '@/lib/dashboard-data';
@@ -243,9 +244,9 @@ export function DashboardView() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <DashboardDatePicker range={range} onChange={setDashboardRange} />
-          {permissions.canViewAccountsCogs && <button type="button" className={secondaryBtnClass} onClick={exportSummary}>
+          {permissions.canViewAccountsCogs && <SecondaryButton type="button" onClick={exportSummary}>
             <Download aria-hidden="true" /> Export
-          </button>}
+          </SecondaryButton>}
         </div>
       </header>
 

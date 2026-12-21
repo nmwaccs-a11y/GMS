@@ -2,8 +2,9 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, Landmark, UserRound } from '@/components/ui/icons';
-import { Card, Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Card, Modal, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { EARNING_LABELS, SCHEDULE_LABELS, productionCrews } from '@/lib/employee-records';
 import { departmentList } from '@/lib/work-lists';
@@ -56,7 +57,7 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
         {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="ml-auto flex items-center gap-2">
-            <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+            <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
             <PrimaryButton type="submit" form={formId}>{employee ? 'Update employee' : 'Save employee'}</PrimaryButton>
           </div>
         </div>
@@ -97,7 +98,7 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
                 </div>
                 <label className="block space-y-1 text-sm font-medium">
                   <span>Start date</span>
-                  <input name="startDate" type="date" className={inputClass} defaultValue={employee ? employee.startDate ?? '' : factoryDate()} required={!employee} />
+                  <DateField name="startDate" className={inputClass} defaultValue={employee ? employee.startDate ?? '' : factoryDate()} required={!employee} />
                 </label>
                 <div className="space-y-1 text-sm font-medium">
                   <label htmlFor="new-employee-status">Employment status</label>

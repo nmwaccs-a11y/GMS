@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from '@/components/ui/icons';
-import { Card, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card } from '@/components/ui/Primitives';
 import { GlassTabs } from '@/components/liquid-glass';
 import { formatPKR, formatQty } from '@/lib/erp-engine';
 import type { ActivityDay, activityMonths } from '@/lib/dashboard-data';
 import { cn } from '@/lib/utils';
 import styles from './DashboardCharts.module.css';
+import { SecondaryButton } from '@/components/ui/Glass';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const arrowSteps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -233,15 +234,15 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
         ) : <span className="text-xs text-fg-3 dark:text-fg-3">Accepted sub-assemblies and products</span>}
       </div>
       {pageCount > 1 && <div className="mt-3 flex items-center justify-between gap-2">
-        <button type="button" aria-label="Previous months" className={secondaryBtnClass} disabled={pageIndex === 0} onClick={() => movePage(-1)}>
+        <SecondaryButton type="button" aria-label="Previous months" disabled={pageIndex === 0} onClick={() => movePage(-1)}>
           <ChevronLeft className="size-4" aria-hidden="true" />
-        </button>
+        </SecondaryButton>
         <span role="status" className="text-center text-xs text-fg-3 dark:text-fg-3">
           Months {pageIndex * 3 + 1}–{pageIndex * 3 + shownMonths.length} of {months.length}
         </span>
-        <button type="button" aria-label="Next months" className={secondaryBtnClass} disabled={pageIndex + 1 === pageCount} onClick={() => movePage(1)}>
+        <SecondaryButton type="button" aria-label="Next months" disabled={pageIndex + 1 === pageCount} onClick={() => movePage(1)}>
           <ChevronRight className="size-4" aria-hidden="true" />
-        </button>
+        </SecondaryButton>
       </div>}
 
       {preview && (

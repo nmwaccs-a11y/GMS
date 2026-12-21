@@ -1,8 +1,8 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { Modal, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Modal } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { procurementInputClass as inputClass } from './ProcurementControls';
 import { purchaseMoney as money } from '@/lib/print-purchase';
@@ -52,7 +52,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
   }
 
   return <Modal open compact title={title} subtitle={reference} onClose={onClose} footer={<div className="flex justify-end gap-2">
-    <button type="button" className={secondaryBtnClass} onClick={onClose}>{canEdit ? 'Cancel' : 'Done'}</button>
+    <SecondaryButton type="button" onClick={onClose}>{canEdit ? 'Cancel' : 'Done'}</SecondaryButton>
     {canEdit && <PrimaryButton type="submit" form={id} disabled={!valid}>Save line</PrimaryButton>}
   </div>}>
     <form id={id} onSubmit={submit} className="space-y-4 text-sm">

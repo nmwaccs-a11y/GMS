@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Card, Modal, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
+import { Card, Modal, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import type { CategoryFieldType, ProductCategory } from '@/lib/erp-types';
@@ -51,7 +51,7 @@ function CategoryDialog({ category, onClose }: { category?: ProductCategory; onC
     subtitle="Products in this category are created with these details and code prefix."
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
-      <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
+      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
       <PrimaryButton type="submit" form="product-category">Save category</PrimaryButton>
     </div>}>
     <form id="product-category" onSubmit={submit} noValidate className="space-y-5">
@@ -95,14 +95,14 @@ function CategoryDialog({ category, onClose }: { category?: ProductCategory; onC
             <GlassCheckbox checked={field.required} onChange={required => change(index, { required })} />
             Required
           </label>
-          <button type="button" className={secondaryBtnClass} aria-label={'Remove detail ' + (index + 1)}
-            onClick={() => setFields(previous => previous.filter((_, i) => i !== index))}>Remove</button>
+          <SecondaryButton type="button" aria-label={'Remove detail ' + (index + 1)}
+            onClick={() => setFields(previous => previous.filter((_, i) => i !== index))}>Remove</SecondaryButton>
           {field.type === 'choice' && <Field label="Choices" hint="Separate with commas, for example: Single tub, Twin tub, Automatic" wide>
             <input aria-label={'Detail ' + (index + 1) + ' choices'} className={inputClass} value={field.choices} onChange={event => change(index, { choices: event.target.value })} />
           </Field>}
         </div>)}
-        <button type="button" className={secondaryBtnClass}
-          onClick={() => setFields(previous => [...previous, { label: '', type: 'text', required: false, choices: '' }])}>Add a detail</button>
+        <SecondaryButton type="button"
+          onClick={() => setFields(previous => [...previous, { label: '', type: 'text', required: false, choices: '' }])}>Add a detail</SecondaryButton>
       </fieldset>
     </form>
   </Modal>;
@@ -135,7 +135,7 @@ export function ProductCategoriesView() {
         </p>
         <div className="mt-auto flex items-center justify-between gap-2 text-xs text-fg-3">
           <span>{count(category)} {count(category) === 1 ? 'product' : 'products'}</span>
-          {canManage && <button type="button" className={secondaryBtnClass} onClick={() => setEditing(category)} aria-label={'Edit ' + category.name}>Edit</button>}
+          {canManage && <SecondaryButton type="button" onClick={() => setEditing(category)} aria-label={'Edit ' + category.name}>Edit</SecondaryButton>}
         </div>
       </Card>)}
     </div>

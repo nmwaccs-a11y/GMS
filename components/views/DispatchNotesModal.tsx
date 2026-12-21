@@ -2,10 +2,12 @@
 
 import { useState, type ReactNode } from 'react';
 import { Copy, Trash2 } from '@/components/ui/icons';
-import { Modal, PageTabs, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, PageTabs, inputClass } from '@/components/ui/Primitives';
+import { GlassLens } from '@/components/liquid-glass/glass-lens';
+import { useGlassConfirm } from '@/components/ui/GlassConfirm';
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider';
 import { GlassCounter } from '@/components/liquid-glass/glass-counter';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
@@ -28,7 +30,7 @@ export function DispatchNotesModal({ invoice, onClose, footer }: { invoice: Sale
   const notes = invoiceDuplicates(data, invoice.id);
   const [selected, setSelected] = useState('original');
   const [making, setMaking] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const { ask, dialog } = useGlassConfirm();
   const [error, setError] = useState('');
   const note = notes.find(entry => entry.id === selected);
   const record = note ? duplicateDispatchDocument(data, invoice, note) : salesInvoiceDocument(data, invoice, true);
@@ -40,26 +42,22 @@ export function DispatchNotesModal({ invoice, onClose, footer }: { invoice: Sale
 
   return <PurchasePrintPreview record={record} company={data.factoryDetails ?? DEFAULT_FACTORY_DETAILS} onClose={onClose}
     title="Dispatch note" subtitle={original.reference + ' · ' + invoice.invoiceNumber} footer={footer}
-    extraActions={canMake && <button type="button" className={secondaryBtnClass} onClick={() => setMaking(true)}>
+    extraActions={canMake && <SecondaryButton type="button" onClick={() => setMaking(true)}>
       <Copy className="size-4" aria-hidden="true" /> Duplicate dispatch note
-    </button>}
+    </SecondaryButton>}
     before={<div className="mb-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <PageTabs label="Dispatch note copy" active={note ? note.id : 'original'} onChange={id => { setSelected(id); setConfirmDelete(false); setError(''); }}
+        <PageTabs label="Dispatch note copy" active={note ? note.id : 'original'} onChange={id => { setSelected(id); setError(''); }}
           tabs={[{ id: 'original', label: 'Original' }, ...notes.map(entry => ({ id: entry.id, label: duplicateLabel(entry) }))]} />
-        {note && canDeleteDuplicateDispatchNotes(role) && (confirmDelete
-          ? <div className="flex items-center gap-2 text-sm">
-              <span>Delete {note.number}?</span>
-              <button type="button" className={secondaryBtnClass} onClick={() => setConfirmDelete(false)}>Keep</button>
-              <PrimaryButton type="button" className="bg-red-700 text-white hover:bg-red-800 dark:bg-red-700 dark:text-white dark:hover:bg-red-600" onClick={() => {
-                const failure = deleteDuplicateDispatchNote(note.id);
-                if (failure) setError(failure);
-                else { setSelected('original'); setConfirmDelete(false); }
-              }}>Delete</PrimaryButton>
-            </div>
-          : <button type="button" className={cn(secondaryBtnClass, 'text-[var(--erp-danger)]')} onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="size-4" aria-hidden="true" /> Delete duplicate
-            </button>)}
+        {note && canDeleteDuplicateDispatchNotes(role) && <SecondaryButton type="button" className="text-[var(--erp-danger)]" onClick={() => ask({
+          title: 'Delete ' + note.number + '?', description: 'The original dispatch note stays as it is.', action: 'Delete',
+          onConfirm: () => {
+            const failure = deleteDuplicateDispatchNote(note.id);
+            if (failure) setError(failure);
+            else setSelected('original');
+          },
+        })}><Trash2 className="size-4" aria-hidden="true" /> Delete duplicate</SecondaryButton>}
+        {dialog}
       </div>
       <p className="text-sm text-fg-3 dark:text-fg-3">
         {note ? 'Duplicate copy: prints like the original with ' + (note?.method === 'percent' ? note.percent + '% lower' : 'its own') + ' unit prices. The invoice, stock and customer balance are not changed.'
@@ -102,24 +100,25 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
 
   const methodButton = (id: 'percent' | 'price', label: string, hint: string) =>
     <button type="button" role="radio" aria-checked={method === id} onClick={() => choose(id)}
-      className={cn('flex-1 rounded-lg px-3 py-2 text-left transition-colors',
-        method === id ? 'bg-white shadow-sm ring-1 ring-line dark:bg-surface dark:ring-line' : 'text-fg-2 hover:text-fg dark:text-fg-3')}>
-      <span className="block text-sm font-medium">{label}</span>
-      <span className="block text-xs text-fg-3 dark:text-fg-3">{hint}</span>
+      className={cn('relative flex-1 rounded-lg px-3 py-2 text-left', method !== id && 'text-fg-2 hover:text-fg')}>
+      {method === id && <span aria-hidden="true" data-glass-highlight="" className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-line [[data-glass-moving]_&]:opacity-0" />}
+      <span className="relative z-20 block text-sm font-medium">{label}</span>
+      <span className="relative z-20 block text-xs text-fg-3">{hint}</span>
     </button>;
 
   return <Modal open maxWidth="max-w-2xl" title="Duplicate dispatch note" subtitle={reference + ' · ' + (dealer?.name ?? invoice.invoiceNumber)} onClose={onCancel}
     footer={<div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-xs text-fg-3 dark:text-fg-3">Prints exactly like the original note, with these prices.</p>
       <div className="flex gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onCancel}>Back</button>
+        <SecondaryButton type="button" onClick={onCancel}>Back</SecondaryButton>
         <PrimaryButton type="button" onClick={generate} disabled={!unitPrices}>
           <Copy className="size-4" aria-hidden="true" /> Generate duplicate
         </PrimaryButton>
       </div>
     </div>}>
     <div className="space-y-5">
-      <div role="radiogroup" aria-label="How to lower the prices" className="flex gap-1 rounded-xl bg-surface-2 p-1 dark:bg-surface-2">
+      <div role="radiogroup" aria-label="How to lower the prices" data-glass-host="" className="relative isolate flex gap-1 rounded-xl bg-surface-3 p-1">
+        <GlassLens value={method} orientation="horizontal" />
         {methodButton('percent', 'By percentage', 'Lower every price by the same %')}
         {methodButton('price', 'Exact unit prices', 'Type the price for each product')}
       </div>

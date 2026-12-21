@@ -2,9 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal } from '@/components/ui/Primitives';
 import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupText } from '@/components/liquid-glass';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton, selectedButtonClass } from '@/components/ui/Glass';
 import { dashboardRangeLabel, monthRange, type DashboardRange } from '@/lib/dashboard-data';
 import { shiftDate } from '@/lib/procurement';
 import { cn } from '@/lib/utils';
@@ -31,10 +31,9 @@ export function DashboardDatePicker({ range, onChange, label = 'Dashboard date r
 }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" aria-haspopup="dialog" aria-label={label + ', ' + dashboardRangeLabel(range)}
-      className={secondaryBtnClass} onClick={() => setOpen(true)}>
+    <SecondaryButton type="button" aria-haspopup="dialog" aria-label={label + ', ' + dashboardRangeLabel(range)} onClick={() => setOpen(true)}>
       <CalendarDays className="size-4" aria-hidden="true" /> {dashboardRangeLabel(range)}
-    </button>
+    </SecondaryButton>
     {open && <RangeDialog initial={range} onClose={() => setOpen(false)} onApply={value => { onChange(value); setOpen(false); }} />}
   </>;
 }
@@ -98,8 +97,8 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
         <p className="text-sm font-semibold">{dashboardRangeLabel(selection.range)}</p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-2">
-        {onAll ? <button type="button" className={secondaryBtnClass} onClick={onAll}>All dates</button>
-          : <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>}
+        {onAll ? <SecondaryButton type="button" onClick={onAll}>All dates</SecondaryButton>
+          : <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>}
         <PrimaryButton type="button" onClick={() => onApply(selection.range)}>Apply dates</PrimaryButton>
       </div>
     </div>}>
@@ -124,7 +123,7 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
       </div>
       {showDays ? <>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setShowDays(false)}>Choose month</button>
+          <SecondaryButton type="button" onClick={() => setShowDays(false)}>Choose month</SecondaryButton>
           <GlassButtonGroup aria-label="Month" size="sm" className="bg-surface">
             <GlassButtonGroupItem aria-label="Previous month" disabled={month === '0001-01'} onClick={() => changeMonth(-1)}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
             <GlassButtonGroupText className="min-w-27 justify-center" aria-live="polite">{monthLabel}</GlassButtonGroupText>
@@ -138,16 +137,16 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
       </> : <>
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Months</h3>
-          <button type="button" className={fullYearSelected ? primaryBtnClass : secondaryBtnClass}
-            aria-pressed={fullYearSelected} onClick={() => chooseYear(year)}>Whole year</button>
+          <SecondaryButton type="button" className={fullYearSelected ? selectedButtonClass : undefined}
+            aria-pressed={fullYearSelected} onClick={() => chooseYear(year)}>Whole year</SecondaryButton>
         </div>
         <div key={year} className={cn('grid grid-cols-3 gap-2 sm:grid-cols-4', styles.pickerEnter)}>
           {months.map(({ id, short, name }) => {
             const value = year + '-' + id;
             const candidate = monthRange(value);
             const selected = selection.range.start === candidate.start && selection.range.end === candidate.end;
-            return <button key={id} type="button" aria-label={name + ' ' + year} aria-pressed={selected}
-              className={cn(selected ? primaryBtnClass : secondaryBtnClass, 'min-h-10 px-2')} onClick={() => chooseMonth(value)}>{short}</button>;
+            return <SecondaryButton key={id} type="button" aria-label={name + ' ' + year} aria-pressed={selected}
+              className={cn('min-h-10 px-2', selected && selectedButtonClass)} onClick={() => chooseMonth(value)}>{short}</SecondaryButton>;
           })}
         </div>
         {selection.pickingEnd && <p className="text-xs text-fg-3 dark:text-fg-3">Choose a month for the end date, or apply for the selected day.</p>}

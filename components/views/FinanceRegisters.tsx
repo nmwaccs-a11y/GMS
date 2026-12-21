@@ -2,8 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { FolderPlus, Pencil, Plus, Wallet } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -30,9 +30,9 @@ export function AccountsView() {
   return <div className="space-y-5">
     <PageHeader title="Chart of accounts" subtitle="Organize ledger accounts into categories and review their balances."
       actions={canManage && <>
-        <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'category' })}>
+        <SecondaryButton type="button" onClick={() => setForm({ kind: 'category' })}>
           <FolderPlus className="size-4" /> New category
-        </button>
+        </SecondaryButton>
         <PrimaryButton type="button" onClick={() => setForm({ kind: 'account' })}>
           <Plus className="size-4" /> New account
         </PrimaryButton>
@@ -45,8 +45,8 @@ export function AccountsView() {
         <div><h2 className="font-semibold">{category.name}</h2>
           <p className="text-xs text-[var(--erp-chart-caption)]">{category.type} · {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</p></div>
         {canManage && <div className="flex items-center gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'account', categoryId: category.id })}
-            aria-label={`Add account to ${category.name}`}><Plus className="size-4" /> Add account</button>
+          <SecondaryButton type="button" onClick={() => setForm({ kind: 'account', categoryId: category.id })}
+            aria-label={`Add account to ${category.name}`}><Plus className="size-4" /> Add account</SecondaryButton>
           {!category.id.startsWith('type-') && <IconAction icon={Pencil} label={`Edit category ${category.name}`}
             hint="Edit category" className="hover:bg-[var(--accent-soft)]" onClick={() => setForm({ kind: 'category', category })} />}
         </div>}

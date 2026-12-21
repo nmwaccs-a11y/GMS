@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Banknote, Check, Copy, Phone, Printer, Send, TriangleAlert, WhatsApp } from '@/components/ui/icons';
-import { Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryLink } from '@/components/ui/Glass';
+import { Modal, inputClass } from '@/components/ui/Primitives';
+import { PrimaryLink, SecondaryButton } from '@/components/ui/Glass';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
@@ -59,12 +59,12 @@ export function CollectionDetail({ rowId, onClose, startWithWhatsApp = false }: 
     subtitle={(row.kind === 'invoice' ? 'Sales invoice' : 'Opening balance') + ' · ' + collectionStatusLabel(row)}>
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setWhatsapp(open => !open)} aria-expanded={whatsapp} aria-controls="collection-whatsapp"
-          className={cn(secondaryBtnClass, '[&_svg]:text-[#25a35a]', whatsapp && 'border-line-strong bg-surface-2')}>
+        <SecondaryButton type="button" onClick={() => setWhatsapp(open => !open)} aria-expanded={whatsapp} aria-controls="collection-whatsapp"
+          className={cn('[&_svg]:text-[#25a35a]', whatsapp && 'border-line-strong bg-surface-2')}>
           <WhatsApp aria-hidden="true" /> WhatsApp reminder
-        </button>
-        <button type="button" className={secondaryBtnClass} onClick={() => setChild('pay')}><Banknote aria-hidden="true" /> Record payment</button>
-        {invoice && <button type="button" className={secondaryBtnClass} onClick={() => setChild('print')}><Printer aria-hidden="true" /> View invoice</button>}
+        </SecondaryButton>
+        <SecondaryButton type="button" onClick={() => setChild('pay')}><Banknote aria-hidden="true" /> Record payment</SecondaryButton>
+        {invoice && <SecondaryButton type="button" onClick={() => setChild('print')}><Printer aria-hidden="true" /> View invoice</SecondaryButton>}
       </div>
 
       {whatsapp && <WhatsAppPanel key={row.id} phone={dealer?.phone ?? ''}
@@ -165,10 +165,10 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
     }
   }
 
-  const copyButton = (what: 'number' | 'message', label: string) => <button type="button" onClick={() => copy(what)} className={cn(secondaryBtnClass, 'h-9 shrink-0')}>
+  const copyButton = (what: 'number' | 'message', label: string) => <SecondaryButton type="button" onClick={() => copy(what)} className="h-9 shrink-0">
     {copied === what ? <Check className="size-4 text-success" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
     <span aria-live="polite">{copied === what ? 'Copied' : label}</span>
-  </button>;
+  </SecondaryButton>;
 
   return <section id="collection-whatsapp" aria-label="WhatsApp reminder" className="space-y-3 rounded-xl border border-line bg-surface-2/60 p-4">
     <div>
