@@ -9,6 +9,7 @@ import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
 import { factoryDate, orderLineKey, orderProgress, receiptInvoice, receiptAmount, receiptReturns, type PurchaseInvoiceInputLine } from '@/lib/procurement';
 import { purchaseMoney as money } from '@/lib/print-purchase';
+import { supplierBillTotal } from '@/lib/party-ledger';
 import type { GoodsReceipt, PurchaseInvoice } from '@/lib/erp-types';
 import { PurchaseLinePencil, PurchaseReceiptLineEditor, receiptLine, receiptLineChanged } from './PurchaseLineEditor';
 import type { ReceiptLineChange } from '@/lib/entry-edits';
@@ -219,13 +220,13 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
         <div className={documentEntryLayout.totals}>
           <p className="flex justify-between gap-2"><span>Net weight</span><span>{formatQty(quantities.get('kg') ?? 0, 'kg')}</span></p>
           <p className="flex justify-between gap-2"><span>Tracked units</span><span>{trackedUnits || '—'}</span></p>
-          <p className="flex justify-between gap-2"><span>Subtotal</span><strong>{money(invoiceEdit && !invoiceChanges.length ? invoiceEdit.subtotal : subtotal)}</strong></p>
+          <p className="flex justify-between gap-2"><span>Subtotal</span><strong>{money(invoiceEdit && !invoiceChanges.length && !data.costAdjustments?.some(note => note.invoiceId === invoiceEdit.id) ? invoiceEdit.subtotal : subtotal)}</strong></p>
           {!edit && <label className="flex items-center justify-between gap-2">Receiving labor<input type="number" min="0" step="0.01" className={inputClass + ' max-w-32'} value={labor} onChange={event => setLabor(event.target.value)} /></label>}
           <label className="flex items-center justify-between gap-2">{receiptEdit && editReceipts.length > 1 ? 'Receiving costs for this receipt' : edit ? 'Receiving costs' : 'Additional landed cost'}<input type="number" min="0" step="0.01" className={inputClass + ' max-w-32'} readOnly={!!edit && !canEditQuantity} value={invoiceCosts ?? additional} onChange={event => setAdditional(event.target.value)} /></label>
           {receiptEdit && editReceipts.length > 1 && <p className="flex justify-between gap-2">
             <span>Receiving costs for other lines</span><span>{money(otherReceivingCosts)}</span>
           </p>}
-          <p className="flex justify-between gap-2 border-t border-[var(--erp-card-border)] pt-3 text-base font-semibold"><span>{invoicing ? 'Net payable' : 'Total receipt value'}</span><span>{money(invoiceEdit ? invoiceChanges.length ? round(subtotal + Number(invoiceCosts ?? 0)) : invoiceEdit.totalAmount : round(subtotal + Number(labor) + Number(additional) + otherReceivingCosts))}</span></p>
+          <p className="flex justify-between gap-2 border-t border-[var(--erp-card-border)] pt-3 text-base font-semibold"><span>{invoicing ? 'Net payable' : 'Total receipt value'}</span><span>{money(invoiceEdit ? invoiceChanges.length ? round(subtotal + Number(invoiceCosts ?? 0)) : supplierBillTotal(data, invoiceEdit) : round(subtotal + Number(labor) + Number(additional) + otherReceivingCosts))}</span></p>
           {!invoicing && <p className="text-xs text-[var(--erp-chart-caption)]">Post the receipt to add stock. Record the supplier bill separately when it arrives.</p>}
         </div>
       </section>

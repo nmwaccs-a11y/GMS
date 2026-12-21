@@ -156,6 +156,12 @@ export function agedBalances(invoices: (SalesInvoice | PurchaseInvoice)[], activ
     total: (current + upTo30 + over30 + credits) / 100 };
 }
 
+/** The supplier bill as it stands today: the original total plus every purchase cost correction posted against it. */
+export function supplierBillTotal(data: ErpSeedData, invoice: PurchaseInvoice, end = '9999-12-31') {
+  const corrections = (data.costAdjustments ?? []).filter(note => note.invoiceId === invoice.id && note.date <= end);
+  return (paise(invoice.totalAmount) + corrections.reduce((sum, note) => sum + paise(note.amount), 0)) / 100;
+}
+
 export function supplierInvoiceBalance(data: ErpSeedData, invoice: PurchaseInvoice, end = '9999-12-31') {
   const lines = partyActivity(data, 'ap').get(invoice.supplierId) ?? [];
   return lines.filter(line => line.invoiceId === invoice.id && line.date <= end).reduce((sum, line) => sum + paise(line.amount), 0) / 100;

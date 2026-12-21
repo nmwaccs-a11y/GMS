@@ -3,7 +3,7 @@ import type { AccountHead, CatalogItem, SalesInvoice, SalesPriceNote, SubPageId 
 import { controlBalanceAt, financialAccountType, stockReconciliation } from './posted-reports';
 import { invoiceBalance, invoicePriceTerms, lineRevenueSplit, orderInvoiced, salesOrderLines } from './sales';
 import { orderProgress, receiptAmount, shiftDate } from './procurement';
-import { partyActivity, partyStatement } from './party-ledger';
+import { partyActivity, partyStatement, supplierBillTotal } from './party-ledger';
 import { cashbookKind } from './finance-registers';
 import { allocatePaise, costTotal, inventoryValue, paise } from './inventory-cost';
 import { availableStock, roundQuantity } from './item-master';
@@ -785,12 +785,14 @@ function supplierBillBalances(data: ErpSeedData) {
 function purchaseRegister(ctx: ReportContext): ReportResult {
   const balances = supplierBillBalances(ctx.data);
   const rows = ctx.data.purchaseInvoices.filter(invoice => !invoice.reversal && within(invoice.date, ctx)).map(invoice => {
-    const balance = Math.max(0, balances.get(invoice.id) ?? r2(invoice.totalAmount - invoice.paidAmount));
+    // Rate corrections change what the bill is for, so the bill amount includes them; payments and credits are the rest.
+    const amount = supplierBillTotal(ctx.data, invoice);
+    const balance = Math.max(0, balances.get(invoice.id) ?? r2(amount - invoice.paidAmount));
     const overdue = balance > 0.004 && invoice.dueDate < ctx.today;
     return { id: invoice.id, tone: overdue ? 'danger' as const : undefined, values: {
       number: invoice.invoiceNumber, reference: invoice.supplierReference ?? null, date: invoice.date, supplier: supplierName(ctx.data, invoice.supplierId),
-      amount: invoice.totalAmount, paid: r2(invoice.totalAmount - balance), balance, due: invoice.dueDate,
-      match: invoice.matchStatus, status: balance <= 0.004 ? 'paid' : overdue ? 'overdue' : balance < invoice.totalAmount ? 'partial' : 'unpaid',
+      amount, paid: r2(amount - balance), balance, due: invoice.dueDate,
+      match: invoice.matchStatus, status: balance <= 0.004 ? 'paid' : overdue ? 'overdue' : balance < amount ? 'partial' : 'unpaid',
     } };
   }).sort((a, b) => String(b.values.date).localeCompare(String(a.values.date)));
   const overdue = rows.filter(row => row.values.status === 'overdue');
@@ -1323,14 +1325,17 @@ function stockLedger(ctx: ReportContext): ReportResult {
   // still adds up to the stock value.
   const byId = new Map(ctx.data.stockMovements.map(move => [move.id, move]));
   const corrections = (ctx.data.costAdjustments ?? []).filter(note => within(note.date, ctx)).flatMap(note => {
-    const totals = new Map<string, number>();
+    // Keep the receipt side and the issue side apart, so value in and value out read as if the rate had been right.
+    const totals = new Map<string, { in: number; out: number }>();
     for (const change of note.movementChanges) {
       const move = byId.get(change.movementId);
       if (!move || QUALITY.has(move.sourceType)) continue;
-      totals.set(move.itemId, (totals.get(move.itemId) ?? 0) + costTotal(change.cost) * (move.direction === 'in' ? 1 : -1));
+      const total = totals.get(move.itemId) ?? { in: 0, out: 0 };
+      total[move.direction] += costTotal(change.cost);
+      totals.set(move.itemId, total);
     }
-    return [...totals].filter(([, value]) => value !== 0).map(([itemId, value]) => ({ id: note.id + '-' + itemId, date: note.date, itemId,
-      ref: note.number, value: value / 100 }));
+    return [...totals].filter(([, total]) => total.in || total.out).map(([itemId, total]) => ({ id: note.id + '-' + itemId, date: note.date, itemId,
+      ref: note.number, in: total.in / 100, out: total.out / 100, value: (total.in - total.out) / 100 }));
   });
   for (const entry of corrections) {
     const item = itemOf(ctx.data, entry.itemId);
@@ -1339,8 +1344,8 @@ function stockLedger(ctx: ReportContext): ReportResult {
   }
   rows.sort((a, b) => String(a.values.date).localeCompare(String(b.values.date)));
   const valued = moves.filter(move => !QUALITY.has(move.sourceType));
-  const correctionIn = sum(corrections.filter(entry => entry.value > 0).map(entry => entry.value));
-  const correctionOut = -sum(corrections.filter(entry => entry.value < 0).map(entry => entry.value));
+  const correctionIn = sum(corrections.map(entry => entry.in));
+  const correctionOut = sum(corrections.map(entry => entry.out));
   return {
     stats: [
       { label: 'Movements', value: moves.length, format: 'count' },

@@ -66,10 +66,12 @@ export function goodsReceiptDocument(receipt: GoodsReceipt, supplier?: Supplier,
 }
 
 export function purchaseInvoiceDocument(invoice: PurchaseInvoice, returnCredits: number,
-  receipts: { receipt: GoodsReceipt; item?: CatalogItem }[], supplier?: Supplier): PurchaseDocument {
+  receipts: { receipt: GoodsReceipt; item?: CatalogItem }[], supplier?: Supplier,
+  corrections: { number: string; amount: number; reason: string }[] = []): PurchaseDocument {
+  const corrected = Math.round((invoice.totalAmount + corrections.reduce((sum, note) => sum + note.amount, 0)) * 100) / 100;
   const receiptMaterial = receipts.length ? receipts.reduce((sum, { receipt }) => sum + receiptAmount(receipt) - receipt.landedCost, 0) : invoice.subtotal;
   const materialAdjustment = Math.round((invoice.subtotal - receiptMaterial) * 100) / 100;
-  const balance = Math.round((invoice.totalAmount - invoice.paidAmount - returnCredits) * 100) / 100;
+  const balance = Math.round((corrected - invoice.paidAmount - returnCredits) * 100) / 100;
   const details = [field('Purchase order', invoice.poNumber), field('Goods receipts', (invoice.receiptNumbers ?? [invoice.grnNumber]).join(', ')), field('Due date', invoice.dueDate)];
   if (invoice.supplierReference) details.push(field('Supplier invoice number', invoice.supplierReference));
   if (invoice.vehicleNumber) details.push(field('Vehicle', invoice.vehicleNumber));
@@ -78,6 +80,8 @@ export function purchaseInvoiceDocument(invoice: PurchaseInvoice, returnCredits:
   if (materialAdjustment) breakdown.push(amountField('Material adjustment on invoice', materialAdjustment));
   if (invoice.landedCost) breakdown.push(amountField('Delivery costs', invoice.landedCost));
   breakdown.push(amountField('Invoice total', invoice.totalAmount));
+  for (const note of corrections) breakdown.push(amountField('Rate correction ' + note.number + ' · ' + note.reason, note.amount));
+  if (corrections.length) breakdown.push(amountField('Corrected invoice total', corrected));
   if (invoice.paidAmount) breakdown.push(amountField('Payments received by supplier', -invoice.paidAmount));
   if (returnCredits) breakdown.push(amountField('Credits after invoicing', -returnCredits));
   return {

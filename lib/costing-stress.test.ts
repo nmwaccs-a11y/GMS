@@ -140,3 +140,23 @@ test('sales reports agree with the profit and loss after price corrections on re
     assert.equal(stat('sales_margin', 'Cost of goods sold'), pnl.productCogs, start + '..' + end);
   }
 });
+
+test('a supplier bill rate correction updates the bill register and keeps stock value in and out as if the rate was right', () => {
+  function history(rate: number) {
+    let data = buyCopper(fixture(), '2026-11-02', rate);
+    data = produce(data, 'WB-1', 'winding', 'item-cu-26', 'item-mtr-56', 40, 50, '2026-11-05');
+    return data;
+  }
+  const right = history(1100);
+  let wrong = history(1000);
+  const receipt = wrong.goodsReceipts[0];
+  wrong = adjustReceiptCost(wrong, { receiptId: receipt.id, rate: 1100, landedCost: 0, reason: 'supplier rate', date: '2026-12-10', role: 'owner_admin' }, 'pca-1').data;
+  const run = (data: ErpSeedData, id: string) => runReport(REPORTS.find(report => report.id === id)!, { data, start: '2026-11-01', end: today, today })!;
+  for (const id of ['purchase_register', 'stock_ledger']) {
+    assert.deepEqual(run(wrong, id).stats.filter(stat => stat.label !== 'Movements'), run(right, id).stats.filter(stat => stat.label !== 'Movements'), id);
+  }
+  const bill = run(wrong, 'purchase_register').rows[0].values;
+  assert.equal(bill.amount, 110000);
+  assert.equal(bill.balance, 110000);
+  assert.equal(bill.paid, 0);
+});

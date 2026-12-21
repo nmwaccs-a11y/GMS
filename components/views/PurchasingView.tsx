@@ -13,7 +13,7 @@ import { PurchaseDeliveryEntry } from '@/components/views/PurchaseDeliveryEntry'
 import { PurchasePrintPreview } from '@/components/views/PurchasePrintPreview';
 import { IconAction } from '@/components/ui/IconAction';
 import { OrderCard, orderGridClass } from '@/components/ui/OrderCard';
-import { supplierInvoiceBalance } from '@/lib/party-ledger';
+import { supplierBillTotal, supplierInvoiceBalance } from '@/lib/party-ledger';
 import { ReversePostingButton } from './ReversePostingButton';
 import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
@@ -233,9 +233,10 @@ export function PurchasingView() {
           <div key="number"><strong>{invoice.invoiceNumber}</strong>{invoice.supplierReference && <div className="text-xs">{invoice.supplierReference}</div>}{data.costAdjustments?.filter(note => note.invoiceId === invoice.id).map(note =>
             <div key={note.id} className="text-xs">{note.number} · {money(note.amount)} · {note.reason}</div>)}</div>,
           suppliers.get(invoice.supplierId), <div key="linked">{invoice.poNumber}<div className="text-xs">{(invoice.receiptNumbers ?? [invoice.grnNumber]).join(', ')}</div></div>,
-          invoice.date, money(invoice.totalAmount), credits ? money(credits) : '—', balance < 0 ? money(-balance) + ' supplier credit' : money(balance),
+          invoice.date, money(supplierBillTotal(data, invoice)), credits ? money(credits) : '—', balance < 0 ? money(-balance) + ' supplier credit' : money(balance),
           documentActions(invoice.invoiceNumber, 'supplier invoice', () => editInvoice(invoice),
-            () => purchaseInvoiceDocument(invoice, credits, invoiceReceipts, supplierRecord(invoice.supplierId))),
+            () => purchaseInvoiceDocument(invoice, credits, invoiceReceipts, supplierRecord(invoice.supplierId),
+              (data.costAdjustments ?? []).filter(note => note.invoiceId === invoice.id).reverse())),
           invoice.reversal ? invoice.reversal.number : <ReversePostingButton key="reverse-invoice" kind="purchase_invoice" reference={invoice.invoiceNumber} />,
         ] };
       })} />;
