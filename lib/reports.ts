@@ -5,12 +5,12 @@ import { invoiceBalance, invoicePriceTerms, orderInvoiced, salesOrderLines } fro
 import { orderProgress, receiptAmount, shiftDate } from './procurement';
 import { partyActivity, partyStatement } from './party-ledger';
 import { cashbookKind } from './finance-registers';
-import { inventoryValue } from './inventory-cost';
+import { costTotal, inventoryValue } from './inventory-cost';
 import { availableStock, roundQuantity } from './item-master';
 import { daysBetween } from './parchi';
 import { itemCategory, productCategories } from './product-categories';
 import { weeklyThekaLines } from './theka-payroll';
-import { batchLaborCost } from './cost-adjustments';
+import { adjustedMovementCost, batchLaborCost, receiptCostTerms } from './cost-adjustments';
 import { batchWorkerPay } from './worker-output';
 
 /* ------------------------------------------------------------------ */
@@ -191,6 +191,28 @@ function saleReturns(ctx: ReportContext): SaleReturnLine[] {
   });
 }
 
+/** Cost corrections (PCA/LCA) posted in the period on units already sold or returned, by item: the same amounts the P&L books to 5010. */
+function saleCostCorrections(ctx: ReportContext) {
+  const moves = new Map(ctx.data.stockMovements.filter(move => move.sourceType === 'sales_invoice' || move.sourceType === 'sales_return')
+    .map(move => [move.id, move]));
+  const byItem = new Map<string, number>();
+  for (const note of ctx.data.costAdjustments ?? []) {
+    if (!within(note.date, ctx)) continue;
+    for (const change of note.movementChanges) {
+      const move = moves.get(change.movementId);
+      if (!move) continue;
+      const delta = costTotal(change.cost) * (move.direction === 'out' ? 1 : -1);
+      byItem.set(move.itemId, (byItem.get(move.itemId) ?? 0) + delta);
+    }
+  }
+  return byItem;
+}
+const correctionFor = (corrections: Map<string, number>, itemIds: Iterable<string>) => {
+  let total = 0;
+  for (const id of new Set(itemIds)) total += corrections.get(id) ?? 0;
+  return total / 100;
+};
+
 const dealerName = (data: ErpSeedData, id: string) => data.dealers.find(dealer => dealer.id === id)?.name ?? 'Unknown customer';
 const supplierName = (data: ErpSeedData, id: string) => data.suppliers.find(supplier => supplier.id === id)?.name ?? 'Unknown supplier';
 
@@ -276,12 +298,15 @@ function salesByCategory(ctx: ReportContext): ReportResult {
     const item = itemOf(ctx.data, itemId);
     return (item && itemCategory(item, categories)?.name) || 'No category';
   };
-  const names = new Set([...lines.map(line => categoryOf(line.itemId)), ...returns.map(entry => categoryOf(entry.itemId))]);
+  const corrections = saleCostCorrections(ctx);
+  const names = new Set([...lines.map(line => categoryOf(line.itemId)), ...returns.map(entry => categoryOf(entry.itemId)),
+    ...[...corrections.keys()].map(categoryOf)]);
   const rows = shareRows([...names].map(name => {
     const own = lines.filter(line => categoryOf(line.itemId) === name);
     const back = returns.filter(entry => categoryOf(entry.itemId) === name);
     const net = r2(sum(own.map(line => line.amount)) - sum(back.map(entry => entry.credit)));
-    const cost = r2(sum(own.map(line => line.cost)) - sum(back.map(entry => entry.cost)));
+    const corrected = correctionFor(corrections, [...corrections.keys()].filter(id => categoryOf(id) === name));
+    const cost = r2(sum(own.map(line => line.cost)) - sum(back.map(entry => entry.cost)) + corrected);
     const profit = r2(net - cost);
     return { id: name, tone: profit < 0 ? 'danger' as const : undefined, values: {
       category: name, products: new Set([...own.map(line => line.itemId), ...back.map(entry => entry.itemId)]).size,
@@ -378,13 +403,14 @@ function salesTrend(ctx: ReportContext): ReportResult {
 function salesMargin(ctx: ReportContext): ReportResult {
   const lines = saleLines(ctx);
   const returns = saleReturns(ctx);
-  const ids = new Set([...lines.map(line => line.itemId), ...returns.map(entry => entry.itemId)]);
+  const corrections = saleCostCorrections(ctx);
+  const ids = new Set([...lines.map(line => line.itemId), ...returns.map(entry => entry.itemId), ...corrections.keys()]);
   const rows = [...ids].map(id => {
     const own = lines.filter(line => line.itemId === id);
     const back = returns.filter(entry => entry.itemId === id);
     const item = itemOf(ctx.data, id);
     const sales = r2(sum(own.map(line => line.amount)) - sum(back.map(entry => entry.credit)));
-    const cost = r2(sum(own.map(line => line.cost)) - sum(back.map(entry => entry.cost)));
+    const cost = r2(sum(own.map(line => line.cost)) - sum(back.map(entry => entry.cost)) + correctionFor(corrections, [id]));
     const profit = r2(sales - cost);
     const margin = pct(profit, sales);
     return { id, tone: profit < 0 ? 'danger' as const : margin < 10 ? 'warning' as const : undefined,
@@ -409,7 +435,7 @@ function salesMargin(ctx: ReportContext): ReportResult {
     ],
     rows,
     totals: { qty: sum(rows.map(row => Number(row.values.qty))), sales, cost, profit: r2(sales - cost), margin: pct(sales - cost, sales) },
-    note: 'Cost is the stock cost recorded on each invoice line, less the cost recovered on returns.',
+    note: 'Cost is the stock cost recorded on each invoice line, less the cost recovered on returns, plus purchase and labour cost corrections posted in the period on units already sold.',
     empty: 'No posted sales in this period.',
   };
 }
@@ -536,6 +562,12 @@ function dispatchReport(ctx: ReportContext): ReportResult {
 
 /* ---------- Purchases ---------- */
 
+/** A receipt's value at its corrected rate and landed cost, when a purchase cost adjustment has revised them. */
+function correctedReceiptAmount(data: ErpSeedData, receipt: ErpSeedData['goodsReceipts'][number]) {
+  const terms = receiptCostTerms(data, receipt.id);
+  return receiptAmount({ ...receipt, unitPrice: terms.rate, landedCost: terms.landedCost });
+}
+
 function receiptsIn(ctx: ReportContext) {
   return ctx.data.goodsReceipts.filter(receipt => receipt.status === 'posted' && !receipt.reversedDate && within(receipt.date, ctx));
 }
@@ -557,7 +589,7 @@ function purchasesBySupplier(ctx: ReportContext): ReportResult {
   const rows = shareRows([...ids].map(id => {
     const own = receipts.filter(row => row.supplierId === id);
     const supplier = ctx.data.suppliers.find(row => row.id === id);
-    const amount = sum(own.map(receiptAmount));
+    const amount = sum(own.map(row => correctedReceiptAmount(ctx.data, row)));
     const returned = sum(returns.filter(row => row.supplierId === id).map(row => row.credit));
     return { id, values: { supplier: supplier?.name ?? 'Unknown supplier', city: supplier?.city ?? '', receipts: own.length,
       materials: new Set(own.map(row => row.itemId)).size, amount, returns: returned, net: r2(amount - returned) } };
@@ -593,7 +625,7 @@ function purchasesByItem(ctx: ReportContext): ReportResult {
     const back = returns.filter(row => row.itemId === id);
     const received = roundQuantity(own.reduce((total, row) => total + row.receivedQty, 0), unit);
     const returned = roundQuantity(back.reduce((total, row) => total + row.quantity, 0), unit);
-    const amount = sum(own.map(receiptAmount));
+    const amount = sum(own.map(row => correctedReceiptAmount(ctx.data, row)));
     const net = r2(amount - sum(back.map(row => row.credit)));
     return { id, values: { item: item?.name ?? 'Unknown item', unit, received, returned, netQty: roundQuantity(received - returned, unit),
       rate: received ? r2(amount / received) : 0, net } };
@@ -622,13 +654,14 @@ function purchaseRates(ctx: ReportContext): ReportResult {
   const rows: ReportRow[] = [];
   for (const receipt of posted) {
     const before = last.get(receipt.itemId);
-    last.set(receipt.itemId, receipt.unitPrice);
+    const unitPrice = receiptCostTerms(ctx.data, receipt.id).rate;
+    last.set(receipt.itemId, unitPrice);
     if (!within(receipt.date, ctx)) continue;
     const item = itemOf(ctx.data, receipt.itemId);
-    const change = before ? r1((receipt.unitPrice - before) / before * 100) : null;
+    const change = before ? r1((unitPrice - before) / before * 100) : null;
     rows.push({ id: receipt.id, tone: change !== null && change > 5 ? 'danger' : change !== null && change > 0 ? 'warning' : undefined, values: {
       item: item?.name ?? 'Unknown item', date: receipt.date, grn: receipt.grnNumber, supplier: supplierName(ctx.data, receipt.supplierId),
-      qty: receipt.receivedQty, unit: item?.baseUnit ?? 'pcs', rate: receipt.unitPrice, previous: before ?? null, change,
+      qty: receipt.receivedQty, unit: item?.baseUnit ?? 'pcs', rate: unitPrice, previous: before ?? null, change,
     } });
   }
   rows.sort((a, b) => String(a.values.item).localeCompare(String(b.values.item)) || String(b.values.date).localeCompare(String(a.values.date)));
@@ -1223,18 +1256,39 @@ const SOURCE_LABEL: Record<string, string> = {
 
 function stockLedger(ctx: ReportContext): ReportResult {
   const moves = ctx.data.stockMovements.filter(move => within(move.date, ctx)).sort((a, b) => a.date.localeCompare(b.date));
-  const rows = moves.map(move => {
+  const rows: ReportRow[] = moves.map(move => {
     const item = itemOf(ctx.data, move.itemId);
     return { id: move.id, values: { date: move.date, item: item?.name ?? 'Unknown item', source: SOURCE_LABEL[move.sourceType] ?? move.sourceType,
       ref: move.sourceRef, unit: move.unit, in: move.direction === 'in' ? move.quantity : null, out: move.direction === 'out' ? move.quantity : null,
       rate: move.unitCost, value: move.direction === 'in' ? move.totalValue : -move.totalValue } };
   });
+  // Purchase and labour cost corrections revalue movements already posted; show them on their own date so the ledger
+  // still adds up to the stock value.
+  const byId = new Map(ctx.data.stockMovements.map(move => [move.id, move]));
+  const corrections = (ctx.data.costAdjustments ?? []).filter(note => within(note.date, ctx)).flatMap(note => {
+    const totals = new Map<string, number>();
+    for (const change of note.movementChanges) {
+      const move = byId.get(change.movementId);
+      if (!move || QUALITY.has(move.sourceType)) continue;
+      totals.set(move.itemId, (totals.get(move.itemId) ?? 0) + costTotal(change.cost) * (move.direction === 'in' ? 1 : -1));
+    }
+    return [...totals].filter(([, value]) => value !== 0).map(([itemId, value]) => ({ id: note.id + '-' + itemId, date: note.date, itemId,
+      ref: note.number, value: value / 100 }));
+  });
+  for (const entry of corrections) {
+    const item = itemOf(ctx.data, entry.itemId);
+    rows.push({ id: entry.id, values: { date: entry.date, item: item?.name ?? 'Unknown item', source: 'Cost correction', ref: entry.ref,
+      unit: item?.baseUnit ?? 'pcs', in: null, out: null, rate: null, value: entry.value } });
+  }
+  rows.sort((a, b) => String(a.values.date).localeCompare(String(b.values.date)));
   const valued = moves.filter(move => !QUALITY.has(move.sourceType));
+  const correctionIn = sum(corrections.filter(entry => entry.value > 0).map(entry => entry.value));
+  const correctionOut = -sum(corrections.filter(entry => entry.value < 0).map(entry => entry.value));
   return {
     stats: [
       { label: 'Movements', value: moves.length, format: 'count' },
-      { label: 'Value in', value: sum(valued.filter(move => move.direction === 'in').map(move => move.totalValue)), format: 'money' },
-      { label: 'Value out', value: sum(valued.filter(move => move.direction === 'out').map(move => move.totalValue)), format: 'money' },
+      { label: 'Value in', value: r2(sum(valued.filter(move => move.direction === 'in').map(move => move.totalValue)) + correctionIn), format: 'money' },
+      { label: 'Value out', value: r2(sum(valued.filter(move => move.direction === 'out').map(move => move.totalValue)) + correctionOut), format: 'money' },
     ],
     columns: [
       { key: 'date', label: 'Date', format: 'date' }, { key: 'item', label: 'Item' }, { key: 'source', label: 'Movement' },
@@ -1393,9 +1447,14 @@ function productionCost(ctx: ReportContext): ReportResult {
   const runs = runsIn(ctx);
   const rows = [...group(runs, run => run.outputItemId)].map(([id, own]) => {
     const good = own.reduce((total, run) => total + run.goodQty, 0);
-    const material = sum(own.map(run => run.materialCost));
-    const labour = sum(own.map(run => run.directLaborCost));
+    // After a purchase or labour cost correction the batch's output carries the corrected cost.
+    const labour = sum(own.map(run => batchLaborCost(ctx.data, run).total));
     const scrap = sum(own.map(run => run.scrapCredit));
+    const material = sum(own.map(run => {
+      const output = ctx.data.stockMovements.find(move => move.sourceRef === run.batchNumber && move.direction === 'in' && move.itemId === run.outputItemId);
+      if (!output?.cost) return run.materialCost;
+      return r2(costTotal(adjustedMovementCost(ctx.data, output)) / 100 - batchLaborCost(ctx.data, run).total + run.scrapCredit);
+    }));
     const total = r2(material + labour - scrap);
     return { id, values: { item: itemOf(ctx.data, id)?.name ?? 'Unknown item', stage: STAGE[own[0].stage], good, material, labour, scrap, total,
       unit: good ? r2(total / good) : 0 } };

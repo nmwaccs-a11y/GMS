@@ -15,6 +15,7 @@ import { applySale, customerDispatches, invoiceBalance } from './sales';
 import { applyStockAdjustment } from './stock-adjustments';
 import { applyCashbookEntry, cashbookDay } from './finance-registers';
 import { applyThekaAction, weeklyThekaLines } from './theka-payroll';
+import { REPORTS, runReport } from './reports';
 
 const date = '2026-12-05';
 const actor = { role: 'owner_admin' as const, at: date + 'T12:00:00Z' };
@@ -399,4 +400,32 @@ test('supplier invoice reversal reopens the receipt without moving physical stoc
     supplierReference: 'REPLACEMENT' }, 'replacement-bill').data;
   assert.equal(replacement.accounts.find(account => account.code === '2025')?.balance, 0);
   assert.equal(replacement.accounts.find(account => account.code === '2010')?.balance, 300000);
+});
+
+test('cost corrections reach the margin, production cost, purchase and stock ledger reports the same way they reach the books', () => {
+  const original = scenario();
+  const receiptId = original.goodsReceipts[0].id;
+  const motorRun = original.productionRuns.find(run => run.stage === 'winding')!;
+  let revised = adjustReceiptCost(original, { receiptId, rate: 3100, landedCost: 0, reason: 'Supplier rate change', date: '2026-12-06', role: actor.role }, 'cost-1').data;
+  revised = adjustProductionRate(revised, { runId: motorRun.id, rate: 21.25, date: '2026-12-06', reason: 'Approved piece rate', role: actor.role }, 'theka-delta').data;
+  const run = (id: string, start: string, end: string) => runReport(REPORTS.find(report => report.id === id)!, { data: revised, start, end, today: '2026-12-06' })!;
+  const stat = (result: ReturnType<typeof run>, label: string) => Number(result.stats.find(entry => entry.label === label)!.value);
+  for (const [start, end] of [[date, date], ['2026-12-06', '2026-12-06'], [date, '2026-12-06']]) {
+    const pnl = postedProfitAndLoss(revised, start, end);
+    assert.equal(stat(run('sales_margin', start, end), 'Cost of goods sold'), pnl.productCogs);
+    assert.equal(stat(run('sales_by_category', start, end), 'Gross profit'), Math.round((pnl.netSales - pnl.productCogs) * 100) / 100);
+  }
+  // Production cost shows each batch at its corrected cost: 60 motors of copper at 3,100 and 21.25 a unit.
+  const production = run('production_cost', date, '2026-12-06');
+  const motors = production.rows.find(row => row.id === 'item-mtr-56')!;
+  assert.equal(motors.values.labour, 1275);
+  assert.equal(motors.values.total, 60 * 3100 + 1275);
+  // Purchases are reported at the corrected rate, and rate history compares corrected rates.
+  assert.equal(stat(run('purchases_by_item', date, '2026-12-06'), 'Net purchases'), 100 * 3100);
+  assert.equal(run('purchase_rates', date, '2026-12-06').rows[0].values.rate, 3100);
+  // The stock ledger still adds up to the stock value after the corrections.
+  const ledger = run('stock_ledger', date, '2026-12-06');
+  const value = revised.items.reduce((sum, item) => sum + paise(inventoryValue(item)), 0) / 100;
+  assert.equal(Math.round((stat(ledger, 'Value in') - stat(ledger, 'Value out')) * 100) / 100, value);
+  assert.ok(ledger.rows.some(row => row.values.source === 'Cost correction'));
 });

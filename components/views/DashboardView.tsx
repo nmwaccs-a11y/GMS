@@ -12,8 +12,8 @@ import { activityMonths, dashboardRangeLabel, previousDashboardRange, recordsInR
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { inventoryValue } from '@/lib/inventory-cost';
 import { agedBalances, partyActivity } from '@/lib/party-ledger';
-import { factoryDate } from '@/lib/procurement';
-import { postedProfitAndLoss } from '@/lib/posted-reports';
+import { factoryDate, shiftDate } from '@/lib/procurement';
+import { controlBalanceAt, postedProfitAndLoss } from '@/lib/posted-reports';
 import { useErp } from '@/lib/erp-store';
 import { useEffect, useMemo } from 'react';
 
@@ -82,7 +82,9 @@ export function DashboardView() {
   const priorPnl = postedProfitAndLoss(data, priorRange.start, priorRange.end);
   const stockValue = data.items.reduce((sum, item) => sum + inventoryValue(item), 0);
   const movements = recordsInRange(data.stockMovements, range);
-  const netStockMovement = movements.reduce((sum, move) => sum + (move.direction === 'in' ? move.totalValue : -move.totalValue), 0);
+  // Change in the stock accounts over the range: every stock movement and cost correction, but not quality holds.
+  const netStockMovement = ['1210', '1220', '1230', '1240'].reduce((sum, code) =>
+    sum + controlBalanceAt(data, code, range.end, 'debit') - controlBalanceAt(data, code, shiftDate(range.start, -1), 'debit'), 0) / 100;
   const pnl = postedProfitAndLoss(data, range.start, range.end);
 
   const pendingBatches = data.productionRuns.filter((run) => run.status === 'pending_approval');
