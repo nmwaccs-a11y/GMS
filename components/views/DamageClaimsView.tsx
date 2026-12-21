@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { AlertTriangle, Boxes, Check, Fan, Plus, Printer, RotateCcw, Search, Settings, Trash2, Truck, Wrench } from '@/components/ui/icons';
 import { PurchasePrintPreview } from '@/components/views/PurchasePrintPreview';
@@ -79,7 +80,7 @@ function Facts({ rows }: { rows: { label: string; value: ReactNode }[] }) {
 function Footer({ error, onClose, formId, label }: { error: string; onClose: () => void; formId: string; label: string }) {
   return <div className="flex flex-wrap items-center justify-end gap-2">
     {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
-    <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+    <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
     <PrimaryButton type="submit" form={formId}>{label}</PrimaryButton>
   </div>;
 }
@@ -151,7 +152,7 @@ function ReceiveDialog({ onClose }: { onClose: () => void }) {
               onChange={value => { setInvoiceId(value); const lines = invoices.find(row => row.id === value)?.lines ?? []; if (itemId && !lines.some(line => line.itemId === itemId)) setItemId(''); }}
               options={[{ value: '', label: 'Invoice not known', detail: 'Any product' }, ...invoices.map(row => ({ value: row.id, label: row.invoiceNumber, detail: row.date + ' · ' + formatPKR(row.totalAmount) }))]} />
           </div>
-          <Field label="Received on *"><input type="date" value={date} max={today} onChange={event => setDate(event.target.value)} className={inputClass} /></Field>
+          <Field label="Received on *"><DateField value={date} max={today} onChange={event => setDate(event.target.value)} className={inputClass} /></Field>
         </div>
         {sale && <p className="flex items-center gap-2 rounded-lg bg-surface-2/60 px-3 py-2 text-xs text-fg-2">
           <Fan className="size-4 text-fg-3" aria-hidden="true" />Sold on {sale.invoice.date}, {ageLabel(sale.months)}. Use this to judge the guarantee.
@@ -220,7 +221,7 @@ function InspectDialog({ claim, onClose }: { claim: DamageClaim; onClose: () => 
           { value: 'customer', label: 'Customer fault', detail: 'Mishandling, a drop, bad wiring or wrong voltage. The customer gets a damage invoice.', icon: AlertTriangle, tone: 'danger' },
         ]} />
         <div className={grid}>
-          <Field label="Inspected on *"><input name="date" type="date" defaultValue={claim.inspection?.date ?? today} min={claim.receivedDate} max={today} className={inputClass} /></Field>
+          <Field label="Inspected on *"><DateField name="date" defaultValue={claim.inspection?.date ?? today} min={claim.receivedDate} max={today} className={inputClass} /></Field>
         </div>
       </EntrySection>
     </form>
@@ -377,9 +378,9 @@ function SettleDialog({ claim, onClose }: { claim: DamageClaim; onClose: () => v
             </tbody>
           </table>
         </div>}
-        <button type="button" className={cn(secondaryBtnClass, 'h-8')} onClick={() => setRows([...rows, { key: nextKey(), itemId: '', quantity: '', billRate: '' }])}>
+        <SecondaryButton type="button" className="h-8" onClick={() => setRows([...rows, { key: nextKey(), itemId: '', quantity: '', billRate: '' }])}>
           <Plus className="size-4" aria-hidden="true" />Add other part
-        </button>
+        </SecondaryButton>
       </EntrySection>}
 
       <EntrySection title={billing ? 'Damage invoice' : 'Cost'}>
@@ -391,7 +392,7 @@ function SettleDialog({ claim, onClose }: { claim: DamageClaim; onClose: () => v
           {billing && <Field label="Labour and service (PKR)" hint="Rewinding, fitting and testing">
             <input type="number" min="0" step="1" inputMode="numeric" className={inputClass} value={labour} onChange={event => setLabour(event.target.value)} placeholder="0" />
           </Field>}
-          <Field label="Date *"><input name="date" type="date" defaultValue={today} min={inspection.date} max={today} className={inputClass} /></Field>
+          <Field label="Date *"><DateField name="date" defaultValue={today} min={inspection.date} max={today} className={inputClass} /></Field>
           <Field label="Notes" wide={!billing || !unitLine}><input name="notes" maxLength={240} className={inputClass} placeholder="Rewound, bearing changed, tested for 2 hours…" /></Field>
         </div>
         <div className={cn('grid gap-3', billing ? 'sm:grid-cols-2' : '')}>
@@ -430,7 +431,7 @@ function ReturnDialog({ claim, onClose }: { claim: DamageClaim; onClose: () => v
     footer={<Footer error={error} onClose={onClose} formId="damage-return" label="Mark as sent back" />}>
     <form id="damage-return" onSubmit={submit} noValidate className={grid}>
       {error && <div className="sm:col-span-2"><FieldError message={error} /></div>}
-      <Field label="Sent on *"><input name="date" type="date" defaultValue={today} min={claim.resolution?.date} max={today} className={inputClass} /></Field>
+      <Field label="Sent on *"><DateField name="date" defaultValue={today} min={claim.resolution?.date} max={today} className={inputClass} /></Field>
       <Field label="Bilty or gate pass"><input name="reference" maxLength={60} className={inputClass} /></Field>
     </form>
   </Modal>;
@@ -463,10 +464,10 @@ function DetailDialog({ claim, onClose, onAction }: { claim: DamageClaim; onClos
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       {!claim.resolution && !claim.cancelled && !claim.source && canSettleDamage(role) && !cancelling &&
-        <button type="button" className={cn(secondaryBtnClass, 'mr-auto')} onClick={() => setCancelling(true)}>Cancel claim</button>}
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Close</button>
-      {claim.resolution && <button type="button" className={secondaryBtnClass} onClick={() => onAction('print')}>
-        <Printer className="size-4" aria-hidden="true" />{invoice ? 'Damage invoice' : 'Repair note'}</button>}
+        <SecondaryButton type="button" className="mr-auto" onClick={() => setCancelling(true)}>Cancel claim</SecondaryButton>}
+      <SecondaryButton type="button" onClick={onClose}>Close</SecondaryButton>
+      {claim.resolution && <SecondaryButton type="button" onClick={() => onAction('print')}>
+        <Printer className="size-4" aria-hidden="true" />{invoice ? 'Damage invoice' : 'Repair note'}</SecondaryButton>}
       {status === 'received' && canInspectDamage(role) && <PrimaryButton type="button" onClick={() => onAction('inspect')}>Inspect</PrimaryButton>}
       {status === 'inspected' && canSettleDamage(role) && <PrimaryButton type="button" onClick={() => onAction('settle')}>Assess damage</PrimaryButton>}
       {status === 'settled' && <PrimaryButton type="button" onClick={() => onAction('return')}>Send back</PrimaryButton>}
@@ -519,7 +520,7 @@ function DetailDialog({ claim, onClose, onAction }: { claim: DamageClaim; onClos
         <label htmlFor="damage-cancel" className="block text-sm font-medium">Why is this claim being cancelled?</label>
         <input id="damage-cancel" className={inputClass} maxLength={200} value={reason} onChange={event => setReason(event.target.value)} />
         <div className="flex justify-end gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setCancelling(false)}>Keep claim</button>
+          <SecondaryButton type="button" onClick={() => setCancelling(false)}>Keep claim</SecondaryButton>
           <PrimaryButton type="button" onClick={() => {
             const result = cancelDamage({ claimId: claim.id, reason });
             if ('error' in result) setError(result.error); else onClose();
@@ -587,7 +588,7 @@ export function DamageClaimsView() {
         <span className="font-medium">{plural(unclaimed.length, 'sales return')} held for inspection {unclaimed.length === 1 ? 'has' : 'have'} no damage claim.</span>
         <span className="text-fg-2"> {unclaimed.map(entry => entry.number).join(', ')}</span>
       </p>
-      <button type="button" className={cn(secondaryBtnClass, 'h-8')} onClick={() => claimHeldReturns()}>Bring into damage claims</button>
+      <SecondaryButton type="button" className="h-8" onClick={() => claimHeldReturns()}>Bring into damage claims</SecondaryButton>
     </div>}
 
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -642,8 +643,8 @@ export function DamageClaimsView() {
               </button>
               <div className="flex items-center gap-2 sm:justify-end">
                 <span className="text-xs text-fg-3">{claim.receivedDate}</span>
-                {step && <button type="button" className={cn(secondaryBtnClass, 'h-8')} onClick={() => setOpen({ id: claim.id, kind: step.kind })}>
-                  <step.icon className="size-4" aria-hidden="true" />{step.label}</button>}
+                {step && <SecondaryButton type="button" className="h-8" onClick={() => setOpen({ id: claim.id, kind: step.kind })}>
+                  <step.icon className="size-4" aria-hidden="true" />{step.label}</SecondaryButton>}
               </div>
             </li>;
           })}

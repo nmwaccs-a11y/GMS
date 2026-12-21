@@ -2,8 +2,8 @@
 
 import { cloneElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
 import { Plus, Printer } from '@/components/ui/icons';
-import { Modal, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Modal } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
 import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, validQuantity } from '@/lib/item-master';
@@ -261,15 +261,15 @@ export function ProcurementForm({ form, onClose, onPreview }: {
         {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
         {!editing && form.type === 'return' && queued.length > 0 && pendingReturnItem && <p className="mb-2 text-sm text-[var(--erp-chart-caption)]">Add the current item or clear its quantity and reason to post the debit note.</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+          <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
           <PrimaryButton type="submit" form={formId} disabled={editing ? !update.reason.trim() :
             (form.type === 'receive' && (!order || !item)) || (form.type === 'return' && (!queued.length || pendingReturnItem)) || (form.type === 'invoice' && !receipt)
           }>
             {editing ? { order: 'Update order', receive: 'Update receipt', invoice: 'Update invoice', return: 'Update purchase return' }[form.type] : { order: 'Create order', receive: 'Post receipt', invoice: 'Save invoice', return: 'Post debit note' }[form.type]}
           </PrimaryButton>
-          {form.type === 'order' && !editing && <button type="submit" form={formId} value="print" className={secondaryBtnClass}>
+          {form.type === 'order' && !editing && <SecondaryButton type="submit" form={formId} value="print">
             <Printer aria-hidden="true" className="size-4" /> Save &amp; Print PDF
-          </button>}
+          </SecondaryButton>}
         </div>
       </>}>
       <form id={formId} onSubmit={handleSubmit} className={form.type === 'order' ? 'mx-auto max-w-3xl space-y-4' : 'mx-auto grid max-w-6xl gap-5 md:grid-cols-2 lg:gap-8'}>
@@ -383,7 +383,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
               onChange={event => editing ? changeReturn('reason', event.target.value) : setReturnReason(event.target.value)} /></Field>
             {!editing && <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm text-[var(--erp-chart-caption)]">{purchaseMoney(Number.isFinite(returnAmount) && returnAmount > 0 ? returnAmount : 0)} debit</span>
-              <button type="button" className={secondaryBtnClass} onClick={addReturnItem} disabled={!canAddReturn}><Plus className="size-4" aria-hidden="true" /> Add item</button>
+              <SecondaryButton type="button" onClick={addReturnItem} disabled={!canAddReturn}><Plus className="size-4" aria-hidden="true" /> Add item</SecondaryButton>
             </div>}
           </div>
           <ReturnNoteLines kind="debit" lines={returnEdit ? returnEdit.map(line => {

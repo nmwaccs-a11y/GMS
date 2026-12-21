@@ -4,8 +4,8 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { IconAction } from '@/components/ui/IconAction';
 import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Trash2, Truck } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { OrderCard, orderGridClass } from '@/components/ui/OrderCard';
 import { ListTools, PeriodNote, filterByPeriod, periodLabel, setListPeriod, thisMonth, useListPeriod } from '@/components/ui/PeriodFilter';
 import { ReversePostingButton } from './ReversePostingButton';
@@ -115,7 +115,7 @@ export function SalesWorkspace() {
           actions={<>
               <InvoiceAction icon={Printer} action="print" label={'Print ' + order.number} hint="Print sales order" onClick={() => setPreview(salesOrderDocument(data, order))} />
               <InvoiceAction icon={Pencil} action="edit" label={'Edit ' + order.number} hint="Edit sales order" onClick={() => setForm({ kind: 'order', editOrder: order })} />
-              {remaining > 0 && <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'invoice', order })}>Create invoice</button>}
+              {remaining > 0 && <SecondaryButton type="button" onClick={() => setForm({ kind: 'invoice', order })}>Create invoice</SecondaryButton>}
           </>} />;
       })}
       </div> : <Card><EmptyState title={query ? 'No matching sales orders' : 'No sales orders yet'} description={query ? 'Try a different search.' : 'Create a sales order to record what a customer requested.'} /></Card>}
@@ -223,7 +223,7 @@ export function SalesWorkspace() {
       actions={<div className="grid min-h-9 md:min-w-56">
         <div className={cn('col-start-1 row-start-1 flex flex-wrap gap-2 md:justify-end', tab !== 'sales_invoices' && 'opacity-0')}
           inert={tab !== 'sales_invoices'} aria-hidden={tab !== 'sales_invoices'}>
-          <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'invoice', sample: true })}>Use sample invoice</button>
+          <SecondaryButton type="button" onClick={() => setForm({ kind: 'invoice', sample: true })}>Use sample invoice</SecondaryButton>
           <PrimaryButton type="button" onClick={() => setForm({ kind: 'invoice' })}><Plus className="size-4" /> New direct invoice</PrimaryButton>
         </div>
         {tab === 'sales_orders' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
@@ -272,7 +272,7 @@ export function SalesWorkspace() {
     </Modal>}
     {draftToDelete && <Modal open compact title="Delete invoice draft" subtitle={draftToDelete.invoiceNumber} onClose={() => setDraftToDelete(null)}
       footer={<div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={() => setDraftToDelete(null)}>Cancel</button>
+        <SecondaryButton type="button" onClick={() => setDraftToDelete(null)}>Cancel</SecondaryButton>
         <PrimaryButton type="button" className="bg-red-700 text-white hover:bg-red-800 dark:bg-red-700 dark:text-white dark:hover:bg-red-600"
           onClick={() => {
             const result = saveSale({ kind: 'delete_invoice_draft', date: factoryDate(), invoiceId: draftToDelete.id });

@@ -2,8 +2,8 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Banknote, FileText, Pencil, Plus, Receipt, Users } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, Modal, PageHeader } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { PeriodButton, PeriodNote, filterByPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -98,7 +98,7 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
         <PrimaryButton type="submit" form={id} disabled={!canSubmit}>{edit ? 'Update payment' : 'Record payment'}</PrimaryButton>
       </div>
     </>}>

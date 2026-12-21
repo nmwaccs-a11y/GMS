@@ -410,9 +410,9 @@
   box-shadow: 0 1px 2px rgb(20 20 30 / 10%), 0 0 0 1px var(--field-border);
 }
 
-/* A field inside a glass control or a date reel: the control is its surface, so it draws no box of its own. */
-[data-glass-host] input,
-[data-glass-host] input:is(:hover, :focus),
+/* The kit's own fields (glass inputs, search, date reels): the glass is their surface, so they draw no box of their own. */
+[data-glass-host] input.bg-transparent,
+[data-glass-host] input.bg-transparent:is(:hover, :focus),
 [data-reel] input,
 [data-reel] input:is(:hover, :focus) {
   background-color: transparent;
@@ -420,7 +420,7 @@
   box-shadow: none;
   outline: none;
 }
-[data-glass-host]:has(input:is([type="search"], [type="text"]):focus-visible) {
+[data-glass-host]:has(input.bg-transparent:is([type="search"], [type="text"]):focus-visible) {
   outline: 2px solid var(--accent-focus);
   outline-offset: 1px;
 }
@@ -604,3 +604,6 @@ input.erp-dropdown-search:is(:hover, :focus, :focus-visible, [aria-expanded="tru
   font-display: swap;
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
 }
+
+/* The glass calendar button takes the place of the browser's own (DateField). */
+.erp-date input::-webkit-calendar-picker-indicator { display: none; }

@@ -2,8 +2,9 @@
 
 import { ChevronRight, Pencil } from '@/components/ui/icons';
 import { useId, useState, type FormEvent } from 'react';
-import { Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Modal, inputClass } from '@/components/ui/Primitives';
+import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { canAccessEntryCollection, entryEditor, type EditableCollection } from '@/lib/entry-edits';
@@ -102,7 +103,7 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
   }
   return <Modal open compact title={'Edit ' + editor.title} subtitle={reference} onClose={onClose} footer={
     <div className="flex justify-end gap-2">
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
       <PrimaryButton type="submit" form={formId} disabled={!changed || !reason.trim()}>Save changes</PrimaryButton>
     </div>
   }>
@@ -125,8 +126,9 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
         <textarea className={inputClass} required rows={2} value={reason} onChange={event => setReason(event.target.value)} />
       </label>
       {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
-      {history.length > 0 && <details className="text-sm">
-        <summary className="cursor-pointer font-medium">Correction history</summary>
+      {history.length > 0 && <GlassAccordion variant="tiles" tint={1} bounce={false} className="w-full text-sm"><GlassAccordionItem value="history">
+        <GlassAccordionTrigger>Correction history</GlassAccordionTrigger>
+        <GlassAccordionContent>
         <ol className="mt-2 space-y-2">
           {history.map(entry => <li key={entry.id} className="border-t border-[var(--erp-card-border)] pt-2">
             <p>{entry.reason}</p>
@@ -136,7 +138,7 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
             </li>)}</ul>
           </li>)}
         </ol>
-      </details>}
+      </GlassAccordionContent></GlassAccordionItem></GlassAccordion>}
     </form>
   </Modal>;
 }

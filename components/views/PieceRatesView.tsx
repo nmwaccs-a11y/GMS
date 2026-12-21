@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Banknote, Layers3, Pencil, Plus } from '@/components/ui/icons';
 import { Card, PageHeader, StatusLabel, inputClass } from '@/components/ui/Primitives';
 import { PrimaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -136,7 +137,7 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
             value={rate} onChange={event => setRate(event.target.value)} required />
         </label>
         <label className="block space-y-1 text-sm font-medium">Effective from
-          <input type="date" name="date" className={inputClass}
+          <DateField name="date" className={inputClass}
             value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} required />
         </label>
       </div>

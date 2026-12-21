@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, FieldError, Modal, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, FieldError, Modal, StatusLabel, inputClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useAuth } from '@/lib/auth';
 import { callStaffApi, supabase } from '@/lib/supabase-browser';
@@ -46,11 +46,11 @@ function PasswordField({ value, onChange, label, hint }: { value: string; onChan
       <div className="flex gap-2">
         <input className={cn(inputClass, 'font-mono')} value={value} onChange={event => { onChange(event.target.value); setCopied(false); }}
           autoComplete="new-password" spellCheck={false} />
-        <button type="button" className={secondaryBtnClass} onClick={() => { onChange(makePassword()); setCopied(false); }}>Generate</button>
-        <button type="button" className={secondaryBtnClass} disabled={!value} aria-label="Copy password"
+        <SecondaryButton type="button" onClick={() => { onChange(makePassword()); setCopied(false); }}>Generate</SecondaryButton>
+        <SecondaryButton type="button" disabled={!value} aria-label="Copy password"
           onClick={() => navigator.clipboard?.writeText(value).then(() => setCopied(true))}>
           <Copy aria-hidden="true" /> <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
-        </button>
+        </SecondaryButton>
       </div>
     </Field>
   );
@@ -159,7 +159,7 @@ function AddMemberDialog({ onClose, onDone }: { onClose: () => void; onDone: (me
   return (
     <Modal open onClose={onClose} title="Add user" subtitle="They sign in with this email and password. Give them the password yourself."
       footer={<div className="flex justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
         <PrimaryButton type="submit" form="add-member" disabled={busy}><BusyLabel busy={busy} idle="Add user" working="Adding…" /></PrimaryButton>
       </div>}>
       <form id="add-member" onSubmit={submit} className="space-y-3.5">
@@ -207,7 +207,7 @@ function EditMemberDialog({ member, isMe, onClose, onDone }: { member: Member; i
   return (
     <Modal open onClose={onClose} title={`Edit ${member.full_name}`} subtitle={member.email}
       footer={<div className="flex justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
         <PrimaryButton type="submit" form="edit-member" disabled={busy}><BusyLabel busy={busy} idle="Save changes" working="Saving…" /></PrimaryButton>
       </div>}>
       <form id="edit-member" onSubmit={submit} className="space-y-3.5">
@@ -248,7 +248,7 @@ function RemoveMemberDialog({ member, onClose, onDone }: { member: Member; onClo
   return (
     <Modal open onClose={onClose} title={`Remove ${member.full_name}?`} subtitle="Their login is deleted. To only block them for now, edit them and turn off Can sign in."
       footer={<div className="flex justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
         <PrimaryButton type="button" className="bg-danger enabled:hover:bg-danger" disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></PrimaryButton>
       </div>}>
       <p className="text-[13px] text-fg-2">{member.email} · {roleLabel(member.role)}</p>

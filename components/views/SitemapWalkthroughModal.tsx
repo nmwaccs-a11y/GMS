@@ -111,7 +111,7 @@ export function SitemapWalkthroughModals() {
         subtitle={`Follow a sample copper delivery from the item catalog through production, payroll, and sales. ${completed} of ${WALKTHROUGH_STEPS.length} steps complete.`}
         maxWidth="max-w-2xl"
       >
-        <GlassAccordion variant="tiles" className="w-full" defaultValue={WALKTHROUGH_STEPS.filter(s => !walkthrough[s.key]).slice(0, 1).map(s => s.key)}>
+        <GlassAccordion variant="tiles" tint={1} className="w-full" defaultValue={WALKTHROUGH_STEPS.filter(s => !walkthrough[s.key]).slice(0, 1).map(s => s.key)}>
           {WALKTHROUGH_STEPS.map(s => {
             const done = walkthrough[s.key];
             return (

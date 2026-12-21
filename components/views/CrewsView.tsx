@@ -2,8 +2,8 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, Factory, Pencil, Plus, Search, Trash2, Users, X } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, Modal, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee } from '@/lib/employee-records';
@@ -58,7 +58,7 @@ export function CrewsView() {
       <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden="true" />
       <span className="min-w-0 flex-1"><strong className="font-semibold">{loose.length === 1 ? '1 piecework worker is' : loose.length + ' piecework workers are'} not in a crew:</strong>{' '}
         {loose.map(employee => employee.name).join(', ')}. Add them to a crew so their batches and pay are counted.</span>
-      {canManage && <button type="button" className={secondaryBtnClass} onClick={() => setEditing('new')}>Make a crew</button>}
+      {canManage && <SecondaryButton type="button" onClick={() => setEditing('new')}>Make a crew</SecondaryButton>}
     </Card>}
 
     {crews.length ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
@@ -208,7 +208,7 @@ function RemoveCrewDialog({ crew, onClose }: { crew: CrewSummary; onClose: () =>
   const [error, setError] = useState('');
   return <Modal open compact title="Remove crew" subtitle={crew.name} onClose={onClose}
     footer={<div className="flex justify-end gap-2">
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
       <PrimaryButton type="button" className="bg-danger hover:bg-danger/90" onClick={() => {
         const result = removeCrew(crew.id);
         if (result) setError(result.error); else onClose();

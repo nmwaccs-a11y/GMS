@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Pencil, Plus } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, secondaryBtnClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, PageHeader } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -31,7 +31,7 @@ export function EmployeesView() {
     <div className="space-y-5">
       <PageHeader title="Employees" subtitle="Find employees by department, job title, or earning method."
         actions={<>
-          <button type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')} className={secondaryBtnClass}>Pay agreements</button>
+          <SecondaryButton type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')}>Pay agreements</SecondaryButton>
           {canManage && <PrimaryButton type="button" onClick={() => setForm({})}>
             <Plus className="size-4" aria-hidden="true" /> Add employee
           </PrimaryButton>}

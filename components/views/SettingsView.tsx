@@ -14,9 +14,8 @@ import {
   PageHeader,
   StatusLabel,
   inputClass,
-  secondaryBtnClass,
 } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { GlassActionButton, GlassSlideToConfirm } from '@/components/liquid-glass';
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog';
@@ -220,21 +219,21 @@ export function SettingsView() {
         title="Factory setup"
         subtitle={sharedLedger ? 'Review factory details and Thursday payroll settings.' : 'Review factory details, Thursday payroll settings, and sample data.'}
         actions={sharedLedger ? undefined :
-          <button type="button" onClick={() => setResetOpen(true)} className={secondaryBtnClass}>
+          <SecondaryButton type="button" onClick={() => setResetOpen(true)}>
             <RotateCcw className="w-4 h-4" />
             <span>Reset demo data</span>
-          </button>
+          </SecondaryButton>
         }
       />
 
       {role === 'owner_admin' && <Card className="p-4 space-y-2">
         <h2 className="font-semibold">Ledger data</h2>
         {hasClearedLedgerBackup
-          ? <button type="button" className={secondaryBtnClass} onClick={() => setLedgerError(restoreClearedLedger() ?? '')}>Restore previous ledger</button>
-          : <button type="button" className={secondaryBtnClass} onClick={() => { setLedgerError(''); setClearOpen(true); }}>Start with an empty ledger</button>}
+          ? <SecondaryButton type="button" onClick={() => setLedgerError(restoreClearedLedger() ?? '')}>Restore previous ledger</SecondaryButton>
+          : <SecondaryButton type="button" onClick={() => { setLedgerError(''); setClearOpen(true); }}>Start with an empty ledger</SecondaryButton>}
         {sharedLedger && browserLedgerAvailable && <div className="border-t border-line pt-3">
           <p className="mb-2 text-[13px] text-fg-3">This browser still has records saved before sign-in was set up. Copy them into the shared ledger to keep them.</p>
-          <button type="button" className={secondaryBtnClass} onClick={() => { setLedgerError(''); setImportOpen(true); }}>Import records from this browser</button>
+          <SecondaryButton type="button" onClick={() => { setLedgerError(''); setImportOpen(true); }}>Import records from this browser</SecondaryButton>
         </div>}
         {!clearOpen && !importOpen && ledgerError && <p role="alert">{ledgerError}</p>}
       </Card>}

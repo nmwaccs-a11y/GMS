@@ -11,7 +11,7 @@ import {
 } from '@/lib/reports';
 import type { SubPageId, UserRole } from '@/lib/erp-types';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
-import { Card, EmptyState, PageHeader, RegisterSearch, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PageTabs, Card, EmptyState, PageHeader, RegisterSearch, StatusLabel, inputClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { DashboardDatePicker } from './DashboardDatePicker';
 import {
@@ -19,6 +19,8 @@ import {
   type LucideIcon,
 } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
+import { SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 
 const CATEGORY_ICONS: Record<ReportCategoryId, LucideIcon> = {
   financial_reports: Landmark, sales_reports: TrendingUp, purchase_reports: Truck, expense_reports: Wallet,
@@ -252,15 +254,8 @@ function ReportViewer({ report, category }: { report: ReportDef; category: Repor
       <div className={cn(ledger && 'print:hidden')}><PageHeader title={report.title} subtitle={report.summary + '.'}
         actions={allowed && <div className="flex flex-wrap items-center gap-2 print:hidden">
           {ledger && <>
-            <div role="group" aria-label="Party type" className="flex h-9 rounded-lg border border-edge bg-surface-2 p-0.5">
-              {(['customer', 'supplier'] as const).map(kind => (
-                <button key={kind} type="button" aria-pressed={party?.kind === kind}
-                  onClick={() => { const first = partyOptions(kind)[0]; setParty(first ? { kind, id: first.value } : undefined); }}
-                  className={cn('rounded-md px-3 text-[13px] font-medium transition-colors', party?.kind === kind ? 'bg-surface text-fg shadow-(--erp-card-shadow)' : 'text-fg-3 hover:text-fg')}>
-                  {kind === 'customer' ? 'Customer' : 'Supplier'}
-                </button>
-              ))}
-            </div>
+            <PageTabs label="Party type" active={party?.kind ?? ''} tabs={[{ id: 'customer', label: 'Customer' }, { id: 'supplier', label: 'Supplier' }]}
+              onChange={id => { const kind = id === 'supplier' ? 'supplier' : 'customer'; const first = partyOptions(kind)[0]; setParty(first ? { kind, id: first.value } : undefined); }} />
             <SearchableDropdown aria-label={party?.kind === 'supplier' ? 'Supplier' : 'Customer'} className="w-60" value={party?.id ?? ''}
               placeholder={party?.kind === 'supplier' ? 'Choose a supplier' : 'Choose a customer'} searchable
               options={partyOptions(party?.kind ?? 'customer')} onChange={id => setParty({ kind: party?.kind ?? 'customer', id })} />
@@ -272,14 +267,14 @@ function ReportViewer({ report, category }: { report: ReportDef; category: Repor
           </>}
           {report.range === 'as_at' && <label className="flex items-center gap-2 text-[13px] text-fg-3">
             As at
-            <input type="date" value={asAt} max={today} onChange={event => chooseDate(event.target.value)} className={cn(inputClass, 'h-9 w-40')} />
+            <DateField value={asAt} max={today} onChange={event => chooseDate(event.target.value)} className={cn(inputClass, 'h-9 w-40')} />
           </label>}
-          <button type="button" className={secondaryBtnClass} onClick={download} disabled={!result?.rows.length}>
+          <SecondaryButton type="button" onClick={download} disabled={!result?.rows.length}>
             <Download className="size-4" aria-hidden="true" /> Download CSV
-          </button>
-          <button type="button" className={secondaryBtnClass} onClick={() => window.print()}>
+          </SecondaryButton>
+          <SecondaryButton type="button" onClick={() => window.print()}>
             <Printer className="size-4" aria-hidden="true" /> Print
-          </button>
+          </SecondaryButton>
         </div>} /></div>
 
       {!allowed ? (

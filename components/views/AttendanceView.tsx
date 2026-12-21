@@ -2,8 +2,10 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus } from '@/components/ui/icons';
-import { Card, Modal, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
+import { Card, Modal, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group';
+import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { ATTENDANCE_LABELS, attendanceDuration, attendanceStatus, type AttendanceStatus } from '@/lib/attendance';
 import { useErp } from '@/lib/erp-store';
@@ -61,15 +63,15 @@ export function AttendanceView() {
             <p className="mt-1 text-sm text-[var(--erp-chart-caption)]">Check-in and check-out use Pakistan time.</p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <button type="button" aria-label="Previous day" className={secondaryBtnClass} disabled={!validDate}
-              onClick={() => setDate(shiftDate(date, -1))}><ChevronLeft className="size-4" /></button>
             <label className="block space-y-1 text-sm font-medium">
               <span>Attendance date</span>
-              <input type="date" value={date} max={today} className={inputClass} onChange={event => setDate(event.target.value)} />
+              <DateField value={date} max={today} className={inputClass} onChange={event => setDate(event.target.value)} />
             </label>
-            <button type="button" aria-label="Next day" className={secondaryBtnClass} disabled={!validDate || date >= today}
-              onClick={() => setDate(shiftDate(date, 1))}><ChevronRight className="size-4" /></button>
-            <button type="button" className={secondaryBtnClass} onClick={() => setDate(today)}>Today</button>
+            <GlassButtonGroup size="sm" aria-label="Move by day" className="mb-0.5 bg-surface">
+              <GlassButtonGroupItem aria-label="Previous day" disabled={!validDate} onClick={() => setDate(shiftDate(date, -1))}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
+              <GlassButtonGroupItem onClick={() => setDate(today)}>Today</GlassButtonGroupItem>
+              <GlassButtonGroupItem aria-label="Next day" disabled={!validDate || date >= today} onClick={() => setDate(shiftDate(date, 1))}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>
+            </GlassButtonGroup>
           </div>
         </div>
       </Card>
@@ -117,12 +119,12 @@ export function AttendanceView() {
                       {duration?.scheduled === null && <span className="block text-xs text-[var(--erp-chart-caption)]">No shift assigned</span>}
                     </td>
                     <td className="px-5 py-3 text-right">
-                      {!beforeStart && <button type="button" onClick={() => setEmployeeId(employee.id)}
+                      {!beforeStart && <SecondaryButton type="button" onClick={() => setEmployeeId(employee.id)}
                         aria-label={`${status ? 'Edit' : 'Mark'} attendance for ${employee.name}`}
-                        className={cn(secondaryBtnClass, 'whitespace-nowrap')}>
+                        className="whitespace-nowrap">
                         {status ? <Pencil className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
                         {status ? 'Edit' : 'Mark'}
-                      </button>}
+                      </SecondaryButton>}
                     </td>
                   </tr>;
                 })}
@@ -168,7 +170,7 @@ function AttendanceDialog({ employee, date, today, record, onClose }: {
     subtitle={employee.name + ' · ' + dateLabel.format(new Date(date + 'T00:00:00Z'))}
     footer={<div className="flex flex-wrap justify-end gap-2">
       {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)]">{error}</p>}
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
       <PrimaryButton type="submit" form={formId}>Save attendance</PrimaryButton>
     </div>}>
     <form id={formId} onSubmit={submit} className="space-y-4">
