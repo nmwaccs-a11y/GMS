@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Fan, Lock } from '@/components/ui/icons';
-import { inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { supabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
 import { Bone, BusyLabel } from '@/components/ui/Loading';
@@ -133,7 +134,7 @@ export function LoginScreen() {
             <span className="block text-xs text-fg-3">At least 8 characters.</span>
           </Field>
           <ErrorNote message={error} />
-          <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}><BusyLabel busy={busy} idle="Create owner account" working="Creating account…" /></button>
+          <PrimaryButton type="submit" disabled={busy} className="w-full"><BusyLabel busy={busy} idle="Create owner account" working="Creating account…" /></PrimaryButton>
           <button type="button" onClick={() => { setMode('sign_in'); setError(''); }} className={cn(secondaryBtnClass, 'w-full')}>I already have an account</button>
         </form>
       </AuthFrame>
@@ -151,7 +152,7 @@ export function LoginScreen() {
         </Field>
         <ErrorNote message={error} />
         {setup && !setup.ready && setup.error && <p className="text-xs leading-5 text-fg-3">{setup.error}</p>}
-        <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}><BusyLabel busy={busy} idle="Sign in" working="Signing in…" /></button>
+        <PrimaryButton type="submit" disabled={busy} className="w-full"><BusyLabel busy={busy} idle="Sign in" working="Signing in…" /></PrimaryButton>
         <p className="flex items-center gap-1.5 text-xs text-fg-3"><Lock className="size-3.5" aria-hidden="true" /> Forgot your password? Ask the owner to reset it.</p>
       </form>
     </AuthFrame>
@@ -164,8 +165,8 @@ export function NoAccessScreen({ email, message, onSignOut, onRetry }: { email: 
     <AuthFrame title={message ? 'Could not open the ERP' : 'No access yet'}
       subtitle={message ?? `${email || 'This account'} is not an active team member. Ask the owner to add you or turn your account back on.`}>
       <div className="flex gap-2">
-        {onRetry && <button type="button" onClick={() => { setBusy('retry'); Promise.resolve(onRetry()).finally(() => setBusy('')); }} disabled={!!busy} className={primaryBtnClass}>
-          <BusyLabel busy={busy === 'retry'} idle="Try again" working="Trying again…" /></button>}
+        {onRetry && <PrimaryButton type="button" onClick={() => { setBusy('retry'); Promise.resolve(onRetry()).finally(() => setBusy('')); }} disabled={!!busy}>
+          <BusyLabel busy={busy === 'retry'} idle="Try again" working="Trying again…" /></PrimaryButton>}
         <button type="button" onClick={() => { setBusy('out'); Promise.resolve(onSignOut()).finally(() => setBusy('')); }} disabled={!!busy} className={secondaryBtnClass}>
           <BusyLabel busy={busy === 'out'} idle="Sign out" working="Signing out…" /></button>
       </div>

@@ -2,7 +2,8 @@
 
 import { ChevronRight, Pencil } from '@/components/ui/icons';
 import { useId, useState, type FormEvent } from 'react';
-import { Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { canAccessEntryCollection, entryEditor, type EditableCollection } from '@/lib/entry-edits';
@@ -102,7 +103,7 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
   return <Modal open compact title={'Edit ' + editor.title} subtitle={reference} onClose={onClose} footer={
     <div className="flex justify-end gap-2">
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass} disabled={!changed || !reason.trim()}>Save changes</button>
+      <PrimaryButton type="submit" form={formId} disabled={!changed || !reason.trim()}>Save changes</PrimaryButton>
     </div>
   }>
     <form id={formId} className="space-y-3" onSubmit={save}>

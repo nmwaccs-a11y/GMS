@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, Layers3, Pencil, Plus } from '@/components/ui/icons';
-import { Card, PageHeader, StatusLabel, inputClass, primaryBtnClass } from '@/components/ui/Primitives';
+import { Card, PageHeader, StatusLabel, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -21,9 +22,9 @@ export function PieceRatesView() {
 
   return <div className="space-y-5">
     <PageHeader title="Piece rates" subtitle="Set the pay per accepted unit by operation, model, and effective date."
-      actions={canManage && <button type="button" className={primaryBtnClass} onClick={() => setForm({})}>
+      actions={canManage && <PrimaryButton type="button" onClick={() => setForm({})}>
         <Plus className="size-4" aria-hidden="true" /> Add piece rate
-      </button>} />
+      </PrimaryButton>} />
     <SearchableDropdown aria-label="Filter by operation" value={operation} onChange={setOperation} className="w-full sm:w-64"
       options={[{ value: '', label: 'All operations' }, ...operationList(data).map(entry => ({ value: entry.name, label: entry.name }))]} />
     <Card className="overflow-x-auto">

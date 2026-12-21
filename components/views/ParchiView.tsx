@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { PeriodButton, PeriodNote, inPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
-import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { Select } from '@/components/ui/Select';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { IconAction } from '@/components/ui/IconAction';
@@ -101,7 +103,7 @@ function ParchiFormDialog({ direction, onClose }: { direction: Parchi['direction
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass}>{received ? 'Save received parchi' : 'Issue parchi'}</button>
+      <PrimaryButton type="submit" form={formId}>{received ? 'Save received parchi' : 'Issue parchi'}</PrimaryButton>
     </div>}>
     <form id={formId} onSubmit={submit} noValidate className="space-y-4">
       {error && <FieldError message={error} />}
@@ -159,7 +161,7 @@ function SettleDialog({ parchi, onClose }: { parchi: Parchi; onClose: () => void
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass}>{into ? 'Record money received' : 'Record money paid'}</button>
+      <PrimaryButton type="submit" form={formId}>{into ? 'Record money received' : 'Record money paid'}</PrimaryButton>
     </div>}>
     <form id={formId} onSubmit={submit} noValidate className="space-y-4">
       {error && <FieldError message={error} />}
@@ -213,7 +215,7 @@ function ParchiDetails({ parchi, onClose, onSettle }: { parchi: Parchi; onClose:
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {manage && !parchi.cancelled && !active && !cancelling && <button type="button" className={cn(secondaryBtnClass, 'mr-auto text-danger')} onClick={() => { setCancelling(true); setReversing(''); }}>Cancel parchi</button>}
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Close</button>
-      {manage && parchiOutstanding(parchi) > 0 && <button type="button" className={primaryBtnClass} onClick={onSettle}><Banknote className="size-4" aria-hidden="true" /> Record settlement</button>}
+      {manage && parchiOutstanding(parchi) > 0 && <PrimaryButton type="button" onClick={onSettle}><Banknote className="size-4" aria-hidden="true" /> Record settlement</PrimaryButton>}
     </div>}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2"><ParchiStatusBadge parchi={parchi} today={today} /><DirectionLabel parchi={parchi} />
@@ -254,7 +256,7 @@ function ParchiDetails({ parchi, onClose, onSettle }: { parchi: Parchi; onClose:
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className={secondaryBtnClass} onClick={() => { setReversing(''); setCancelling(false); setError(''); }}>Keep</button>
-          <button type="button" className={cn(primaryBtnClass, 'bg-danger hover:bg-danger')} onClick={confirm}>{reversing ? 'Reverse settlement' : 'Cancel parchi'}</button>
+          <PrimaryButton type="button" className="bg-danger hover:bg-danger" onClick={confirm}>{reversing ? 'Reverse settlement' : 'Cancel parchi'}</PrimaryButton>
         </div>
       </div>}
     </div>
@@ -306,7 +308,7 @@ export function ParchiRegister() {
     <PageHeader title="Parchi register" subtitle="Payment slips given to or received from customers and suppliers, what is still outstanding, and when it is due."
       actions={manage && <>
         <button type="button" className={secondaryBtnClass} onClick={() => setCreating('received')}><ArrowDownLeft className="size-4" aria-hidden="true" /> Receive parchi</button>
-        <button type="button" className={primaryBtnClass} onClick={() => setCreating('issued')}><Plus className="size-4" aria-hidden="true" /> Issue parchi</button>
+        <PrimaryButton type="button" onClick={() => setCreating('issued')}><Plus className="size-4" aria-hidden="true" /> Issue parchi</PrimaryButton>
       </>} />
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Stat icon={ArrowDownLeft} label="To receive" value={formatPKR(report.received.outstanding)} detail={plural(report.received.openCount, 'open received parchi')} tone="success" />
@@ -322,7 +324,7 @@ export function ParchiRegister() {
       ]} />
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
         <PeriodButton period={period} onChange={setPeriod} label="Parchi dates" />
-        <div className="w-full sm:w-52"><Select aria-label="Status" value={status} onChange={setStatus} options={STATUS_FILTERS} /></div>
+        <GlassSelect label={<span className="sr-only">Status</span>} className="w-full sm:w-52" value={status} onValueChange={value => setStatus(value ?? 'all')} options={STATUS_FILTERS} />
         <RegisterSearch label="Search parchis" placeholder="Search number, slip or party" value={query} onChange={setQuery} />
       </div>
     </RegisterToolbar>

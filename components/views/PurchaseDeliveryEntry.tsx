@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { isPurchasable, itemKind, quantityStep, validQuantity } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
@@ -143,8 +144,8 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
     maxWidth={documentEntryLayout.width} bodyClassName={documentEntryLayout.body} onClose={onClose} footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       <div className="flex justify-end gap-2"><button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
-        <button type="submit" form={id} disabled={edit ? !update.reason.trim() : !supplierId || !lines.length} className={primaryBtnClass}>
-          {edit ? invoicing ? 'Update invoice' : 'Update receipt' : invoicing ? 'Post purchase invoice' : 'Post receipt'}</button></div>
+        <PrimaryButton type="submit" form={id} disabled={edit ? !update.reason.trim() : !supplierId || !lines.length}>
+          {edit ? invoicing ? 'Update invoice' : 'Update receipt' : invoicing ? 'Post purchase invoice' : 'Post receipt'}</PrimaryButton></div>
     </>}>
     <form id={id} onSubmit={submit} className={documentEntryLayout.form}>
       <section aria-label="Delivery details" className={documentEntryLayout.fields}>

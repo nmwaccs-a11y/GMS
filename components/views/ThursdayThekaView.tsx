@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Pencil, RotateCcw } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { formatPayRate } from '@/lib/employee-records';
@@ -49,10 +50,10 @@ export function ThursdayThekaView() {
     <PageHeader title="Thursday piecework pay" subtitle="Review production earnings, approve weekly crew pay, and record payouts."
       actions={<>
         {canManage && <button type="button" className={secondaryBtnClass} onClick={() => navigate('finance', 'payments')}>Finance payments</button>}
-        {perms.canApprovePayroll && <button type="button" className={primaryBtnClass} disabled={!approvable.length}
+        {perms.canApprovePayroll && <PrimaryButton type="button" disabled={!approvable.length}
           onClick={() => setDialog({ type: 'approve', ids: approvable.map(line => line.id) })}>
           <CheckCircle2 className="size-4" aria-hidden="true" /> Approve ready crews
-        </button>}
+        </PrimaryButton>}
       </>} />
 
     <Card className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5">
@@ -123,8 +124,8 @@ export function ThursdayThekaView() {
                     onClick={() => setDialog({ type: 'details', id: line.id })}>Enter units</button>}
                   {status === 'pending' && perms.canApprovePayroll && !issue && <button type="button" className={secondaryBtnClass}
                     onClick={() => setDialog({ type: 'approve', ids: [line.id] })}>Approve</button>}
-                  {status === 'approved' && canManage && line.netPay > 0 && <button type="button" className={primaryBtnClass}
-                    onClick={() => setDialog({ type: 'pay', id: line.id })}><Banknote className="size-4" aria-hidden="true" /> Record payout</button>}
+                  {status === 'approved' && canManage && line.netPay > 0 && <PrimaryButton type="button"
+                    onClick={() => setDialog({ type: 'pay', id: line.id })}><Banknote className="size-4" aria-hidden="true" /> Record payout</PrimaryButton>}
                   {status === 'approved' && perms.canApprovePayroll && line.approvedAt && <IconAction icon={RotateCcw}
                     label={`Reopen payroll for ${line.crewName}`} hint="Reopen payroll"
                     onClick={() => setDialog({ type: 'reopen', id: line.id })} />}
@@ -290,7 +291,7 @@ function WorkerOutputEditor({ batch, onDone }: { batch: ProductionRun; onDone: (
       </span>
       <span className="flex gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onDone}>Cancel</button>
-        <button type="submit" className={primaryBtnClass}>Save units</button>
+        <PrimaryButton type="submit">Save units</PrimaryButton>
       </span>
     </div>
     {error && <p role="alert" className="text-xs text-[var(--erp-danger)]">{error}</p>}

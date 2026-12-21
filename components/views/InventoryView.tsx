@@ -15,7 +15,8 @@ import type { CatalogItem, MovementSource, StockMovement } from '@/lib/erp-types
 import { ITEM_KINDS, UNIT_LABELS, availableStock, itemKind } from '@/lib/item-master';
 import { itemCategory, productCategories } from '@/lib/product-categories';
 import { ListTools, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
-import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { cn } from '@/lib/utils';
 import { StockAdjustmentsView } from './StockAdjustmentsView';
@@ -162,7 +163,7 @@ export function InventoryView() {
     <PageHeader title={route.subpage === 'stock_movements' ? 'Stock movements' : 'Stock on hand'} subtitle="Check stock on hand, valuation, and movements across the factory."
       actions={<>
         <button type="button" className={secondaryBtnClass} onClick={() => selectMovements('party')}><ArrowLeftRight className="size-4" aria-hidden="true" /> Supplier and customer movements</button>
-        <button type="button" className={primaryBtnClass} onClick={() => navigate('inventory', 'scrap_adjustments', { selectedId: route.subpage, filter: route.filter })}><SlidersHorizontal className="size-4" aria-hidden="true" /> Stock adjustments</button>
+        <PrimaryButton type="button" onClick={() => navigate('inventory', 'scrap_adjustments', { selectedId: route.subpage, filter: route.filter })}><SlidersHorizontal className="size-4" aria-hidden="true" /> Stock adjustments</PrimaryButton>
       </>} />
     <section aria-label="Inventory summary" className={cn('grid grid-cols-2 gap-3', canViewCost ? 'xl:grid-cols-4' : 'xl:grid-cols-3')}>
       {metrics.map(({ label, value, icon: Icon, detail, action, critical }) => <Card key={label} interactive>

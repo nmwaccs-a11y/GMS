@@ -30,9 +30,9 @@ import {
   StatusLabel,
   RegisterSearch,
   RegisterToolbar,
-  primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 
 export function CatalogView() {
@@ -136,13 +136,12 @@ export function CatalogView() {
               <Layers className="w-4 h-4" />
               <span>Open product recipes</span>
             </button>
-            <button
+            <PrimaryButton
               type="button"
               onClick={() => navigate('purchasing', 'goods_receipts')}
-              className={primaryBtnClass}
             >
               Receive Stock (GRN)
-            </button>
+            </PrimaryButton>
           </div>
         </div>
 
@@ -334,14 +333,13 @@ export function CatalogView() {
               <Layers className="size-4" aria-hidden="true" />
               <span>Product recipes</span>
             </button>
-            <button
+            <PrimaryButton
               type="button"
               onClick={() => setCreateOpen(true)}
-              className={primaryBtnClass}
             >
               <Plus className="size-4" aria-hidden="true" />
               <span>Add item</span>
-            </button>
+            </PrimaryButton>
           </>
         }
       />

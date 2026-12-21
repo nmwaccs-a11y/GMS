@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Card, Modal, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, Modal, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee } from '@/lib/employee-records';
@@ -43,7 +44,7 @@ function EntryDialog({ list, entry, onClose }: { list: ListKey; entry?: Entry; o
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
-      <button type="submit" form="work-list-entry" className={primaryBtnClass}>Save {config.noun}</button>
+      <PrimaryButton type="submit" form="work-list-entry">Save {config.noun}</PrimaryButton>
     </div>}>
     <form id="work-list-entry" onSubmit={submit} noValidate className="space-y-3.5">
       <label className="block space-y-1 text-sm font-medium"><span className="block">Name *</span>

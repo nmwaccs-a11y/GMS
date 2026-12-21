@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Spinner } from '@/components/ui/Loading';
 import { ArrowLeft, ChevronDown, ChevronUp, Copy, Download, FileText, Pencil, Plus, Printer, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassTabs } from '@/components/liquid-glass';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import { factoryDate } from '@/lib/procurement';
@@ -51,7 +53,7 @@ function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string
     {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
     <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
     {extra}
-    <button type="submit" form={form} className={primaryBtnClass}>{saveLabel}</button>
+    <PrimaryButton type="submit" form={form}>{saveLabel}</PrimaryButton>
   </div>;
 }
 
@@ -135,17 +137,14 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
 
   return <Modal open compact maxWidth="max-w-6xl" bodyClassName="p-3 sm:p-4" title={list.name} subtitle={(list.number ? list.number + ' · ' : '') + list.dateLabel + ' · ' + pages + ' pages, A4 landscape'} onClose={onClose}
     headerActions={<>
-      <div role="radiogroup" aria-label="PDF language" className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
-        {([['en', 'English'], ['ur', 'اردو Urdu']] as const).map(([value, label]) =>
-          <button key={value} type="button" role="radio" aria-checked={lang === value} onClick={() => { if (lang !== value) { setReady(false); setLang(value); setFeedback(''); } }}
-            className={cn('h-8 rounded-md px-3 text-[13px] font-medium transition-colors', lang === value ? 'bg-surface text-fg shadow-sm' : 'text-fg-3 hover:text-fg')}>{label}</button>)}
-      </div>
+      <GlassTabs aria-label="PDF language" value={lang} onValueChange={value => { setReady(false); setLang(value); setFeedback(''); }}
+        options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو Urdu' }]} />
       <button type="button" onClick={download} disabled={busy || !ready} className={secondaryBtnClass}>
         {busy ? <Spinner label="Making the PDF" /> : <Download className="size-4" aria-hidden="true" />} Download PDF
       </button>
-      <button type="button" onClick={print} disabled={!ready} className={primaryBtnClass}>
+      <PrimaryButton type="button" onClick={print} disabled={!ready}>
         <Printer className="size-4" aria-hidden="true" /> Print
-      </button>
+      </PrimaryButton>
     </>}>
     {lang === 'ur' && untranslated > 0 && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
       {untranslated} {untranslated === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu yet and {untranslated === 1 ? 'prints' : 'print'} in English. Use Edit on the list to type the Urdu.
@@ -425,7 +424,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
             if (error) setMessage(error); else onBack();
           }}><Trash2 className="size-4" aria-hidden="true" /> Delete</button>
         </>}
-        <button type="button" className={primaryBtnClass} onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</button>
+        <PrimaryButton type="button" onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</PrimaryButton>
       </>} />
     {message && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-[var(--erp-danger)] dark:border-red-900 dark:bg-red-950/40">{message}</p>}
     <PageTabs label="Price list views" tabs={tabs} active={tab} onChange={id => setTab(id as Tab)} />
@@ -539,7 +538,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
             if (list.terms.length && !window.confirm('Replace these terms with the 12 standard terms?')) return;
             quick(input => ({ ...input, terms: defaultPriceListTerms() }));
           }}>Use the standard terms</button>
-          <button type="button" className={primaryBtnClass} disabled={list.terms.length >= PRICE_LIST_LIMITS.terms} onClick={() => setDialog({ kind: 'term' })}><Plus className="size-4" aria-hidden="true" /> Add term</button>
+          <PrimaryButton type="button" disabled={list.terms.length >= PRICE_LIST_LIMITS.terms} onClick={() => setDialog({ kind: 'term' })}><Plus className="size-4" aria-hidden="true" /> Add term</PrimaryButton>
         </div>}
       </div>
       {list.terms.length === 0 ? <EmptyState title="No terms" description="The back page prints without a terms box." />
@@ -621,7 +620,7 @@ export function PriceListsView() {
   return <div className="space-y-5">
     <PageHeader title="Price lists"
       subtitle="Dealer and retail price lists with terms and conditions. Open a list to review or change it, then print it or download a PDF in English or Urdu."
-      actions={canEdit && <button type="button" className={primaryBtnClass} onClick={create}><Plus className="size-4" aria-hidden="true" /> New price list</button>} />
+      actions={canEdit && <PrimaryButton type="button" onClick={create}><Plus className="size-4" aria-hidden="true" /> New price list</PrimaryButton>} />
     {message && <p role="alert" className="text-sm text-[var(--erp-danger)]">{message}</p>}
     <Card className="overflow-hidden">
       {lists.length === 0 ? <EmptyState title="No price lists yet"

@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus } from '@/components/ui/icons';
-import { Card, Modal, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, Modal, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { ATTENDANCE_LABELS, attendanceDuration, attendanceStatus, type AttendanceStatus } from '@/lib/attendance';
 import { useErp } from '@/lib/erp-store';
@@ -168,7 +169,7 @@ function AttendanceDialog({ employee, date, today, record, onClose }: {
     footer={<div className="flex flex-wrap justify-end gap-2">
       {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass}>Save attendance</button>
+      <PrimaryButton type="submit" form={formId}>Save attendance</PrimaryButton>
     </div>}>
     <form id={formId} onSubmit={submit} className="space-y-4">
       <div className="space-y-1 text-sm font-medium">
@@ -197,7 +198,7 @@ function AttendanceDialog({ employee, date, today, record, onClose }: {
           </div>
         </div>
         {date < today && <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={nextDay} onChange={event => setNextDay(event.target.checked)} />
+          <GlassCheckbox checked={nextDay} onChange={setNextDay} />
           Next-day check-out
         </label>}
       </>}

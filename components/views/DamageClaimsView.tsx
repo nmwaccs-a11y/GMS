@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { AlertTriangle, Boxes, Check, Fan, Plus, Printer, RotateCcw, Search, Settings, Trash2, Truck, Wrench } from '@/components/ui/icons';
 import { PurchasePrintPreview } from '@/components/views/PurchasePrintPreview';
@@ -79,7 +80,7 @@ function Footer({ error, onClose, formId, label }: { error: string; onClose: () 
   return <div className="flex flex-wrap items-center justify-end gap-2">
     {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
     <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-    <button type="submit" form={formId} className={primaryBtnClass}>{label}</button>
+    <PrimaryButton type="submit" form={formId}>{label}</PrimaryButton>
   </div>;
 }
 
@@ -322,7 +323,7 @@ function SettleDialog({ claim, onClose }: { claim: DamageClaim; onClose: () => v
                   const free = availableStock(part.item);
                   return <li key={group.label + part.item.id}>
                     <label className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors', on ? 'bg-accent-soft' : 'hover:bg-surface-2')}>
-                      <input type="checkbox" checked={on} onChange={() => toggle(part)} className="size-4 accent-[var(--accent)]" />
+                      <GlassCheckbox checked={on} onChange={() => toggle(part)} />
                       <span className="min-w-0 flex-1 truncate">{part.item.name}</span>
                       <span className={cn('shrink-0 text-xs tabular-nums', free > 0 ? 'text-fg-3' : 'text-danger')}>{formatQty(free, part.item.baseUnit)} free</span>
                     </label>
@@ -466,9 +467,9 @@ function DetailDialog({ claim, onClose, onAction }: { claim: DamageClaim; onClos
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Close</button>
       {claim.resolution && <button type="button" className={secondaryBtnClass} onClick={() => onAction('print')}>
         <Printer className="size-4" aria-hidden="true" />{invoice ? 'Damage invoice' : 'Repair note'}</button>}
-      {status === 'received' && canInspectDamage(role) && <button type="button" className={primaryBtnClass} onClick={() => onAction('inspect')}>Inspect</button>}
-      {status === 'inspected' && canSettleDamage(role) && <button type="button" className={primaryBtnClass} onClick={() => onAction('settle')}>Assess damage</button>}
-      {status === 'settled' && <button type="button" className={primaryBtnClass} onClick={() => onAction('return')}>Send back</button>}
+      {status === 'received' && canInspectDamage(role) && <PrimaryButton type="button" onClick={() => onAction('inspect')}>Inspect</PrimaryButton>}
+      {status === 'inspected' && canSettleDamage(role) && <PrimaryButton type="button" onClick={() => onAction('settle')}>Assess damage</PrimaryButton>}
+      {status === 'settled' && <PrimaryButton type="button" onClick={() => onAction('return')}>Send back</PrimaryButton>}
     </div>}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -519,10 +520,10 @@ function DetailDialog({ claim, onClose, onAction }: { claim: DamageClaim; onClos
         <input id="damage-cancel" className={inputClass} maxLength={200} value={reason} onChange={event => setReason(event.target.value)} />
         <div className="flex justify-end gap-2">
           <button type="button" className={secondaryBtnClass} onClick={() => setCancelling(false)}>Keep claim</button>
-          <button type="button" className={primaryBtnClass} onClick={() => {
+          <PrimaryButton type="button" onClick={() => {
             const result = cancelDamage({ claimId: claim.id, reason });
             if ('error' in result) setError(result.error); else onClose();
-          }}>Cancel claim</button>
+          }}>Cancel claim</PrimaryButton>
         </div>
       </div>}
     </div>
@@ -578,7 +579,7 @@ export function DamageClaimsView() {
 
   return <div className="space-y-5">
     <PageHeader title="Damage claims" subtitle="Damaged fans, motors and parts from customers: inspect, decide the fault, repair with parts from the recipe, and bill the customer when the damage is theirs."
-      actions={<button type="button" className={primaryBtnClass} onClick={() => setReceiving(true)}><Plus className="size-4" aria-hidden="true" />Receive damaged goods</button>} />
+      actions={<PrimaryButton type="button" onClick={() => setReceiving(true)}><Plus className="size-4" aria-hidden="true" />Receive damaged goods</PrimaryButton>} />
 
     {unclaimed.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--erp-warning,#d97706)]/40 bg-warning-soft/50 px-4 py-3">
       <AlertTriangle className="size-5 shrink-0 text-warning" aria-hidden="true" />

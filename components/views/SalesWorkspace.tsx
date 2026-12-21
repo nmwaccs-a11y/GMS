@@ -4,7 +4,8 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { IconAction } from '@/components/ui/IconAction';
 import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Trash2, Truck } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { OrderCard, orderGridClass } from '@/components/ui/OrderCard';
 import { ListTools, PeriodNote, filterByPeriod, periodLabel, setListPeriod, thisMonth, useListPeriod } from '@/components/ui/PeriodFilter';
 import { ReversePostingButton } from './ReversePostingButton';
@@ -223,13 +224,13 @@ export function SalesWorkspace() {
         <div className={cn('col-start-1 row-start-1 flex flex-wrap gap-2 md:justify-end', tab !== 'sales_invoices' && 'opacity-0')}
           inert={tab !== 'sales_invoices'} aria-hidden={tab !== 'sales_invoices'}>
           <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'invoice', sample: true })}>Use sample invoice</button>
-          <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'invoice' })}><Plus className="size-4" /> New direct invoice</button>
+          <PrimaryButton type="button" onClick={() => setForm({ kind: 'invoice' })}><Plus className="size-4" /> New direct invoice</PrimaryButton>
         </div>
         {tab === 'sales_orders' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-          <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'order' })}><Plus className="size-4" /> New sales order</button>
+          <PrimaryButton type="button" onClick={() => setForm({ kind: 'order' })}><Plus className="size-4" /> New sales order</PrimaryButton>
         </div>}
         {tab === 'sales_returns' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-          <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'return' })}><Plus className="size-4" /> New sales return</button>
+          <PrimaryButton type="button" onClick={() => setForm({ kind: 'return' })}><Plus className="size-4" /> New sales return</PrimaryButton>
         </div>}
       </div>} />
     <section aria-label="Sales summary" className="grid gap-3 sm:grid-cols-3">
@@ -260,11 +261,11 @@ export function SalesWorkspace() {
     {preview && <PurchasePrintPreview record={preview} company={data.factoryDetails ?? DEFAULT_FACTORY_DETAILS} onClose={() => setPreview(null)} />}
     {dispatchNoteId && invoices.get(dispatchNoteId) && <DispatchNotesModal invoice={invoices.get(dispatchNoteId)!} onClose={() => setDispatchNoteId(null)} />}
     {voidInvoice && <Modal open compact title="Reverse unshipped invoice" subtitle={voidInvoice.invoiceNumber} onClose={() => setVoidInvoice(null)}
-      footer={<button type="button" className={primaryBtnClass} disabled={!voidReason.trim()} onClick={() => {
+      footer={<PrimaryButton type="button" disabled={!voidReason.trim()} onClick={() => {
         const result = saveSale({ kind: 'void_invoice', date: today, invoiceId: voidInvoice.id, reason: voidReason });
         if ('error' in result) setDeleteError(result.error);
         else setVoidInvoice(null);
-      }}>Post reversal</button>}>
+      }}>Post reversal</PrimaryButton>}>
       <p className="mb-3 text-sm">Cancel the sale and restore the issued stock at its recorded cost. Any prior payment becomes customer credit.</p>
       <label>Reason<textarea className={inputClass} value={voidReason} onChange={event => setVoidReason(event.target.value)} required /></label>
       {deleteError && <p role="alert" className="mt-2 text-sm text-[var(--erp-danger)]">{deleteError}</p>}
@@ -272,12 +273,12 @@ export function SalesWorkspace() {
     {draftToDelete && <Modal open compact title="Delete invoice draft" subtitle={draftToDelete.invoiceNumber} onClose={() => setDraftToDelete(null)}
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={() => setDraftToDelete(null)}>Cancel</button>
-        <button type="button" className={cn(primaryBtnClass, 'bg-red-700 text-white hover:bg-red-800 dark:bg-red-700 dark:text-white dark:hover:bg-red-600')}
+        <PrimaryButton type="button" className="bg-red-700 text-white hover:bg-red-800 dark:bg-red-700 dark:text-white dark:hover:bg-red-600"
           onClick={() => {
             const result = saveSale({ kind: 'delete_invoice_draft', date: factoryDate(), invoiceId: draftToDelete.id });
             if ('error' in result) setDeleteError(result.error);
             else setDraftToDelete(null);
-          }}>Delete draft</button>
+          }}>Delete draft</PrimaryButton>
       </div>}>
       <p className="text-sm">This permanently removes the unposted draft.</p>
       {deleteError && <p role="alert" className="mt-2 text-sm text-[var(--erp-danger)]">{deleteError}</p>}

@@ -2,7 +2,10 @@
 
 import { useState, type ReactNode } from 'react';
 import { Copy, Trash2 } from '@/components/ui/icons';
-import { Modal, PageTabs, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, PageTabs, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider';
+import { GlassCounter } from '@/components/liquid-glass/glass-counter';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
@@ -48,11 +51,11 @@ export function DispatchNotesModal({ invoice, onClose, footer }: { invoice: Sale
           ? <div className="flex items-center gap-2 text-sm">
               <span>Delete {note.number}?</span>
               <button type="button" className={secondaryBtnClass} onClick={() => setConfirmDelete(false)}>Keep</button>
-              <button type="button" className={cn(primaryBtnClass, 'bg-red-700 text-white hover:bg-red-800 dark:bg-red-700 dark:text-white dark:hover:bg-red-600')} onClick={() => {
+              <PrimaryButton type="button" className="bg-red-700 text-white hover:bg-red-800 dark:bg-red-700 dark:text-white dark:hover:bg-red-600" onClick={() => {
                 const failure = deleteDuplicateDispatchNote(note.id);
                 if (failure) setError(failure);
                 else { setSelected('original'); setConfirmDelete(false); }
-              }}>Delete</button>
+              }}>Delete</PrimaryButton>
             </div>
           : <button type="button" className={cn(secondaryBtnClass, 'text-[var(--erp-danger)]')} onClick={() => setConfirmDelete(true)}>
               <Trash2 className="size-4" aria-hidden="true" /> Delete duplicate
@@ -110,9 +113,9 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
       <p className="text-xs text-fg-3 dark:text-fg-3">Prints exactly like the original note, with these prices.</p>
       <div className="flex gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onCancel}>Back</button>
-        <button type="button" className={primaryBtnClass} onClick={generate} disabled={!unitPrices}>
+        <PrimaryButton type="button" onClick={generate} disabled={!unitPrices}>
           <Copy className="size-4" aria-hidden="true" /> Generate duplicate
-        </button>
+        </PrimaryButton>
       </div>
     </div>}>
     <div className="space-y-5">
@@ -130,6 +133,12 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
             <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-fg-3">%</span>
           </span>
         </label>
+        <div className="min-w-56 flex-1 basis-64 space-y-1 pb-1">
+          <div className="flex justify-end text-xs text-fg-3">
+            <span className="font-semibold text-fg"><GlassCounter follow value={Number(percent) || 0} locales="en-GB" />%</span></div>
+          <RangeSlider label="Reduce prices by, percent" showValue={false} startIcon="none" endIcon="none" size="sm" color="#5b5bd6" min={0} max={50} step={1}
+            value={Math.min(50, Math.max(0, Number(percent) || 0))} onChange={value => { setPercent(String(value)); setError(''); }} />
+        </div>
         <div className="flex flex-wrap gap-1.5" aria-label="Quick percentages" role="group">
           {QUICK_PERCENTS.map(value => <button key={value} type="button" onClick={() => { setPercent(String(value)); setError(''); }}
             className={cn('rounded-full border px-3 py-1.5 text-sm tabular-nums transition-colors',
