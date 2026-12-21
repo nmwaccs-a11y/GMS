@@ -1,6 +1,6 @@
 import { requireOpenDate } from './accounting-controls';
 import { productionValue } from './erp-engine';
-import { checkStockDate, costIn, itemCost, paise, valueMovement } from './inventory-cost';
+import { checkStockDate, costIn, itemCost, paise, scaleCost, valueMovement } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, JournalLine, StockMovement } from './erp-types';
 import { availableStock, quantityStep, roundQuantity, stockAsset, validQuantity } from './item-master';
@@ -43,8 +43,9 @@ export function applyStockAdjustment(data: ErpSeedData, input: StockAdjustment, 
   }
   const reference = documentNumber(quality ? 'QH' : 'ADJ', date, data.stockMovements.map(movement => movement.sourceRef));
   const sourceType = direction === 'hold' ? 'quality_hold' : direction === 'release' ? 'quality_release' : 'scrap_adjustment';
+  // A gain on stock in hand comes in at the running average and keeps the stock's split of materials and labour.
   const fixedCost = incoming && !quality
-    ? costIn(item.role === 'raw_material' ? 'materials' : 'unclassified', paise(quantity * rate))
+    ? needsRate ? costIn(item.role === 'raw_material' ? 'materials' : 'unclassified', paise(quantity * rate)) : scaleCost(itemCost(item), paise(quantity * rate))
     : undefined;
   const valuation = quality ? undefined : valueMovement(item, incoming ? 'in' : 'out', quantity, fixedCost);
   const value = valuation?.fields.totalValue ?? 0;

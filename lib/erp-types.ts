@@ -609,6 +609,8 @@ export interface SalesPriceNote {
   role: UserRole;
   at: string;
   voidsInvoice?: boolean;
+  /** The revenue change per invoice line, excluding sales tax (PKR). Adds up to the note's revenue posting. */
+  lineRevenue?: number[];
 }
 
 export interface CostAdjustment {

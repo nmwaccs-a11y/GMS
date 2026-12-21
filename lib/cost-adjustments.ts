@@ -1,7 +1,7 @@
 import { appendJournal, requireOpenDate } from './accounting-controls';
 import type { ErpSeedData } from './erp-seed';
 import type { CostAdjustment, InventoryCost, JournalLine, ProductionRun, StockMovement, UserRole } from './erp-types';
-import { addCost, allocateCost, costIn, costTotal, itemCost, paise, withInventoryCost, zeroCost } from './inventory-cost';
+import { addCost, allocateCost, costIn, costTotal, itemCost, paise, scaleCost, withInventoryCost, zeroCost } from './inventory-cost';
 import { stockAsset } from './item-master';
 import { checkDate, documentNumber, receiptInvoice } from './procurement';
 import { lockedThekaBatch } from './theka-payroll';
@@ -19,6 +19,12 @@ export function receiptCostTerms(data: ErpSeedData, receiptId: string) {
   const revised = data.costAdjustments?.find(note => note.receiptId === receiptId);
   const receipt = data.goodsReceipts.find(entry => entry.id === receiptId);
   return { rate: revised?.rate ?? receipt?.unitPrice ?? 0, landedCost: revised?.landedCost ?? receipt?.landedCost ?? 0 };
+}
+
+/** An inward entry priced at the running average of the stock already in hand, rather than at its own document's cost. */
+function averageCostedIn(move: StockMovement) {
+  if (move.direction !== 'in' || move.reversesMovementId || move.costSourceMovementId || !move.stockBefore || move.stockBefore.quantity <= 0) return false;
+  return move.sourceType === 'scrap_adjustment' || move.sourceType === 'sales_return';
 }
 
 export function adjustReceiptCost(data: ErpSeedData, input: {
@@ -120,9 +126,11 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
         const reversed = originals.get(move.reversesMovementId);
         if (reversed?.costSourceMovementId) {
           const applied = returned.get(reversed.costSourceMovementId);
-          if (!applied) throw new Error('The return reversal has no traced return allocation.');
-          returned.set(reversed.costSourceMovementId, { quantity: applied.quantity - move.quantity,
-            correction: addCost(applied.correction, correction, -1) });
+          // With no allocation the sale was not repriced, so the return took no correction and its reversal undoes none.
+          if (applied) {
+            returned.set(reversed.costSourceMovementId, { quantity: applied.quantity - move.quantity,
+              correction: addCost(applied.correction, correction, -1) });
+          } else if (!empty(correction)) throw new Error('The return reversal has no traced return allocation.');
         }
       }
       else {
@@ -147,6 +155,13 @@ function postCostChange(data: ErpSeedData, source: StockMovement, adjustment: In
         throw new Error('The posted issue ' + move.sourceRef + ' differs from its moving-average cost trace. Reconcile it before repricing.');
       }
       correction = addCost(allocateCost(revised, move.quantity, move.stockBefore.quantity), previousIssue, -1);
+    } else if (!empty(pool) && averageCostedIn(move)) {
+      // A count gain or an untraced customer return came in at the running average: it follows the revised average.
+      const before = addCost(move.stockBefore!.cost, previous.get(move.id) ?? zeroCost());
+      const revised = addCost(before, pool);
+      const value = paise(costTotal(revised) / 100 / move.stockBefore!.quantity * move.quantity);
+      if (value < 0) throw new Error('This adjustment would make historical inventory value negative.');
+      correction = addCost(scaleCost(revised, value), adjustedMovementCost(data, move), -1);
     } else if (pending && !move.reversesMovementId && move.direction === 'in' && batch?.outputItemId === move.itemId) {
       correction = pending;
       batches.delete(batch.id);

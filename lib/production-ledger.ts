@@ -87,10 +87,14 @@ export function postProduction(data: ErpSeedData, run: ProductionRun): ErpSeedDa
 
 export function reverseProduction(data: ErpSeedData, run: ProductionRun, date: string, reason?: string): ErpSeedData {
   requireOpenDate(data, date);
+  const sourceMoves = data.stockMovements
+    .filter(move => move.sourceRef === run.batchNumber && move.sourceType === (run.stage === 'winding' ? 'motor_winding' : 'fan_assembly'));
+  if (data.costAdjustments?.some(note => note.productionRunId === run.id ||
+    note.movementChanges.some(change => sourceMoves.some(move => move.id === change.movementId) && Object.values(change.cost).some(Boolean)))) {
+    throw new Error('This batch has linked cost adjustments. Finance must review the adjustment chain before reversing it.');
+  }
   const original = productionCorrectionBase(data, run);
   const items = new Map(data.items.map(item => [item.id, item]));
-  const sourceMoves = data.stockMovements
-    .filter(move => move.sourceRef === run.batchNumber && move.sourceType === (run.stage === 'winding' ? 'motor_winding' : 'fan_assembly'))
   const traced = sourceMoves.every(move => move.cost);
   checkStockDate(data, date, sourceMoves.map(move => move.itemId));
   const movements = sourceMoves.map(move => {

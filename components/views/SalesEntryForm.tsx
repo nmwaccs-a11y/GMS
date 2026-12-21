@@ -292,7 +292,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
         </Field>}
         <div className={invoice && order ? 'grid gap-2.5' : 'grid gap-2.5 sm:grid-cols-2'}>
           <Field name={id + '-date'} label={invoice ? 'Invoice date' : 'Order date'}><ProcurementDate id={id + '-date'} value={date} readOnly={!!posted}
-            onChange={event => setDate(event.target.value)} min={minDate || undefined} required />
+            onChange={event => setDate(event.target.value)} min={minDate || undefined} max={invoice ? factoryDate() : undefined} required />
             {invoice && dealerId && <p className="text-xs text-fg-3 tabular-nums">Payment due {dueLabel}</p>}</Field>
           {invoice && !posted && !order && <Field name={id + '-external'} label="Older sales order reference"><input id={id + '-external'} name="externalOrder"
             value={external} onChange={event => setExternal(event.target.value)} className={inputClass} placeholder="Optional" /></Field>}
@@ -530,7 +530,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
           searchPlaceholder="Search by name or customer code" value={customerId}
           onChange={value => { setCustomerId(value); selectInvoice(''); }}
           options={data.dealers.map(entry => ({ value: entry.id, label: entry.name, detail: entry.code + ' · ' + entry.city }))} /></Field>}
-        <Field name={id + '-date'} label="Return date"><ProcurementDate id={id + '-date'} name="date" min={!edit && earliest ? earliest : undefined} defaultValue={active?.date ?? today} readOnly={!!edit} required /></Field>
+        <Field name={id + '-date'} label="Return date"><ProcurementDate id={id + '-date'} name="date" min={!edit && earliest ? earliest : undefined} max={edit ? undefined : today} defaultValue={active?.date ?? today} readOnly={!!edit} required /></Field>
         <Field name={id + '-invoice'} label="Reference invoice">
           {active ? <input id={id + '-invoice'} className={inputClass} readOnly value={active.manual?.reference ?? activeInvoice?.invoiceNumber ?? ''} /> :
           manual ? <input id={id + '-invoice'} className={inputClass} placeholder="Type the older invoice number" value={legacyReference}

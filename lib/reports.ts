@@ -1,11 +1,11 @@
 import type { ErpSeedData } from './erp-seed';
-import type { AccountHead, CatalogItem, SubPageId } from './erp-types';
+import type { AccountHead, CatalogItem, SalesInvoice, SalesPriceNote, SubPageId } from './erp-types';
 import { controlBalanceAt, financialAccountType, stockReconciliation } from './posted-reports';
-import { invoiceBalance, invoicePriceTerms, orderInvoiced, salesOrderLines } from './sales';
+import { invoiceBalance, invoicePriceTerms, lineRevenueSplit, orderInvoiced, salesOrderLines } from './sales';
 import { orderProgress, receiptAmount, shiftDate } from './procurement';
 import { partyActivity, partyStatement } from './party-ledger';
 import { cashbookKind } from './finance-registers';
-import { costTotal, inventoryValue } from './inventory-cost';
+import { allocatePaise, costTotal, inventoryValue, paise } from './inventory-cost';
 import { availableStock, roundQuantity } from './item-master';
 import { daysBetween } from './parchi';
 import { itemCategory, productCategories } from './product-categories';
@@ -157,37 +157,94 @@ const shareColumn: ReportColumn = { key: 'share', label: 'Share', format: 'pct',
 
 /* ---------- Sales ---------- */
 
-type SaleLine = { invoiceId: string; invoiceNumber: string; date: string; dealerId: string; itemId: string; qty: number; amount: number; cost: number };
+/** `adjustment` marks a price correction or void posted after the invoice: it moves sales, not the invoice count. */
+type SaleLine = { invoiceId: string; invoiceNumber: string; date: string; dealerId: string; itemId: string; qty: number; amount: number; cost: number; adjustment?: boolean };
 type SaleReturnLine = { id: string; number: string; date: string; dealerId: string; itemId: string; qty: number; credit: number; cost: number; reason: string; condition?: string };
 
 export function postedSales(data: ErpSeedData) {
   return data.salesInvoices.filter(invoice => invoice.status === 'posted' && !invoice.voidedDate);
 }
 
-function saleLines(ctx: ReportContext): SaleLine[] {
-  return postedSales(ctx.data).filter(invoice => within(invoice.date, ctx)).flatMap(invoice => {
-    const terms = invoicePriceTerms(ctx.data, invoice);
-    const gross = invoice.lines.map((line, index) => line.qty * (terms.unitPrices[index] ?? line.unitPrice));
-    const subtotal = gross.reduce((total, value) => total + value, 0);
-    const factor = subtotal ? (subtotal - terms.discount) / subtotal : 0;
-    return invoice.lines.map((line, index) => ({
-      invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, date: invoice.date, dealerId: invoice.dealerId,
-      itemId: line.itemId, qty: line.qty, amount: r2(gross[index] * factor), cost: line.lineCogs,
-    }));
+/** Revenue of each line as posted on the invoice, excluding tax, in paise. Adds up to the invoice's revenue posting. */
+function postedLineRevenue(invoice: SalesInvoice) {
+  const gross = invoice.lines.map(line => paise(line.qty * line.unitPrice));
+  const subtotal = gross.reduce((total, value) => total + value, 0);
+  const taxable = subtotal - paise(invoice.discount ?? 0);
+  let cumulative = 0;
+  let previous = 0;
+  return gross.map(value => {
+    cumulative += value;
+    const allocated = subtotal ? allocatePaise(taxable, cumulative, subtotal, 1) : 0;
+    const line = allocated - previous;
+    previous = allocated;
+    return line;
   });
 }
 
+/** A price correction's revenue by line. Notes posted before lines were recorded are split by each line's price change. */
+function noteLineRevenue(data: ErpSeedData, invoice: SalesInvoice, note: SalesPriceNote) {
+  if (note.lineRevenue) return note.lineRevenue.map(value => paise(value));
+  const revenue = -data.journalEntries.filter(entry => entry.sourceRef === note.number).flatMap(entry => entry.lines)
+    .filter(line => line.accountCode === '4010').reduce((total, line) => total + paise(line.debit) - paise(line.credit), 0);
+  const earlier = (data.salesPriceNotes ?? []).filter(entry => entry.invoiceId === invoice.id && entry.date <= note.date && entry.id !== note.id && entry.at < note.at)
+    .sort((a, b) => b.at.localeCompare(a.at))[0];
+  const before = earlier?.unitPrices ?? invoice.lines.map(line => line.unitPrice);
+  const after = note.voidsInvoice ? invoice.lines.map(() => 0) : note.unitPrices;
+  let weights = invoice.lines.map((line, index) => paise(line.qty * ((after[index] ?? 0) - (before[index] ?? 0))));
+  if (!weights.some(Boolean)) weights = invoice.lines.map(line => paise(line.qty * line.unitPrice));
+  return lineRevenueSplit(weights, revenue);
+}
+
+/**
+ * Sales lines on the same basis as the books: each invoice at its posted amounts on its own date, and each later price
+ * correction or void on the date it was posted. Net sales therefore agree with the profit and loss in any period.
+ */
+function saleLines(ctx: ReportContext): SaleLine[] {
+  const { data } = ctx;
+  const lines: SaleLine[] = [];
+  const invoices = new Map(data.salesInvoices.map(invoice => [invoice.id, invoice]));
+  for (const invoice of data.salesInvoices) {
+    if (invoice.status !== 'posted' || !within(invoice.date, ctx)) continue;
+    const revenue = postedLineRevenue(invoice);
+    invoice.lines.forEach((line, index) => lines.push({ invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, date: invoice.date,
+      dealerId: invoice.dealerId, itemId: line.itemId, qty: line.qty, amount: revenue[index] / 100, cost: line.lineCogs }));
+  }
+  for (const note of data.salesPriceNotes ?? []) {
+    const invoice = invoices.get(note.invoiceId);
+    if (!invoice || !within(note.date, ctx)) continue;
+    const revenue = noteLineRevenue(data, invoice, note);
+    invoice.lines.forEach((line, index) => {
+      // A void brings the units back into stock at the cost they left at.
+      const back = note.voidsInvoice ? data.stockMovements.find(move => move.reversesMovementId === line.stockMovementId && move.sourceRef === note.number) : undefined;
+      lines.push({ invoiceId: invoice.id, invoiceNumber: note.number, date: note.date, dealerId: invoice.dealerId, itemId: line.itemId,
+        qty: note.voidsInvoice ? -line.qty : 0, amount: (revenue[index] ?? 0) / 100, cost: back ? -back.totalValue : 0, adjustment: true });
+    });
+  }
+  return lines;
+}
+
+/** Returns on the date they were posted, and a reversed return taken back out on the date it was reversed. */
 function saleReturns(ctx: ReportContext): SaleReturnLine[] {
-  return (ctx.data.salesReturns ?? []).filter(entry => !entry.reversal && within(entry.date, ctx)).flatMap(entry => {
-    if (entry.manual) {
-      return [{ id: entry.id, number: entry.number, date: entry.date, dealerId: entry.manual.partyId, itemId: entry.manual.itemId,
-        qty: entry.quantity, credit: entry.credit, cost: entry.recoveredCost, reason: entry.reason, condition: entry.condition }];
+  const { data } = ctx;
+  return (data.salesReturns ?? []).flatMap(entry => {
+    const invoice = entry.manual ? undefined : data.salesInvoices.find(row => row.id === entry.invoiceId);
+    const line = invoice?.lines[entry.lineIndex ?? -1];
+    const dealerId = entry.manual?.partyId ?? invoice?.dealerId;
+    const itemId = entry.manual?.itemId ?? line?.itemId;
+    if (!dealerId || !itemId) return [];
+    const credit = r2(entry.credit - (entry.tax ?? 0));
+    const rows: SaleReturnLine[] = [];
+    if (within(entry.date, ctx)) {
+      rows.push({ id: entry.id, number: entry.number, date: entry.date, dealerId, itemId, qty: entry.quantity, credit, cost: entry.recoveredCost,
+        reason: entry.reason, condition: entry.condition });
     }
-    const invoice = ctx.data.salesInvoices.find(row => row.id === entry.invoiceId);
-    const line = invoice?.lines[entry.lineIndex];
-    if (!invoice || !line) return [];
-    return [{ id: entry.id, number: entry.number, date: entry.date, dealerId: invoice.dealerId, itemId: line.itemId,
-      qty: entry.quantity, credit: r2(entry.credit - (entry.tax ?? 0)), cost: entry.recoveredCost, reason: entry.reason, condition: entry.condition }];
+    if (entry.reversal && within(entry.reversal.date, ctx)) {
+      const received = data.stockMovements.find(move => move.sourceType === 'sales_return' && move.sourceRef === entry.number && move.itemId === itemId && !move.reversesMovementId);
+      const reversed = received && data.stockMovements.find(move => move.reversesMovementId === received.id);
+      rows.push({ id: entry.id + '-reversal', number: entry.reversal.number, date: entry.reversal.date, dealerId, itemId, qty: -entry.quantity,
+        credit: -credit, cost: -(reversed?.totalValue ?? entry.recoveredCost), reason: 'Reversal of ' + entry.number, condition: entry.condition });
+    }
+    return rows;
   });
 }
 
@@ -228,12 +285,12 @@ function salesByCustomer(ctx: ReportContext): ReportResult {
     const returned = sum(back.map(entry => entry.credit));
     return { id, values: {
       customer: dealer?.name ?? 'Unknown customer', code: dealer?.code ?? '', city: dealer?.city ?? '',
-      invoices: new Set(own.map(line => line.invoiceId)).size, qty: sum(own.map(line => line.qty)) - sum(back.map(entry => entry.qty)),
+      invoices: new Set(own.filter(line => !line.adjustment).map(line => line.invoiceId)).size, qty: sum(own.map(line => line.qty)) - sum(back.map(entry => entry.qty)),
       gross, returns: returned, net: r2(gross - returned),
     } };
   }), 'net');
   const net = sum(rows.map(row => Number(row.values.net)));
-  const invoices = new Set(lines.map(line => line.invoiceId)).size;
+  const invoices = new Set(lines.filter(line => !line.adjustment).map(line => line.invoiceId)).size;
   return {
     stats: [
       { label: 'Net sales', value: net, format: 'money' },
@@ -342,7 +399,7 @@ function salesByCity(ctx: ReportContext): ReportResult {
     const own = lines.filter(line => city(line.dealerId) === name);
     const back = returns.filter(entry => city(entry.dealerId) === name);
     return { id: name, values: { city: name, customers: new Set(own.map(line => line.dealerId)).size,
-      invoices: new Set(own.map(line => line.invoiceId)).size, qty: sum(own.map(line => line.qty)) - sum(back.map(entry => entry.qty)),
+      invoices: new Set(own.filter(line => !line.adjustment).map(line => line.invoiceId)).size, qty: sum(own.map(line => line.qty)) - sum(back.map(entry => entry.qty)),
       net: r2(sum(own.map(line => line.amount)) - sum(back.map(entry => entry.credit))) } };
   }), 'net');
   const net = sum(rows.map(row => Number(row.values.net)));
@@ -358,7 +415,7 @@ function salesByCity(ctx: ReportContext): ReportResult {
       { key: 'net', label: 'Net sales', format: 'money' }, shareColumn,
     ],
     rows,
-    totals: { invoices: new Set(lines.map(line => line.invoiceId)).size, qty: sum(rows.map(row => Number(row.values.qty))), net },
+    totals: { invoices: new Set(lines.filter(line => !line.adjustment).map(line => line.invoiceId)).size, qty: sum(rows.map(row => Number(row.values.qty))), net },
     empty: 'No posted sales in this period.',
   };
 }
@@ -375,7 +432,7 @@ function salesTrend(ctx: ReportContext): ReportResult {
     const net = r2(gross - returned);
     const change = previous === undefined || previous === 0 ? null : r1((net - previous) / previous * 100);
     previous = net;
-    return { id: month, values: { month: monthLabel(month), invoices: new Set(own.map(line => line.invoiceId)).size,
+    return { id: month, values: { month: monthLabel(month), invoices: new Set(own.filter(line => !line.adjustment).map(line => line.invoiceId)).size,
       qty: sum(own.map(line => line.qty)), gross, returns: returned, net, change } };
   });
   const net = sum(rows.map(row => Number(row.values.net)));

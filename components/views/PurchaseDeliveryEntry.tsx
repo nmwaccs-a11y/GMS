@@ -153,7 +153,7 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
           options={data.suppliers.map(entry => ({ value: entry.id, label: entry.name, detail: entry.code }))} /></div>
         <div className={invoicing ? documentEntryLayout.pairedFields : undefined}>
           {invoicing && <label className="block min-w-0 space-y-1">Supplier invoice number<input className={inputClass} name="reference" defaultValue={invoiceEdit?.supplierReference} required={!edit} /></label>}
-          <label className="block min-w-0 space-y-1" htmlFor={id + '-date'}>{invoicing ? 'Invoice date' : 'Delivery date'}<ProcurementDate id={id + '-date'} name="date" defaultValue={edit?.date ?? factoryDate()} readOnly={!!edit} min={!edit && minDate ? minDate : undefined} required /></label>
+          <label className="block min-w-0 space-y-1" htmlFor={id + '-date'}>{invoicing ? 'Invoice date' : 'Delivery date'}<ProcurementDate id={id + '-date'} name="date" defaultValue={edit?.date ?? factoryDate()} readOnly={!!edit} min={!edit && minDate ? minDate : undefined} max={edit ? undefined : factoryDate()} required /></label>
         </div>
         {invoiceEdit && <label className="block space-y-1">Payment due date
           <ProcurementDate name="dueDate" defaultValue={invoiceEdit.dueDate} min={invoiceEdit.date} required />

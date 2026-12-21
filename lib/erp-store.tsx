@@ -862,6 +862,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const savePurchase = useCallback((action: PurchaseAction) => {
     const id = crypto.randomUUID();
     try {
+      if (action.kind !== 'order' && action.date > factoryDate()) throw new Error('The document date cannot be in the future.');
       const result = applyPurchaseAction(currentData.current, action, id);
       setData(result.data);
       if (action.kind === 'receive' || action.kind === 'direct_receipt') setWalkthrough((previous) => ({ ...previous, wireReceived: true }));
@@ -1153,6 +1154,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     const actor = { at: new Date().toISOString(), role };
     try {
       const claimsBefore = currentData.current.damageClaims?.length ?? 0;
+      if (action.kind !== 'order' && action.kind !== 'delete_invoice_draft' && !(action.kind === 'invoice' && action.draft) && action.date > factoryDate(new Date(actor.at))) {
+        throw new Error('The document date cannot be in the future.');
+      }
       const result = applySale(currentData.current, action, id, actor);
       setData(result.data);
       if (action.kind === 'invoice' && !action.draft) setWalkthrough(previous => ({ ...previous, dealerInvoiced: true }));

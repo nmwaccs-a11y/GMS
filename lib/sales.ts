@@ -43,6 +43,16 @@ export type SaleAction =
 
 export type SalesReturnInput = { quantity: number; reason: string; condition?: 'saleable' | 'quarantine' } & ({ invoiceId: string; lineIndex: number } | { manual: ManualReturnReference });
 
+/** Splits a price correction's revenue (paise, excluding tax) over its lines in proportion to each line's change. */
+export function lineRevenueSplit(lineDeltas: number[], revenue: number, taxRate = 0) {
+  const total = lineDeltas.reduce((sum, value) => sum + value, 0);
+  const shares = lineDeltas.map(value => total ? Math.round(value * revenue / total) : Math.round(value * 100 / (100 + taxRate)));
+  let last = 0;
+  lineDeltas.forEach((value, index) => { if (value) last = index; });
+  if (shares.length) shares[last] += revenue - shares.reduce((sum, value) => sum + value, 0);
+  return shares;
+}
+
 export function salesInvoiceDetails(data: ErpSeedData, invoice: SalesInvoice): SalesInvoiceDetails {
   const dispatch = data.dispatches.find(entry => entry.invoiceNumber === invoice.invoiceNumber);
   return {
@@ -190,14 +200,15 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
         !Number.isFinite(discount) || discount < 0 || salesAmount(discount) !== discount) throw new Error('Enter valid rates and discount.');
     const oldValues = priceLineAllocations(invoice, terms.unitPrices, terms.discount);
     const newValues = priceLineAllocations(invoice, unitPrices, discount);
-    const delta = invoice.lines.reduce((sum, line, index) => {
+    const lineDeltas = invoice.lines.map((line, index) => {
       const returned = (data.salesReturns ?? []).filter(entry => entry.invoiceId === invoice.id && entry.lineIndex === index && !entry.reversal)
         .reduce((qty, entry) => qty + entry.quantity, 0);
       const retained = line.qty - returned;
       const previous = oldValues[index] - allocatePaise(oldValues[index], returned, line.qty);
       const revised = voiding ? 0 : newValues[index] - allocatePaise(newValues[index], line.qty - retained, line.qty);
-      return sum + revised - previous;
-    }, 0) / 100;
+      return revised - previous;
+    });
+    const delta = lineDeltas.reduce((sum, value) => sum + value, 0) / 100;
     const before = { ...salesInvoiceDetails(data, invoice), discount: terms.discount, items: terms.unitPrices.join(', ') };
     const after = voiding ? before : {
       notes: action.details.notes.trim(), vehicleNumber: action.details.vehicleNumber.trim(), driverName: action.details.driverName.trim(),
@@ -237,6 +248,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
       : salesAmount((voiding ? 0 : taxOf(unitPrices, discount)) - taxOf(terms.unitPrices, terms.discount));
     line('1100', delta);
     line('4010', -salesAmount(delta - taxDelta));
+    note.lineRevenue = lineRevenueSplit(lineDeltas, paise(delta - taxDelta), invoice.taxRate).map(value => value / 100);
     line(SALES_TAX_ACCOUNT.code, -taxDelta);
     if (voiding) {
       const items = new Map(next.items.map(item => [item.id, item]));

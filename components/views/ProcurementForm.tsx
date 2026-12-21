@@ -169,7 +169,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
   }[form.type];
   const supplierName = (id: string) => data.suppliers.find(supplier => supplier.id === id)?.name ?? '—';
   const dateField = <Field label={{ receive: 'Delivery date', invoice: 'Invoice date', return: 'Return date', order: 'Order date' }[form.type]}>
-    <ProcurementDate name="date" min={!editing && minDate ? minDate : undefined} defaultValue={receiptEdit?.date ?? invoiceEdit?.date ?? activeReturn?.date ?? (today < minDate ? minDate : today)} readOnly={editing} required />
+    <ProcurementDate name="date" min={!editing && minDate ? minDate : undefined} max={editing || form.type === 'order' ? undefined : today} defaultValue={receiptEdit?.date ?? invoiceEdit?.date ?? activeReturn?.date ?? (today < minDate ? minDate : today)} readOnly={editing} required />
   </Field>;
 
   function selectReturnReference(value: string) {
