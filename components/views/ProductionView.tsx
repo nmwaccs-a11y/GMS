@@ -46,6 +46,7 @@ import {
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 import { PeriodButton, PeriodNote, inPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Select } from '@/components/ui/Select';
@@ -256,7 +257,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
       <button type="button" className={secondaryBtnClass} disabled={!canSave} onClick={() => submit('draft')}>Save draft</button>
       <button type="button" className={secondaryBtnClass} disabled={!canSave} onClick={() => submit('pending_approval')}>Submit for approval</button>
-      {perms.canApproveProduction && <button type="button" className={primaryBtnClass} disabled={!canSave} onClick={() => submit('posted')}>Post production</button>}
+      {perms.canApproveProduction && <PrimaryButton type="button" disabled={!canSave} onClick={() => submit('posted')}>Post production</PrimaryButton>}
     </div>}>
     <div className="space-y-4">
       <EntrySection title="Product and crew">
@@ -654,14 +655,13 @@ function ProductionRegister() {
                             </button>
                           )}
                           {run.status === 'pending_approval' && (
-                            <button
+                            <PrimaryButton
                               type="button"
                               disabled={!perms.canApproveProduction}
                               onClick={() => transitionProductionStatus(run.id, 'posted')}
-                              className={primaryBtnClass}
                             >
                               Approve &amp; post
-                            </button>
+                            </PrimaryButton>
                           )}
                           {run.status === 'posted' && perms.canApproveProduction && <ReverseProductionButton run={run} />}
                           {run.status === 'posted' && perms.canViewAccountsCogs && <ProductionRateAdjustment run={run} />}

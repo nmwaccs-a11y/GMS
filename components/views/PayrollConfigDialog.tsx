@@ -2,7 +2,8 @@
 
 import type { FormEventHandler, ReactNode } from 'react';
 import type { LucideIcon } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 
 export function PayrollConfigDialog({ formId, title, subtitle, saveLabel, error, onClose, onSubmit, children, preview }: {
   formId: string;
@@ -19,7 +20,7 @@ export function PayrollConfigDialog({ formId, title, subtitle, saveLabel, error,
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)] sm:basis-auto sm:flex-1">{error}</p>}
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass}>{saveLabel}</button>
+      <PrimaryButton type="submit" form={formId}>{saveLabel}</PrimaryButton>
     </div>}>
     <form id={formId} onSubmit={onSubmit} className="grid items-start gap-4 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <div className="min-w-0 space-y-4">{children}</div>

@@ -2,7 +2,8 @@
 
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Banknote, Pencil, Receipt, Truck, Users, Wallet } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, RegisterSearch, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, RegisterSearch, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -70,7 +71,7 @@ export function MoneyEntriesView() {
 
     {canManage && <div className="grid gap-3 md:grid-cols-3">
       <ActionCard icon={ArrowUpRight} title="Expenses" text="Rent, utilities, fuel, repairs and other running costs.">
-        <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'cash', mode: 'expense' })}>Record expense</button>
+        <PrimaryButton type="button" onClick={() => setForm({ kind: 'cash', mode: 'expense' })}>Record expense</PrimaryButton>
       </ActionCard>
       <ActionCard icon={ArrowDownLeft} title="Receipts" text="Money received from customers, owners or lenders.">
         <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'customer' })}><Users className="size-4" /> From a customer</button>

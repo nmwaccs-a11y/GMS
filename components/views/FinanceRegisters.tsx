@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { FolderPlus, Pencil, Plus, Wallet } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -32,9 +33,9 @@ export function AccountsView() {
         <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'category' })}>
           <FolderPlus className="size-4" /> New category
         </button>
-        <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'account' })}>
+        <PrimaryButton type="button" onClick={() => setForm({ kind: 'account' })}>
           <Plus className="size-4" /> New account
-        </button>
+        </PrimaryButton>
       </>} />
     <input type="search" aria-label="Search accounts" placeholder="Search by category or account name" value={query}
       onChange={event => setQuery(event.target.value)} className={inputClass + ' sm:max-w-md'} />

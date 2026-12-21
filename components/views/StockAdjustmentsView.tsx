@@ -5,7 +5,8 @@ import { EditRegisterButton } from './EditRegisterButton';
 import { useState, type FormEvent } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } from '@/components/ui/icons';
 import { PeriodButton, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
-import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown, fieldControlClass } from '@/components/ui/SearchableDropdown';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { availableStock, quantityStep, validQuantity as isValidQty } from '@/lib/item-master';
@@ -145,8 +146,8 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
             </div>
           </div>
           {quantityError && <p id="adj-quantity-error" role="alert" className={cn('text-sm', decrease)}>{quantityError}</p>}
-          {eligibleOpening && <label className="flex items-center gap-2"><input type="checkbox" checked={postAsOpening}
-            onChange={event => setPostAsOpening(event.target.checked)} /> Post as opening inventory</label>}
+          {eligibleOpening && <label className="flex items-center gap-2"><GlassCheckbox checked={postAsOpening}
+            onChange={setPostAsOpening} /> Post as opening inventory</label>}
           {needsRate && <label className="block space-y-1"><span>Approved unit cost per {item?.baseUnit} (PKR)</span>
             <input className={inputClass} type="number" min="0.01" step="0.01" required value={openingRate} onChange={event => setOpeningRate(event.target.value)} />
           </label>}
@@ -160,7 +161,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
               <span className={muted}>Available after adjustment</span>
               <strong className="block tabular-nums">{hasPreview ? formatQty(availableStock(item) + (direction === 'in' || direction === 'release' ? amount : -amount), item.baseUnit) : '—'}</strong>
             </div>
-            <button type="submit" disabled={!hasPreview || !reason.trim()} className={primaryBtnClass}>Post adjustment</button>
+            <PrimaryButton type="submit" disabled={!hasPreview || !reason.trim()}>Post adjustment</PrimaryButton>
           </div>
           {error && <p role="alert" className={cn('text-sm', decrease)}>{error}</p>}
           {postedRef && <p role="status" className={cn('text-sm font-medium', increase)}>Posted {postedRef}.</p>}

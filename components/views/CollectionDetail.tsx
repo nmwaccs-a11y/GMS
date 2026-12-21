@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Banknote, Check, Copy, Phone, Printer, Send, TriangleAlert, WhatsApp } from '@/components/ui/icons';
-import { Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryLink } from '@/components/ui/Glass';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
@@ -198,9 +199,9 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       {copyButton('message', 'Copy message')}
-      <a href={link} target="_blank" rel="noopener noreferrer" className={primaryBtnClass}>
+      <PrimaryLink href={link} target="_blank" rel="noopener noreferrer">
         <Send aria-hidden="true" /> Send on WhatsApp
-      </a>
+      </PrimaryLink>
     </div>
     <p className="text-xs text-fg-3">Opens WhatsApp Desktop or WhatsApp Web with this message typed in. Press send there.</p>
   </section>;

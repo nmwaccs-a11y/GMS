@@ -6,7 +6,8 @@ import { EditRegisterButton, type EditChoice } from './EditRegisterButton';
 
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Truck } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { ListTools, PeriodNote, inPeriod, setListPeriod, thisMonth, useListPeriod } from '@/components/ui/PeriodFilter';
 import { ProcurementForm, type PurchaseFormState } from '@/components/views/ProcurementForm';
 import { PurchaseDeliveryEntry } from '@/components/views/PurchaseDeliveryEntry';
@@ -285,16 +286,16 @@ export function PurchasingView() {
           <div inert={tab !== 'goods_receipts'} aria-hidden={tab !== 'goods_receipts'}
             className={`col-start-1 row-start-1 flex flex-wrap items-center gap-2.5 md:justify-end ${tab === 'goods_receipts' ? '' : 'opacity-0'}`}>
             <button type="button" className={secondaryBtnClass} onClick={loadSampleDelivery}>Use sample delivery</button>
-            <button type="button" className={primaryBtnClass} onClick={() => setReceiptEntry(true)}><Plus className="size-4" /> Receive materials</button>
+            <PrimaryButton type="button" onClick={() => setReceiptEntry(true)}><Plus className="size-4" /> Receive materials</PrimaryButton>
           </div>
           {tab === 'purchase_orders' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-            <button type="button" className={primaryBtnClass} onClick={() => { setActionError(''); setForm({ type: 'order' }); }}><Plus className="size-4" /> New order</button>
+            <PrimaryButton type="button" onClick={() => { setActionError(''); setForm({ type: 'order' }); }}><Plus className="size-4" /> New order</PrimaryButton>
           </div>}
           {tab === 'debit_notes' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-            <button type="button" className={primaryBtnClass} onClick={() => setForm({ type: 'return' })}><Plus className="size-4" /> New purchase return</button>
+            <PrimaryButton type="button" onClick={() => setForm({ type: 'return' })}><Plus className="size-4" /> New purchase return</PrimaryButton>
           </div>}
           {tab === 'purchase_invoices' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-            <button type="button" className={primaryBtnClass} onClick={() => setInvoiceEntry(true)}><Plus className="size-4" /> New purchase invoice</button>
+            <PrimaryButton type="button" onClick={() => setInvoiceEntry(true)}><Plus className="size-4" /> New purchase invoice</PrimaryButton>
           </div>}
         </div>} />
       {summary}

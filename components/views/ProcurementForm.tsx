@@ -2,7 +2,8 @@
 
 import { cloneElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
 import { Plus, Printer } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
 import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, validQuantity } from '@/lib/item-master';
@@ -261,11 +262,11 @@ export function ProcurementForm({ form, onClose, onPreview }: {
         {!editing && form.type === 'return' && queued.length > 0 && pendingReturnItem && <p className="mb-2 text-sm text-[var(--erp-chart-caption)]">Add the current item or clear its quantity and reason to post the debit note.</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-          <button type="submit" form={formId} className={primaryBtnClass} disabled={editing ? !update.reason.trim() :
+          <PrimaryButton type="submit" form={formId} disabled={editing ? !update.reason.trim() :
             (form.type === 'receive' && (!order || !item)) || (form.type === 'return' && (!queued.length || pendingReturnItem)) || (form.type === 'invoice' && !receipt)
           }>
             {editing ? { order: 'Update order', receive: 'Update receipt', invoice: 'Update invoice', return: 'Update purchase return' }[form.type] : { order: 'Create order', receive: 'Post receipt', invoice: 'Save invoice', return: 'Post debit note' }[form.type]}
-          </button>
+          </PrimaryButton>
           {form.type === 'order' && !editing && <button type="submit" form={formId} value="print" className={secondaryBtnClass}>
             <Printer aria-hidden="true" className="size-4" /> Save &amp; Print PDF
           </button>}

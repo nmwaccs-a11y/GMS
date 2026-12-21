@@ -2,7 +2,8 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, Factory, Pencil, Plus, Search, Trash2, Users, X } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee } from '@/lib/employee-records';
@@ -35,9 +36,9 @@ export function CrewsView() {
     <PageHeader title="Crews" subtitle="Groups of piecework workers. Batches are recorded against a crew, and each person is paid for the units they make."
       actions={<div className="flex flex-wrap items-center gap-2">
         <PeriodButton period={period} onChange={setPeriod} label="Units and pay for" />
-        {canManage && <button type="button" className={primaryBtnClass} onClick={() => setEditing('new')}>
+        {canManage && <PrimaryButton type="button" onClick={() => setEditing('new')}>
           <Plus className="size-4" aria-hidden="true" /> New crew
-        </button>}
+        </PrimaryButton>}
       </div>} />
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -208,10 +209,10 @@ function RemoveCrewDialog({ crew, onClose }: { crew: CrewSummary; onClose: () =>
   return <Modal open compact title="Remove crew" subtitle={crew.name} onClose={onClose}
     footer={<div className="flex justify-end gap-2">
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="button" className={cn(primaryBtnClass, 'bg-danger hover:bg-danger/90')} onClick={() => {
+      <PrimaryButton type="button" className="bg-danger hover:bg-danger/90" onClick={() => {
         const result = removeCrew(crew.id);
         if (result) setError(result.error); else onClose();
-      }}>Remove crew</button>
+      }}>Remove crew</PrimaryButton>
     </div>}>
     <p className="text-sm">{crew.members.map(member => member.employee.name).join(', ')} will no longer be in a crew. Their employee records stay as they are.</p>
     <p className="mt-2 text-sm text-fg-3">Batches already posted keep this crew’s name in their history.</p>

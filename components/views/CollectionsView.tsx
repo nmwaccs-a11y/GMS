@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Banknote, ChevronRight, Users, WhatsApp } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { ListTools, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
 import { CollectionDetail } from './CollectionDetail';
@@ -66,7 +67,7 @@ export function CollectionsView() {
 
   return <div className="space-y-5">
     <PageHeader title="Payment collections" subtitle="What customers still owe on sales invoices, by due date. Each invoice is due after the customer's collection period."
-      actions={<button type="button" className={primaryBtnClass} onClick={() => setPayment('new')}><Banknote aria-hidden="true" /> Record payment</button>} />
+      actions={<PrimaryButton type="button" onClick={() => setPayment('new')}><Banknote aria-hidden="true" /> Record payment</PrimaryButton>} />
 
     <Card className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="border-b border-line p-5 lg:border-b-0 lg:border-r">

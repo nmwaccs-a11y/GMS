@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { Card, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassTabs } from '@/components/liquid-glass';
 import { formatPKR, formatQty } from '@/lib/erp-engine';
 import type { ActivityDay, activityMonths } from '@/lib/dashboard-data';
 import { cn } from '@/lib/utils';
@@ -166,18 +167,8 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
           <p className="mt-0.5 text-[13px] text-fg-3">Darker cells show more activity. Select a day for details.</p>
         </div>
         {canSeeSales && (
-          <div role="group" aria-label="Activity shown" className="flex gap-0.5 rounded-lg bg-surface-3 p-0.5">
-            {(['sales', 'production'] as const).map((option) => (
-              <button key={option} type="button" aria-pressed={metric === option} onClick={() => {
-                setSelectedMetric(option);
-                setPreview(null);
-              }} className={cn('h-7 rounded-md px-2.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150', metric === option
-                ? 'bg-surface text-fg shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]'
-                : 'text-fg-3 hover:text-fg')}>
-                {option === 'sales' ? 'Sales' : 'Production'}
-              </button>
-            ))}
-          </div>
+          <GlassTabs aria-label="Activity shown" size="sm" value={metric} onValueChange={option => { setSelectedMetric(option); setPreview(null); }}
+            options={[{ value: 'sales', label: 'Sales' }, { value: 'production', label: 'Production' }]} />
         )}
       </div>
 

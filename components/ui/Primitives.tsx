@@ -3,7 +3,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, AlertCircle, CheckCircle2, Clock, RotateCcw, FileText, Maximize2, Minimize2, Search } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { GlassLens } from '@/components/liquid-glass/glass-lens';
 
 export function Card({
   children,
@@ -129,10 +131,9 @@ export function RegisterToolbar({ children, label = 'Register filters' }: { chil
 export function RegisterSearch({ label, placeholder, value, onChange }: {
   label: string; placeholder: string; value: string; onChange: (value: string) => void;
 }) {
-  return <div className="relative w-full min-w-0 sm:w-72">
-    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-    <input type="search" aria-label={label} placeholder={placeholder} value={value}
-      onChange={event => onChange(event.target.value)} className={cn(inputClass, 'h-8 min-h-8 pl-8')} />
+  return <div className="w-full min-w-0 sm:w-72">
+    <GlassInput size="sm" type="search" aria-label={label} placeholder={placeholder} value={value} onValueChange={onChange}
+      clearLabel="Clear search" start={<Search aria-hidden="true" />} className="w-full" inputClassName="[&::-webkit-search-cancel-button]:hidden" />
   </div>;
 }
 
@@ -159,13 +160,14 @@ export function PageTabs({
 }) {
   const hasActive = tabs.some(tab => tab.id === active);
   const reduceMotion = useReducedMotion();
-  const groupId = React.useId();
   const strip = React.useRef<HTMLDivElement>(null);
+  const track = React.useRef<HTMLDivElement>(null);
   const [edges, setEdges] = React.useState({ start: false, end: false });
   const updateEdges = React.useCallback(() => {
     const el = strip.current;
     if (!el) return;
-    const next = { start: el.scrollLeft > 2, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 };
+    const width = track.current?.offsetWidth ?? 0;
+    const next = { start: el.scrollLeft > 2, end: el.scrollLeft + el.clientWidth < width - 2 };
     setEdges(prev => (prev.start === next.start && prev.end === next.end ? prev : next));
   }, []);
   React.useEffect(() => {
@@ -174,6 +176,7 @@ export function PageTabs({
     updateEdges();
     const observer = new ResizeObserver(updateEdges);
     observer.observe(el);
+    if (track.current) observer.observe(track.current);
     return () => observer.disconnect();
   }, [updateEdges, tabs.length]);
   React.useEffect(() => {
@@ -185,14 +188,17 @@ export function PageTabs({
     if (left < el.scrollLeft) el.scrollTo({ left, behavior: reduceMotion ? 'auto' : 'smooth' });
     else if (right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: right - el.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
   }, [active, reduceMotion]);
+  const scrolls = edges.start || edges.end;
   const fade = edges.start && edges.end
     ? '[mask-image:linear-gradient(to_right,transparent,#000_24px,#000_calc(100%-24px),transparent)]'
     : edges.end ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]'
     : edges.start ? '[mask-image:linear-gradient(to_right,transparent,#000_28px)]' : '';
   return (
+    // The strip scrolls and the track inside it does not, so the lens and its tabs always move together.
+    <div ref={strip} onScroll={updateEdges}
+      className={cn('erp-tabs-scroll inline-flex min-w-0 max-w-full rounded-lg', scrolls && 'overflow-x-auto overscroll-x-contain', fade)}>
     <div
-      ref={strip}
-      onScroll={updateEdges}
+      ref={track}
       role="tablist"
       aria-label={label}
       onKeyDown={event => {
@@ -210,9 +216,11 @@ export function PageTabs({
         event.preventDefault();
         options[next]?.focus();
       }}
-      className={cn('erp-tabs-scroll inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-surface-3 p-0.5', fade)}
+      data-glass-host=""
+      // The lens swells past the track, so only a strip that really scrolls clips it.
+      className={cn('relative isolate inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-surface-3 p-0.5', scrolls && 'overflow-x-clip')}
     >
-      <LayoutGroup id={groupId}>
+      <GlassLens value={hasActive ? active : null} orientation="horizontal" />
       {tabs.map((tab) => {
         const isActive = tab.id === active;
         return (
@@ -224,24 +232,22 @@ export function PageTabs({
             tabIndex={isActive || (!hasActive && tab === tabs[0]) ? 0 : -1}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'relative isolate h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-left text-[13px] font-medium transition-colors duration-150 sm:h-7 sm:px-2.5',
-              isActive ? 'text-fg' : 'text-fg-3 hover:text-fg'
+              'relative h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-left text-[13px] font-medium select-none sm:h-7 sm:px-2.5',
+              isActive ? 'text-fg [[data-glass-traveling]_&]:text-fg-3' : 'text-fg-3 hover:text-fg'
             )}
           >
-            {isActive && (reduceMotion
-              ? <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]" />
-              : <motion.span layoutId="page-tab" aria-hidden="true" transition={{ type: 'spring', stiffness: 560, damping: 42, mass: 0.7 }}
-                className="absolute inset-0 -z-10 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]" />)}
-            {tab.label}
+            {isActive && <span aria-hidden="true" data-glass-highlight=""
+              className="absolute inset-0 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)] [[data-glass-moving]_&]:opacity-0" />}
+            <span className="relative z-20">{tab.label}</span>
             {typeof tab.count === 'number' && (
-              <span className={cn('ml-1.5 text-xs tabular-nums', isActive ? 'text-fg-3' : 'text-fg-4')}>
+              <span className={cn('relative z-20 ml-1.5 text-xs tabular-nums', isActive ? 'text-fg-3' : 'text-fg-4')}>
                 {tab.count}
               </span>
             )}
           </button>
         );
       })}
-      </LayoutGroup>
+    </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { inputClass, Modal, primaryBtnClass } from '@/components/ui/Primitives';
+import { inputClass, Modal } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { RotateCcw, SlidersHorizontal } from '@/components/ui/icons';
 
@@ -22,11 +23,11 @@ export function ProductionRateAdjustment({ run }: { run: ProductionRun }) {
     <IconAction icon={SlidersHorizontal} label={`Adjust piece rate for ${run.batchNumber}`} hint="Adjust rate" className={rowIconClass}
       onClick={() => { setRate(String(original.rate)); setReason(''); setError(''); setOpen(true); }} />
     <Modal open={open} compact title="Adjust posted piece rate" subtitle={run.batchNumber} onClose={() => setOpen(false)}
-      footer={<button type="button" className={primaryBtnClass} disabled={!reason.trim() || !(Number(rate) > 0)} onClick={() => {
+      footer={<PrimaryButton type="button" disabled={!reason.trim() || !(Number(rate) > 0)} onClick={() => {
         const result = correctBatchRate(run.id, Number(rate), reason);
         if ('error' in result) setError(result.error);
         else setOpen(false);
-      }}>Post cost adjustment</button>}>
+      }}>Post cost adjustment</PrimaryButton>}>
       <label className="block mb-3">Revised PKR per accepted unit<input type="number" min="0.01" step="0.01" className={inputClass} value={rate} onChange={event => setRate(event.target.value)} /></label>
       <label className="block mb-3">Reason<textarea className={inputClass} value={reason} onChange={event => setReason(event.target.value)} /></label>
       <p className="text-sm">Labor adjustment for {run.goodQty} accepted units {formatPKR(Number(rate) * run.goodQty - original.total)}</p>
@@ -44,11 +45,11 @@ export function ReverseProductionButton({ run }: { run: ProductionRun }) {
     <IconAction icon={RotateCcw} label={`Reverse batch ${run.batchNumber}`} hint="Reverse batch" className={rowIconClass}
       onClick={() => { setReason(''); setError(''); setOpen(true); }} />
     <Modal open={open} compact title="Reverse production batch" subtitle={run.batchNumber} onClose={() => setOpen(false)}
-      footer={<button type="button" className={primaryBtnClass} disabled={!reason.trim()} onClick={() => {
+      footer={<PrimaryButton type="button" disabled={!reason.trim()} onClick={() => {
         const failure = transitionProductionStatus(run.id, 'reversed', reason);
         if (failure) setError(failure);
         else setOpen(false);
-      }}>Post reversal</button>}>
+      }}>Post reversal</PrimaryButton>}>
       <label>Reason<textarea className={inputClass} value={reason} onChange={event => setReason(event.target.value)} /></label>
       {error && <p role="alert" className="mt-2 text-sm text-[var(--erp-danger)]">{error}</p>}
     </Modal>

@@ -26,6 +26,7 @@ import {
   primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 import { PeriodButton, PeriodNote, inPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 
@@ -180,13 +181,12 @@ export function SalesView() {
                     className={cn(inputClass, 'w-52 font-mono')}
                   />
                 </div>
-                <button
+                <PrimaryButton
                   type="button"
-                  className={primaryBtnClass}
                   onClick={() => advanceDispatchStatus(openDispatch.id, openVehicle, openReceipt)}
                 >
                   <Truck className="w-3.5 h-3.5" /> Mark dispatched
-                </button>
+                </PrimaryButton>
               </div>
             ) : undefined}
           />

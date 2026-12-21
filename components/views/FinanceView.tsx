@@ -27,9 +27,9 @@ import {
   PageTabs,
   StatusLabel,
   inputClass,
-  primaryBtnClass,
   secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 
 export function FinanceView() {
@@ -81,9 +81,9 @@ export function FinanceView() {
             <button type="button" onClick={() => navigate('hr_payroll', 'thursday_theka')} className={secondaryBtnClass}>
               Open Thursday Theka Desk
             </button>
-            {perms.canViewAccountsCogs && <button type="button" onClick={() => setPaying(true)} className={primaryBtnClass}>
+            {perms.canViewAccountsCogs && <PrimaryButton type="button" onClick={() => setPaying(true)}>
               <Plus className="size-4" aria-hidden="true" /> Record supplier payment
-            </button>}
+            </PrimaryButton>}
           </>}
         />
 

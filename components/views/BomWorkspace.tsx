@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { Copy, Layers, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { explodeBomForBatch, formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
@@ -44,7 +45,7 @@ function BomLineEditor({ bom, editing, onClose }: { bom: BomRevision; editing?: 
 
   return <Modal open onClose={onClose} title={editing ? 'Edit component' : 'Add component'} maxWidth="max-w-lg"
     footer={<div className="flex justify-end gap-2"><button className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button className={primaryBtnClass} form="bom-component" type="submit">Save line</button></div>}>
+      <PrimaryButton form="bom-component" type="submit">Save line</PrimaryButton></div>}>
     <form id="bom-component" className="space-y-3" onSubmit={submit}>
       {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
       <SearchableDropdown aria-label="Component from Item Master" value={itemId} placeholder="Find an active item by name or code"
@@ -144,7 +145,7 @@ export function BomWorkspace() {
         <div className="flex flex-wrap items-center gap-2">
           {canManage && !editable && <button className={secondaryBtnClass} onClick={() => select(copyBomRevision(bom.id))}><Copy className="size-4" /> New revision</button>}
           {editable && <button className={secondaryBtnClass} onClick={() => setLineEditor({})}><Plus className="size-4" /> Add component</button>}
-          {editable && <button className={primaryBtnClass} onClick={() => setError(activateBomRevision(bom.id) ?? '')}>Approve & activate</button>}
+          {editable && <PrimaryButton onClick={() => setError(activateBomRevision(bom.id) ?? '')}>Approve & activate</PrimaryButton>}
         </div>
       </div>
       {editable ? <RecipeDetails key={bom.id} bom={bom} save={(date, notes) => setError(saveBomDetails(bom.id, date, notes) ?? '')} />

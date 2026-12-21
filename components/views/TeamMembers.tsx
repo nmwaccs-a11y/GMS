@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, FieldError, Modal, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, FieldError, Modal, StatusLabel, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useAuth } from '@/lib/auth';
 import { callStaffApi, supabase } from '@/lib/supabase-browser';
@@ -85,7 +86,7 @@ export function TeamMembers() {
           <h2 className="text-[15px] font-semibold">Team members</h2>
           <p className="mt-0.5 text-[13px] text-fg-3">People who can sign in to this ERP, and the role each one works as.</p>
         </div>
-        <button type="button" className={primaryBtnClass} onClick={() => { setNotice(''); setAdding(true); }}><Plus aria-hidden="true" /> Add user</button>
+        <PrimaryButton type="button" onClick={() => { setNotice(''); setAdding(true); }}><Plus aria-hidden="true" /> Add user</PrimaryButton>
       </div>
       {notice && <p role="status" className="border-b border-line bg-success-soft px-5 py-2.5 text-[13px] text-success">{notice}</p>}
       {loadError ? <p role="alert" className="px-5 py-6 text-[13px] text-danger">Could not load the team: {loadError}</p>
@@ -159,7 +160,7 @@ function AddMemberDialog({ onClose, onDone }: { onClose: () => void; onDone: (me
     <Modal open onClose={onClose} title="Add user" subtitle="They sign in with this email and password. Give them the password yourself."
       footer={<div className="flex justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form="add-member" className={primaryBtnClass} disabled={busy}><BusyLabel busy={busy} idle="Add user" working="Adding…" /></button>
+        <PrimaryButton type="submit" form="add-member" disabled={busy}><BusyLabel busy={busy} idle="Add user" working="Adding…" /></PrimaryButton>
       </div>}>
       <form id="add-member" onSubmit={submit} className="space-y-3.5">
         <Field label="Full name"><input className={inputClass} value={fullName} onChange={event => setFullName(event.target.value)} required /></Field>
@@ -207,7 +208,7 @@ function EditMemberDialog({ member, isMe, onClose, onDone }: { member: Member; i
     <Modal open onClose={onClose} title={`Edit ${member.full_name}`} subtitle={member.email}
       footer={<div className="flex justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form="edit-member" className={primaryBtnClass} disabled={busy}><BusyLabel busy={busy} idle="Save changes" working="Saving…" /></button>
+        <PrimaryButton type="submit" form="edit-member" disabled={busy}><BusyLabel busy={busy} idle="Save changes" working="Saving…" /></PrimaryButton>
       </div>}>
       <form id="edit-member" onSubmit={submit} className="space-y-3.5">
         <Field label="Full name"><input className={inputClass} value={fullName} onChange={event => setFullName(event.target.value)} required /></Field>
@@ -215,7 +216,7 @@ function EditMemberDialog({ member, isMe, onClose, onDone }: { member: Member; i
           <SearchableDropdown aria-label="Role" value={role} disabled={isMe} onChange={value => setRole(value as UserRole)} options={ROLE_OPTIONS} />
         </Field>
         <label className={cn('flex items-start gap-2.5 rounded-lg border border-line px-3 py-2.5', isMe && 'opacity-60')}>
-          <input type="checkbox" className="mt-0.5" checked={active} disabled={isMe} onChange={event => setActive(event.target.checked)} />
+          <GlassCheckbox checked={active} disabled={isMe} onChange={setActive} />
           <span>
             <span className="block text-[13px] font-medium">Can sign in</span>
             <span className="block text-xs text-fg-3">Turn this off to block their login without deleting them.</span>
@@ -248,7 +249,7 @@ function RemoveMemberDialog({ member, onClose, onDone }: { member: Member; onClo
     <Modal open onClose={onClose} title={`Remove ${member.full_name}?`} subtitle="Their login is deleted. To only block them for now, edit them and turn off Can sign in."
       footer={<div className="flex justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="button" className={cn(primaryBtnClass, 'bg-danger enabled:hover:bg-danger')} disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></button>
+        <PrimaryButton type="button" className="bg-danger enabled:hover:bg-danger" disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></PrimaryButton>
       </div>}>
       <p className="text-[13px] text-fg-2">{member.email} · {roleLabel(member.role)}</p>
       <FieldError message={error} />

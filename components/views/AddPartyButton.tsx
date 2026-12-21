@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { EntrySection, FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { EntrySection, FieldError, Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { Select } from '@/components/ui/Select';
 import { IconAction } from '@/components/ui/IconAction';
 import { Pencil, Plus } from '@/components/ui/icons';
@@ -114,7 +115,7 @@ export function PartyFormDialog({ kind, party, onClose }: { kind: PartyKind; par
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass}>{party ? 'Save changes' : 'Save ' + noun}</button>
+      <PrimaryButton type="submit" form={formId}>{party ? 'Save changes' : 'Save ' + noun}</PrimaryButton>
     </div>}>
     <form id={formId} key={party?.id ?? 'new'} className="space-y-4" onSubmit={submit} noValidate>
       {error && <FieldError message={error} />}
@@ -211,9 +212,9 @@ export function AddPartyButton({ kind }: { kind: PartyKind }) {
   const [open, setOpen] = useState(false);
   if (!canManageParties(role)) return null;
   return <>
-    <button type="button" className={primaryBtnClass} onClick={() => setOpen(true)}>
+    <PrimaryButton type="button" onClick={() => setOpen(true)}>
       <Plus className="size-4" aria-hidden="true" /> Add {kind}
-    </button>
+    </PrimaryButton>
     {open && <PartyFormDialog kind={kind} onClose={() => setOpen(false)} />}
   </>;
 }

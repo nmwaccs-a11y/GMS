@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, Landmark, UserRound } from '@/components/ui/icons';
-import { Card, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { EARNING_LABELS, SCHEDULE_LABELS, productionCrews } from '@/lib/employee-records';
 import { departmentList } from '@/lib/work-lists';
@@ -56,7 +57,7 @@ export function EmployeeFormDialog({ employee, onClose }: { employee?: Employee;
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="ml-auto flex items-center gap-2">
             <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-            <button type="submit" form={formId} className={primaryBtnClass}>{employee ? 'Update employee' : 'Save employee'}</button>
+            <PrimaryButton type="submit" form={formId}>{employee ? 'Update employee' : 'Save employee'}</PrimaryButton>
           </div>
         </div>
       </div>}>

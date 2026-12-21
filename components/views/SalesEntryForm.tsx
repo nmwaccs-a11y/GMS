@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Package, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { DocumentLineEditor, type DocumentLineValues } from './DocumentLineEditor';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -269,10 +270,10 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form={id} value={draft ? 'draft' : undefined} className={primaryBtnClass}
+        <PrimaryButton type="submit" form={id} value={draft ? 'draft' : undefined}
           disabled={!dealerId || !lines.length || (!!posted && !correctionReason.trim()) || linesOver}>
           {savedInvoice ? 'Update invoice' : invoice ? 'Post invoice' : editOrder ? 'Update order' : 'Save sales order'}
-        </button>
+        </PrimaryButton>
         {invoice && !posted && <button type="submit" value={draft ? 'post' : 'draft'} form={id} className={secondaryBtnClass}
           disabled={!dealerId || !lines.length || linesOver}>{draft ? 'Post invoice' : 'Save draft'}</button>}
       </div>
@@ -521,7 +522,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       {!edit && queued.length > 0 && pendingItem && <p className="mb-2 text-sm text-[var(--erp-chart-caption)]">Add the current item or clear its quantity and reason to post the credit note.</p>}
       <div className="flex justify-end gap-2"><button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form={id} className={primaryBtnClass} disabled={edit ? !update.reason.trim() : !queued.length || pendingItem}>{edit ? 'Update sales return' : 'Post credit note'}</button></div>
+        <PrimaryButton type="submit" form={id} disabled={edit ? !update.reason.trim() : !queued.length || pendingItem}>{edit ? 'Update sales return' : 'Post credit note'}</PrimaryButton></div>
     </>}>
     <form id={id} onSubmit={submit} className="mx-auto grid max-w-5xl gap-4 md:grid-cols-2">
       <section className="min-w-0 space-y-3">

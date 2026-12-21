@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { FieldError, Modal, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton } from '@/components/ui/Glass';
 import { ITEM_KINDS, UNIT_LABELS, itemFields, nextItemSku, quantityStep } from '@/lib/item-master';
 import { productCategories } from '@/lib/product-categories';
 import { factoryDate } from '@/lib/procurement';
@@ -115,7 +116,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
       <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
-      <button type="submit" form="new-catalog-item" className={primaryBtnClass}>Save item</button>
+      <PrimaryButton type="submit" form="new-catalog-item">Save item</PrimaryButton>
     </div>}>
     <form id="new-catalog-item" onSubmit={submit} noValidate className="space-y-5">
       {error && <FieldError message={error} />}
@@ -177,8 +178,8 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
           <legend className="px-1 text-sm font-medium">Fits these products (optional)</legend>
           <div className="grid max-h-32 gap-1.5 overflow-y-auto text-sm sm:grid-cols-2">
             {fans.map(item => <label key={item.id} className="flex min-w-0 items-center gap-2">
-              <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]" checked={compatibleFanIds.includes(item.id)}
-                onChange={event => setCompatibleFanIds(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
+              <GlassCheckbox checked={compatibleFanIds.includes(item.id)}
+                onChange={checked => setCompatibleFanIds(previous => checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
               <span className="truncate">{item.name}</span>
             </label>)}
           </div>
