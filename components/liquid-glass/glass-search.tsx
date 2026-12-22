@@ -271,6 +271,13 @@ export function GlassSearch({
     onQueryChange?.(next)
   }
 
+  // Leaving the search closes it: the filter and what was typed are dropped.
+  const dismiss = () => {
+    setLayer(defaultLayer)
+    onLayerChange?.(defaultLayer)
+    type('')
+  }
+
   // Layers that answer later. What one sent last stays listed until its next answer arrives.
   const [remote, setRemote] = useState<Record<string, GlassSearchItem[]>>({})
   const [waiting, setWaiting] = useState(0)
@@ -453,6 +460,20 @@ export function GlassSearch({
     return () => cancelAnimationFrame(raf)
   }, [goal, open, time])
 
+  // A press anywhere else on the page closes it. Not left to blur alone: some browsers do not focus a pressed button,
+  // so a press on a filter or a result would look the same as leaving.
+  const dismissRef = useRef(dismiss)
+  dismissRef.current = dismiss
+  useEffect(() => {
+    if (!active) return
+    const outside = (e: globalThis.PointerEvent) => {
+      const root = host.current?.parentElement
+      if (root && e.target instanceof Node && !root.contains(e.target)) dismissRef.current()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    return () => document.removeEventListener('pointerdown', outside, true)
+  }, [active])
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const input = e.currentTarget
     const atEnd = input.selectionStart === query.length && input.selectionEnd === query.length
@@ -504,17 +525,22 @@ export function GlassSearch({
         if (!row) return
         const selected = ++revision.current
         const result = onAction?.(row.item, row.layer)
-        // The result is found: the field empties once its action has settled (a failed one keeps the text).
+        // The result is found: the search closes once its action has settled (a failed one keeps the text).
         Promise.resolve(result).then(
           () => {
-            if (selected === revision.current) type('')
+            if (selected === revision.current) dismiss()
           },
           () => {},
         )
         return result
       }}
       onFocus={() => setFocused(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return
+        setFocused(false)
+        // Tabbed away to another control.
+        if (e.relatedTarget) dismiss()
+      }}
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       data-glass-arrive={arrive ? '' : undefined}
@@ -541,13 +567,16 @@ export function GlassSearch({
             {chosen && (
               <button
                 type="button"
-                aria-label={chosen.label}
-                aria-pressed="true"
+                aria-label={'Remove ' + chosen.label + ' filter'}
+                title={'Remove ' + chosen.label + ' filter'}
                 onClick={() => pick(null)}
                 className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-current/10 pr-2.5 pl-2 text-[13px] font-medium outline-none select-none hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-3.5 [&_svg]:shrink-0"
               >
                 {chosen.icon}
                 {chosen.label}
+                <svg {...svg} className="opacity-60">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
               </button>
             )}
             <div className="relative h-full min-w-0 flex-1">
