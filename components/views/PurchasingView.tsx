@@ -126,12 +126,9 @@ export function PurchasingView() {
   }, [items, link, needsInvoice, orders, receipts, returnNotes.length, today]);
 
   function documentActions(reference: string, documentName: string, onEdit: () => void, getDocument: () => PurchaseDocument) {
-    const iconMotion = 'motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110 motion-safe:group-active:scale-95';
     return <div key="document-actions" role="group" aria-label={reference + ' actions'} className="inline-flex shrink-0 items-center gap-0.5">
-      <IconAction icon={Printer} label={'Print ' + reference} hint={'Print ' + documentName}
-        iconClassName={iconMotion} onClick={() => setPreview(getDocument())} />
-      <IconAction icon={Pencil} label={'Edit ' + reference} hint={'Edit ' + documentName}
-        iconClassName={iconMotion} onClick={onEdit} />
+      <IconAction icon={Printer} label={'Print ' + reference} hint={'Print ' + documentName} onClick={() => setPreview(getDocument())} />
+      <IconAction icon={Pencil} label={'Edit ' + reference} hint={'Edit ' + documentName} onClick={onEdit} />
     </div>;
   }
 

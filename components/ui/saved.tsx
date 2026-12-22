@@ -32,12 +32,12 @@ export function useSaved(): [saved: boolean, show: () => void] {
   return [saved, useCallback(() => {
     setSaved(true);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSaved(false), 1800);
+    timer.current = setTimeout(() => setSaved(false), 1400);
   }, [])];
 }
 
-const LEAVE = 170;
-const HOLD = 720;
+const LEAVE = 130;
+const HOLD = 480;
 
 /**
  * Lets a closed dialog leave the screen. The dialog itself is already gone and its data saved; this is a picture of it

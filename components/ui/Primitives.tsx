@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, AlertCircle, CheckCircle2, Clock, RotateCcw, FileText, Maximize2, Minimize2, Search } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
-import { motion, useReducedMotion } from 'motion/react';
+import { SlidingMark } from '@/components/ui/SlidingMark';
 import { GlassCard } from '@/components/liquid-glass/glass-card';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { iconButtonClass, SecondaryButton } from '@/components/ui/Glass';
@@ -144,8 +144,6 @@ export function PageTabs({
   label?: string;
 }) {
   const hasActive = tabs.some(tab => tab.id === active);
-  const reduceMotion = useReducedMotion();
-  const groupId = React.useId();
   const strip = React.useRef<HTMLDivElement>(null);
   const track = React.useRef<HTMLDivElement>(null);
   const [edges, setEdges] = React.useState({ start: false, end: false });
@@ -171,9 +169,10 @@ export function PageTabs({
     const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!el || !tab) return;
     const left = tab.offsetLeft - 16, right = tab.offsetLeft + tab.offsetWidth + 16;
-    if (left < el.scrollLeft) el.scrollTo({ left, behavior: reduceMotion ? 'auto' : 'smooth' });
-    else if (right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: right - el.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [active, reduceMotion]);
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (left < el.scrollLeft) el.scrollTo({ left, behavior });
+    else if (right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: right - el.clientWidth, behavior });
+  }, [active]);
   const scrolls = edges.start || edges.end;
   const fade = edges.start && edges.end
     ? '[mask-image:linear-gradient(to_right,transparent,#000_24px,#000_calc(100%-24px),transparent)]'
@@ -202,7 +201,7 @@ export function PageTabs({
         event.preventDefault();
         options[next]?.focus();
       }}
-      className="relative isolate inline-flex shrink-0 items-center glass-track gap-0.5 rounded-full bg-surface-3 p-0.5"
+      data-marks="" className="relative isolate inline-flex shrink-0 items-center glass-track gap-0.5 rounded-full bg-surface-3 p-0.5"
     >
       {tabs.map((tab) => {
         const isActive = tab.id === active;
@@ -219,8 +218,7 @@ export function PageTabs({
               isActive ? 'text-fg' : 'text-fg-3 hover:text-fg'
             )}
           >
-            {isActive && <motion.span layoutId={groupId} aria-hidden="true" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 560, damping: 42, mass: 0.7 }}
-              className="glass-button absolute inset-0 rounded-full bg-surface" />}
+            {isActive && <SlidingMark className="glass-button absolute inset-0 rounded-full bg-surface" />}
             <span className="relative z-20">{tab.label}</span>
             {typeof tab.count === 'number' && (
               <span className={cn('relative z-20 ml-1.5 text-xs tabular-nums', isActive ? 'text-fg-3' : 'text-fg-4')}>

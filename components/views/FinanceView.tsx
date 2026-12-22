@@ -164,7 +164,7 @@ export function FinanceView() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-0.5">
-                          {canEditVouchers && <IconAction icon={Pencil} label={'Edit ' + pv.voucherNo} hint="Edit voucher" iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
+                          {canEditVouchers && <IconAction icon={Pencil} label={'Edit ' + pv.voucherNo} hint="Edit voucher"
                             onClick={() => setEditingVoucher(pv.id)} />}
                           {canReverse && <ReversePostingButton kind="supplier_payment" reference={pv.voucherNo} iconOnly />}
                         </div>

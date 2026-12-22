@@ -83,7 +83,7 @@ export function BranchedNav({ currentPage, onOpenPage }: {
   return (
     <nav ref={navRef} aria-label="Primary navigation" className="relative">
       <span ref={pillRef} aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-surface/60 opacity-0 shadow-[0_1px_2px_rgb(0_0_0/4%)] ring-1 ring-line/60 dark:bg-surface-3/70 [transition:transform_600ms_var(--ease-out-quint),width_600ms_var(--ease-out-quint),height_600ms_var(--ease-out-quint),opacity_200ms_ease]" />
+        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-surface/60 opacity-0 shadow-[0_1px_2px_rgb(0_0_0/4%)] ring-1 ring-line/60 dark:bg-surface-3/70 [transition:transform_240ms_var(--ease-out-quint),width_240ms_var(--ease-out-quint),height_240ms_var(--ease-out-quint),opacity_200ms_ease]" />
       {ERP_NAVIGATION.map(group => {
         const Icon = group.icon;
         const kids = group.children.filter(child => !child.hidden);
@@ -106,23 +106,23 @@ export function BranchedNav({ currentPage, onOpenPage }: {
               <Icon className={cn('size-[18px] shrink-0 transition-colors', active ? 'text-accent' : 'text-fg-3 group-hover/nav:text-fg-2')}
                 weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{group.label}</span>
-              {expandable && <ChevronDown className={cn('size-3 shrink-0 text-fg-4 transition-transform duration-300 ease-(--ease-out-quint)', !open && '-rotate-90')} aria-hidden="true" />}
+              {expandable && <ChevronDown className={cn('size-3 shrink-0 text-fg-4 transition-transform duration-200 ease-(--ease-out-quint)', !open && '-rotate-90')} aria-hidden="true" />}
             </button>
             {expandable && (
               <div id={`branch-${group.id}`} inert={!open} aria-hidden={!open || undefined}
-                className={cn('grid transition-[grid-template-rows] duration-300 ease-(--ease-out-quint) motion-reduce:transition-none',
+                className={cn('grid transition-[grid-template-rows] duration-200 ease-(--ease-out-quint) motion-reduce:transition-none',
                   open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
                 <div className="min-h-0 overflow-hidden">
                   <div className="relative" style={{ height, paddingTop: PAD }}>
                     <svg width={END} height={height} aria-hidden="true"
-                      className={cn('pointer-events-none absolute left-0 top-0 overflow-visible transition-opacity', open ? 'opacity-100 delay-100 duration-300' : 'opacity-0 duration-200')}>
+                      className={cn('pointer-events-none absolute left-0 top-0 overflow-visible transition-opacity', open ? 'opacity-100 duration-200' : 'opacity-0 duration-100')}>
                       <g fill="none" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
                         <path className="stroke-line-strong" d={`M ${TRUNK} 0 V ${rowY(kids.length - 1) - RADIUS}`} />
                         {kids.map((child, k) => <path key={child.id} className="stroke-line-strong" d={branch(k)} />)}
                         {kids.map((child, k) => {
                           const on = active && childSelected(child);
                           return <path key={child.id} d={reach(k)}
-                            className="stroke-accent transition-[stroke-dashoffset] duration-[900ms] ease-(--ease-in-out-quart) motion-reduce:transition-none"
+                            className="stroke-accent transition-[stroke-dashoffset] duration-[280ms] ease-(--ease-out-quint) motion-reduce:transition-none"
                             style={{ strokeDasharray: reachLength(k), strokeDashoffset: on ? 0 : reachLength(k) }} />;
                         })}
                       </g>

@@ -18,8 +18,7 @@ export function ReversePostingButton({ kind, reference, iconOnly = false }: Pick
   if (role !== 'owner_admin' && role !== 'accounts_officer') return null;
   return <>
     {iconOnly
-      ? <IconAction icon={RotateCcw} label={'Reverse ' + reference} hint="Reverse" danger
-        iconClassName="motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-45" onClick={() => { setError(''); setReason(''); setOpen(true); }} />
+      ? <IconAction icon={RotateCcw} label={'Reverse ' + reference} hint="Reverse" danger onClick={() => { setError(''); setReason(''); setOpen(true); }} />
       : <SecondaryButton type="button" onClick={() => { setError(''); setReason(''); setOpen(true); }}>Reverse</SecondaryButton>}
     <Modal open={open} compact title="Reverse posting" subtitle={reference} onClose={() => setOpen(false)}
       footer={<PrimaryButton type="button" saves disabled={!reason.trim()} onClick={() => {

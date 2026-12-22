@@ -398,7 +398,6 @@ function ProductionRegister() {
   function editAction(run: ProductionRun) {
     if (!canEditProduction(run) && role === 'dispatch_clerk') return null;
     return <IconAction icon={Pencil} label={`Edit batch ${run.batchNumber}`} hint="Edit batch"
-      iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
       onClick={() => openBatchEditor(run)} />;
   }
 
