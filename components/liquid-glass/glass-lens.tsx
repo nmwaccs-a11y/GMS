@@ -30,7 +30,7 @@
 //   data-glass-traveling  — paint the selected label as unselected, so it reads under clear glass
 // Without WebGL2 or with reduced motion the highlight simply jumps. COPY VERBATIM. MIT.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useLayoutEffect } from 'react'
 
 import { drawAround } from './dom-snapshot'
 import { GlassStyles } from './glass-layer'
@@ -167,6 +167,24 @@ export type GlassLensProps = {
 export function GlassLens({ value, orientation, disabled = false }: GlassLensProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const syncRef = useRef<((slide: boolean) => void) | null>(null)
+
+  // GMS: without the engine the plain highlight slides to the chosen option by itself.
+  const last = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
+  useLayoutEffect(() => {
+    if (process.env.GLASS_ENGINE !== 'off') return
+    const root = canvasRef.current?.parentElement
+    const mark = root?.querySelector<HTMLElement>('[data-glass-highlight]')
+    const option = mark?.parentElement
+    if (!mark || !option) return void (last.current = null)
+    const from = last.current
+    const to = { x: option.offsetLeft, y: option.offsetTop, w: option.offsetWidth, h: option.offsetHeight }
+    last.current = to
+    if (!from || (from.x === to.x && from.y === to.y) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    mark.animate(
+      [{ translate: `${from.x - to.x}px ${from.y - to.y}px`, width: `${from.w}px`, height: `${from.h}px` }, { translate: '0px 0px', width: `${to.w}px`, height: `${to.h}px` }],
+      { duration: 380, easing: 'cubic-bezier(.3,1.25,.5,1)' },
+    )
+  }, [value])
 
   useEffect(() => {
     if (process.env.GLASS_ENGINE === 'off') return // GMS

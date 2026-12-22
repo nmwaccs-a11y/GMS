@@ -55,8 +55,7 @@ export function EmployeesView() {
               <h2 className="break-words text-base font-semibold">{employee.name}</h2>
               <p className="mt-0.5 text-sm text-[var(--erp-chart-caption)]">{employee.designation}</p>
             </div>
-            {canManage && <IconAction icon={Pencil} label={`Edit ${employee.name}`} hint="Edit employee"
-              className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setForm({ employeeId: employee.id })} />}
+            {canManage && <IconAction icon={Pencil} label={`Edit ${employee.name}`} hint="Edit employee" onClick={() => setForm({ employeeId: employee.id })} />}
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--erp-card-border)] pt-4 text-sm">
             <div><dt className="text-xs text-[var(--erp-chart-caption)]">Department</dt><dd className="mt-0.5 font-medium">{employee.department}</dd></div>

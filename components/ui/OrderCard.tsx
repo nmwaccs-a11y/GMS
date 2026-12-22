@@ -38,7 +38,7 @@ export function OrderCard({ reference, party, status, dates, lines, progress, to
         <span>{progress.label}</span><strong className="tabular-nums">{progress.percent}%</strong>
       </div>
       <progress aria-label={progress.accessibleLabel} value={progress.value} max={progress.max}
-        className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-3 dark:bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-green-700 [&::-moz-progress-bar]:bg-green-700 dark:[&::-webkit-progress-bar]:bg-surface-3 dark:[&::-webkit-progress-value]:bg-green-500 dark:[&::-moz-progress-bar]:bg-green-500" />
+        className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-success [&::-moz-progress-bar]:bg-success" />
       <p className="truncate text-xs text-fg-3 dark:text-fg-3">{progress.detail}</p>
     </div>
     <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 dark:border-line">

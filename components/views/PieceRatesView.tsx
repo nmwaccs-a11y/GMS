@@ -46,7 +46,7 @@ export function PieceRatesView() {
             <td className="whitespace-nowrap px-5 py-3"><StatusLabel status={rule.status === 'active' && rule.effectiveFrom > factoryDate() ? 'scheduled' : rule.status} /></td>
             {canManage && <td className="px-5 py-3"><div className="flex justify-end">
               <IconAction icon={Pencil} label={`Edit ${rule.operation} rate for ${rule.modelCode} from ${rule.effectiveFrom}`}
-                hint="Edit piece rate" className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setForm({ rule })} />
+                hint="Edit piece rate" onClick={() => setForm({ rule })} />
             </div></td>}
           </tr>)}
           {!rules.length && <tr><td colSpan={canManage ? 6 : 5} className="p-6 text-center text-[var(--erp-chart-caption)]">No rates for this operation.</td></tr>}
@@ -97,7 +97,7 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
     subtitle={rule ? rule.operation + ' · ' + rule.modelName : 'Set a model’s pay rate per accepted unit.'}
     saveLabel="Save piece rate" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Rate preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
+      <div className="rounded-xl border border-line bg-surface p-4">
         <p className="text-xs text-[var(--erp-chart-caption)]">Pay per accepted unit</p>
         <p className="mt-1 break-words text-2xl font-semibold tabular-nums">{validRate ? formatPayRate(proposedRate) : '—'}</p>
         {comparisonRate && <p className="mt-1 text-xs text-[var(--erp-chart-caption)]">

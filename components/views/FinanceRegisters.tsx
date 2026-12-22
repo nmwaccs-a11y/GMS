@@ -47,7 +47,7 @@ export function AccountsView() {
           <SecondaryButton type="button" onClick={() => setForm({ kind: 'account', categoryId: category.id })}
             aria-label={`Add account to ${category.name}`}><Plus className="size-4" /> Add account</SecondaryButton>
           {!category.id.startsWith('type-') && <IconAction icon={Pencil} label={`Edit category ${category.name}`}
-            hint="Edit category" className="hover:bg-[var(--accent-soft)]" onClick={() => setForm({ kind: 'category', category })} />}
+            hint="Edit category" onClick={() => setForm({ kind: 'category', category })} />}
         </div>}
       </div>
       {accounts.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
@@ -61,8 +61,7 @@ export function AccountsView() {
             <th scope="row" className="px-5 py-3 font-medium">{account.name}</th>
             <td className="whitespace-nowrap px-5 py-3 text-right font-medium tabular-nums">{formatPayRate(account.balance)}</td>
             {canManage && <td className="px-5 py-3"><div className="flex justify-end">
-              <IconAction icon={Pencil} label={`Edit account ${account.name}`} hint="Edit account"
-                className="hover:bg-[var(--accent-soft)]" onClick={() => setForm({ kind: 'account', account })} />
+              <IconAction icon={Pencil} label={`Edit account ${account.name}`} hint="Edit account" onClick={() => setForm({ kind: 'account', account })} />
             </div></td>}
           </tr>)}
         </tbody>

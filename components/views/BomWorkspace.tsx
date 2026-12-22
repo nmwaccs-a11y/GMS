@@ -1,9 +1,10 @@
 'use client';
 
+import { useSaved } from '@/components/ui/saved';
 import { useState, type FormEvent } from 'react';
 import { Copy, Layers, Pencil, Plus, Trash2 } from '@/components/ui/icons';
 import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabel, inputClass } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton, iconButtonClass, dangerIconButtonClass } from '@/components/ui/Glass';
 import { DateField } from '@/components/ui/DateField';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -75,15 +76,16 @@ function BomLineEditor({ bom, editing, onClose }: { bom: BomRevision; editing?: 
   </Modal>;
 }
 
-function RecipeDetails({ bom, save }: { bom: BomRevision; save: (date: string, notes: string) => void }) {
+function RecipeDetails({ bom, save }: { bom: BomRevision; save: (date: string, notes: string) => boolean }) {
   const [date, setDate] = useState(bom.effectiveDate);
   const [notes, setNotes] = useState(bom.notes);
-  return <form className="grid items-end gap-3 p-4 md:grid-cols-[10rem_1fr_auto]" onSubmit={event => { event.preventDefault(); save(date, notes); }}>
+  const [saved, showSaved] = useSaved();
+  return <form className="grid items-end gap-3 p-4 md:grid-cols-[10rem_1fr_auto]" onSubmit={event => { event.preventDefault(); if (save(date, notes)) showSaved(); }}>
     <label className="space-y-1 text-sm"><span className="block font-medium">Effective from</span>
       <DateField required value={date} onChange={event => setDate(event.target.value)} className={inputClass} /></label>
     <label className="space-y-1 text-sm"><span className="block font-medium">Recipe notes</span>
       <input value={notes} onChange={event => setNotes(event.target.value)} className={inputClass} /></label>
-    <SecondaryButton type="submit">Save details</SecondaryButton>
+    <SecondaryButton type="submit" saved={saved}>Save details</SecondaryButton>
   </form>;
 }
 
@@ -149,7 +151,11 @@ export function BomWorkspace() {
           {editable && <PrimaryButton onClick={() => setError(activateBomRevision(bom.id) ?? '')}>Approve & activate</PrimaryButton>}
         </div>
       </div>
-      {editable ? <RecipeDetails key={bom.id} bom={bom} save={(date, notes) => setError(saveBomDetails(bom.id, date, notes) ?? '')} />
+      {editable ? <RecipeDetails key={bom.id} bom={bom} save={(date, notes) => {
+        const failure = saveBomDetails(bom.id, date, notes);
+        setError(failure ?? '');
+        return !failure;
+      }} />
         : bom.notes && <p className="px-4 py-2 text-sm">{bom.notes}</p>}
       <div className="flex flex-wrap items-center gap-3 bg-[var(--erp-register-hover)] p-4">
         <label className="flex items-center gap-2 text-sm">Preview batch
@@ -169,8 +175,8 @@ export function BomWorkspace() {
             <td className="p-3">{formatQty(row.requiredQty, row.unit)}</td><td className="p-3">{formatQty(row.onHand, row.unit)}</td>
             <td className="p-3">{row.shortageQty ? formatQty(row.shortageQty, row.unit) : '—'}</td>
             {editable && <td className="p-3"><div className="flex gap-2">
-              <button aria-label={'Edit ' + row.name} onClick={() => setLineEditor({ editing: bom.lines.find(line => line.id === row.lineId) })}><Pencil className="size-4" /></button>
-              <button aria-label={'Remove ' + row.name} onClick={() => removeBomComponent(bom.id, row.lineId)}><Trash2 className="size-4" /></button>
+              <button type="button" className={iconButtonClass} aria-label={'Edit ' + row.name} onClick={() => setLineEditor({ editing: bom.lines.find(line => line.id === row.lineId) })}><Pencil className="size-4" /></button>
+              <button type="button" className={dangerIconButtonClass} aria-label={'Remove ' + row.name} onClick={() => removeBomComponent(bom.id, row.lineId)}><Trash2 className="size-4" /></button>
             </div></td>}
           </tr>)}</tbody>
         </table>

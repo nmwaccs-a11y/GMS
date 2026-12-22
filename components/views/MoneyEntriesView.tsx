@@ -24,7 +24,7 @@ type OpenForm = { kind: 'cash'; mode: EntryMode; journal?: JournalEntry } | { ki
 
 const TYPE_LABEL: Record<MoneyEntryType, string> = { expense: 'Expense', receipt: 'Receipt', payment: 'Payment', transfer: 'Transfer' };
 const TYPE_TONE: Record<MoneyEntryType, string> = {
-  expense: 'bg-[var(--erp-danger)]', receipt: 'bg-[var(--erp-success)]', payment: 'bg-[var(--erp-warning,#d97706)]', transfer: 'bg-fg-4',
+  expense: 'bg-[var(--erp-danger)]', receipt: 'bg-[var(--erp-success)]', payment: 'bg-[var(--erp-warning)]', transfer: 'bg-fg-4',
 };
 const FILTERS: { value: '' | MoneyEntryType; label: string }[] = [
   { value: '', label: 'All' }, { value: 'expense', label: 'Expenses' }, { value: 'receipt', label: 'Receipts' }, { value: 'payment', label: 'Payments' },
@@ -126,8 +126,7 @@ export function MoneyEntriesView() {
               </td>
               <td className="whitespace-nowrap px-4 py-2.5 text-right text-[var(--erp-success)]">{entry.moneyIn ? formatPKR(entry.moneyIn) : ''}</td>
               <td className="whitespace-nowrap px-4 py-2.5 text-right">{entry.moneyOut ? formatPKR(entry.moneyOut) : ''}</td>
-              <td className="w-12 px-2 py-1.5">{editable && <IconAction icon={Pencil} label={`Correct entry ${journal.sourceRef}`} hint="Correct entry"
-                className="hover:bg-[var(--accent-soft)]" onClick={() => setForm({ kind: 'cash', mode: editMode(journal), journal })} />}</td>
+              <td className="w-12 px-2 py-1.5">{editable && <IconAction icon={Pencil} label={`Correct entry ${journal.sourceRef}`} hint="Correct entry" onClick={() => setForm({ kind: 'cash', mode: editMode(journal), journal })} />}</td>
             </tr>;
           })}
         </tbody>

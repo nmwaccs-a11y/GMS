@@ -43,7 +43,7 @@ function PurchaseTable({ headers, rows, empty, editLabel }: {
       <Card className="overflow-hidden">
         {rows.length ? <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-line bg-surface-2 text-fg-3 dark:border-line dark:bg-surface dark:text-fg-3">
+            <thead className="border-b border-line bg-surface-2 text-fg-3 dark:bg-surface">
               <tr>{headers.map(header => <th key={header} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{header}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-line dark:divide-line">
@@ -119,7 +119,7 @@ export function PurchasingView() {
         <button type="button" onClick={action} className="flex h-full w-full flex-col items-start rounded-2xl p-3 text-left sm:p-4">
           <span className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4 shrink-0" aria-hidden="true" />{label}</span>
           <strong className="mt-2 text-xl tabular-nums">{value}</strong>
-          <span className="mt-1 text-xs text-fg-3 dark:text-fg-3">{note}</span>
+          <span className="mt-1 text-xs text-fg-3">{note}</span>
         </button>
       </Card>)}
     </section>;
@@ -129,10 +129,8 @@ export function PurchasingView() {
     const iconMotion = 'motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110 motion-safe:group-active:scale-95';
     return <div key="document-actions" role="group" aria-label={reference + ' actions'} className="inline-flex shrink-0 items-center gap-0.5">
       <IconAction icon={Printer} label={'Print ' + reference} hint={'Print ' + documentName}
-        className="text-teal-700 hover:text-teal-900 dark:text-teal-300 dark:hover:text-teal-100"
         iconClassName={iconMotion} onClick={() => setPreview(getDocument())} />
       <IconAction icon={Pencil} label={'Edit ' + reference} hint={'Edit ' + documentName}
-        className="text-indigo-700 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-100"
         iconClassName={iconMotion} onClick={onEdit} />
     </div>;
   }
@@ -206,7 +204,7 @@ export function PurchasingView() {
           const item = items.get(receipt.itemId);
           return { id: receipt.id, cells: [
             <div key="ref"><strong>{receipt.grnNumber}</strong><div className="text-xs">{receipt.poNumber}</div></div>,
-            <div key="material">{suppliers.get(receipt.supplierId)}<div className="text-xs text-fg-3 dark:text-fg-3">{item?.name}</div></div>,
+            <div key="material">{suppliers.get(receipt.supplierId)}<div className="text-xs text-fg-3">{item?.name}</div></div>,
             receipt.date, formatQty(receipt.receivedQty, item?.baseUnit), money(receiptAmount(receipt)),
             invoice ? <button key="invoice" type="button" className="font-medium underline underline-offset-4" onClick={() => { setSearchState({ page: 'purchase_invoices', value: invoice.invoiceNumber }); link('purchase_invoices'); }}>{invoice.invoiceNumber}</button>
               : <StatusLabel key="pending" status={needsInvoice(receipt) ? 'pending' : 'received'} label={receipt.reversedDate ? 'Reversed' : needsInvoice(receipt) ? 'Awaiting invoice' : 'No balance to invoice'} />,

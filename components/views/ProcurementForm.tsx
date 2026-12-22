@@ -34,12 +34,12 @@ function DocumentReview({ title, rows, total, empty }: {
   total?: [string, string];
   empty: string;
 }) {
-  return <aside className="min-w-0 self-start rounded-xl border border-line bg-surface-2 p-4 dark:border-line dark:bg-surface sm:p-5">
+  return <aside className="min-w-0 self-start rounded-xl border border-line bg-surface-2 p-4 dark:bg-surface sm:p-5">
     <h3 className="text-sm font-semibold">{title}</h3>
-    {rows.length === 0 ? <p className="mt-2 text-sm text-fg-3 dark:text-fg-3">{empty}</p> :
+    {rows.length === 0 ? <p className="mt-2 text-sm text-fg-3">{empty}</p> :
       <dl className="mt-3 divide-y divide-line dark:divide-line">
         {rows.map(([label, value], index) => <div key={label + '-' + index} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-2 text-sm">
-          <dt className="text-fg-3 dark:text-fg-3">{label}</dt>
+          <dt className="text-fg-3">{label}</dt>
           <dd className="wrap-break-word text-right font-medium tabular-nums">{value}</dd>
         </div>)}
         {total && <div className="flex items-baseline justify-between gap-3 pt-3 text-sm font-semibold">
@@ -262,7 +262,8 @@ export function ProcurementForm({ form, onClose, onPreview }: {
         {!editing && form.type === 'return' && queued.length > 0 && pendingReturnItem && <p className="mb-2 text-sm text-[var(--erp-chart-caption)]">Add the current item or clear its quantity and reason to post the debit note.</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-          <PrimaryButton type="submit" form={formId} disabled={editing ? !update.reason.trim() :
+          {/* First in the document so that Enter presses it; last on screen like every dialog's main button. */}
+          <PrimaryButton type="submit" className="order-last" form={formId} disabled={editing ? !update.reason.trim() :
             (form.type === 'receive' && (!order || !item)) || (form.type === 'return' && (!queued.length || pendingReturnItem)) || (form.type === 'invoice' && !receipt)
           }>
             {editing ? { order: 'Update order', receive: 'Update receipt', invoice: 'Update invoice', return: 'Update purchase return' }[form.type] : { order: 'Create order', receive: 'Post receipt', invoice: 'Save invoice', return: 'Post debit note' }[form.type]}
@@ -283,7 +284,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
               <Field label="Order date"><ProcurementDate name="date" value={orderDate} readOnly={!!orderFields && !('date' in orderFields.values)} onChange={event => setOrderDate(event.target.value)} required /></Field>
               <Field label="Expected delivery"><ProcurementDate name="delivery" defaultValue={orderEdit?.expectedDate ?? today} min={orderDate} required /></Field>
             </div>
-            <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-surface-2 p-3 dark:border-line dark:bg-surface sm:grid-cols-[2fr_1fr_1fr]">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-surface-2 p-3 dark:bg-surface sm:grid-cols-[2fr_1fr_1fr]">
               <div className="col-span-2 min-w-0 sm:col-span-1">
                 <Field label="Raw material"><SearchableDropdown placeholder="Choose a material" value={orderedItemId} disabled={!!orderFields && !('itemId' in orderFields.values)} onChange={setOrderedItemId}
                   options={data.items.filter(entry => entry.id === orderEdit?.itemId || (isPurchasable(entry) && entry.status === 'active')).map(entry => ({
@@ -297,7 +298,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
             </div>
             <div className="flex items-center justify-end gap-3 text-sm">
               {orderEdit && <PurchaseLinePencil label="Edit purchase order line" onClick={() => setLineEditor('order')} />}
-              <span className="text-fg-3 dark:text-fg-3">Order total</span>
+              <span className="text-fg-3">Order total</span>
               <output aria-label="Order total" className="text-base font-semibold tabular-nums">{purchaseMoney(Number(orderQty) * Number(orderRate))}</output>
             </div>
           </>
@@ -308,7 +309,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
             <Field label="Purchase order"><SearchableDropdown placeholder="Choose a purchase order" value={orderId} disabled={editing}
               options={(linkedOrder ? [linkedOrder] : orderOptions).map(entry => ({ value: entry.id, label: entry.poNumber, detail: supplierName(entry.supplierId) }))}
               onChange={value => { setOrderId(value); setGross(''); setTare('0'); setQuantity(''); }} /></Field>
-            {!editing && !orderOptions.length && <p className="text-sm text-fg-3 dark:text-fg-3">Create an order before recording a delivery.</p>}
+            {!editing && !orderOptions.length && <p className="text-sm text-fg-3">Create an order before recording a delivery.</p>}
             {dateField}
             {(order || receiptEdit) && item && <>
               {weighed ?

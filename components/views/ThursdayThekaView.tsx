@@ -131,8 +131,7 @@ export function ThursdayThekaView() {
                   {status === 'approved' && perms.canApprovePayroll && line.approvedAt && <IconAction icon={RotateCcw}
                     label={`Reopen payroll for ${line.crewName}`} hint="Reopen payroll"
                     onClick={() => setDialog({ type: 'reopen', id: line.id })} />}
-                  {canEdit && <IconAction icon={Pencil} label={`Edit adjustment for ${line.crewName}`} hint="Edit payroll adjustment"
-                    className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setDialog({ type: 'adjust', id: line.id })} />}
+                  {canEdit && <IconAction icon={Pencil} label={`Edit adjustment for ${line.crewName}`} hint="Edit payroll adjustment" onClick={() => setDialog({ type: 'adjust', id: line.id })} />}
                 </div>
               </td>
             </tr>;

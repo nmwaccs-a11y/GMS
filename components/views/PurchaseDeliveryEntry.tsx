@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from '@/components/ui/icons';
 import { Modal } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton, dangerIconButtonClass } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { isPurchasable, itemKind, quantityStep, validQuantity } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
@@ -214,7 +214,7 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
               <span className="flex items-center gap-2"><strong>{money(round(line.quantity * line.rate))}</strong>
                 {edit && <PurchaseLinePencil label={'Edit ' + (material?.name ?? line.itemId) + ' line ' + (index + 1)}
                   onClick={() => setEditLineId(editReceipts[index].id)} />}
-                {!edit && <button type="button" aria-label={'Remove ' + material?.name} onClick={() => setLines(current => current.filter(entry => orderLineKey(entry) !== key))}><Trash2 className="size-4" aria-hidden="true" /></button>}</span>
+                {!edit && <button type="button" className={dangerIconButtonClass} aria-label={'Remove ' + material?.name} onClick={() => setLines(current => current.filter(entry => orderLineKey(entry) !== key))}><Trash2 className="size-4" aria-hidden="true" /></button>}</span>
             </li>;
           })}
         </ul>}

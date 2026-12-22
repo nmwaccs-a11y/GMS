@@ -6,7 +6,6 @@ import { PrimaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { RotateCcw, SlidersHorizontal } from '@/components/ui/icons';
 
-const rowIconClass = 'text-fg-3 hover:bg-surface-3 hover:text-fg';
 import { batchLaborCost } from '@/lib/cost-adjustments';
 import { formatPKR } from '@/lib/erp-engine';
 import { useErp } from '@/lib/erp-store';
@@ -20,10 +19,10 @@ export function ProductionRateAdjustment({ run }: { run: ProductionRun }) {
   const [error, setError] = useState('');
   const original = batchLaborCost(data, run);
   return <>
-    <IconAction icon={SlidersHorizontal} label={`Adjust piece rate for ${run.batchNumber}`} hint="Adjust rate" className={rowIconClass}
+    <IconAction icon={SlidersHorizontal} label={`Adjust piece rate for ${run.batchNumber}`} hint="Adjust rate"
       onClick={() => { setRate(String(original.rate)); setReason(''); setError(''); setOpen(true); }} />
     <Modal open={open} compact title="Adjust posted piece rate" subtitle={run.batchNumber} onClose={() => setOpen(false)}
-      footer={<PrimaryButton type="button" disabled={!reason.trim() || !(Number(rate) > 0)} onClick={() => {
+      footer={<PrimaryButton type="button" saves disabled={!reason.trim() || !(Number(rate) > 0)} onClick={() => {
         const result = correctBatchRate(run.id, Number(rate), reason);
         if ('error' in result) setError(result.error);
         else setOpen(false);
@@ -42,10 +41,10 @@ export function ReverseProductionButton({ run }: { run: ProductionRun }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   return <>
-    <IconAction icon={RotateCcw} label={`Reverse batch ${run.batchNumber}`} hint="Reverse batch" className={rowIconClass}
+    <IconAction icon={RotateCcw} label={`Reverse batch ${run.batchNumber}`} hint="Reverse batch"
       onClick={() => { setReason(''); setError(''); setOpen(true); }} />
     <Modal open={open} compact title="Reverse production batch" subtitle={run.batchNumber} onClose={() => setOpen(false)}
-      footer={<PrimaryButton type="button" disabled={!reason.trim()} onClick={() => {
+      footer={<PrimaryButton type="button" saves disabled={!reason.trim()} onClick={() => {
         const failure = transitionProductionStatus(run.id, 'reversed', reason);
         if (failure) setError(failure);
         else setOpen(false);

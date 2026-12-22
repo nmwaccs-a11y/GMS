@@ -3,8 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { PeriodButton, PeriodNote, inPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass } from '@/components/ui/Primitives';
-import { GlassSelect } from '@/components/liquid-glass/glass-select';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton, DangerButton } from '@/components/ui/Glass';
 import { DateField } from '@/components/ui/DateField';
 import { Select } from '@/components/ui/Select';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -257,7 +256,7 @@ function ParchiDetails({ parchi, onClose, onSettle }: { parchi: Parchi; onClose:
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex justify-end gap-2">
           <SecondaryButton type="button" onClick={() => { setReversing(''); setCancelling(false); setError(''); }}>Keep</SecondaryButton>
-          <PrimaryButton type="button" className="bg-danger hover:bg-danger" onClick={confirm}>{reversing ? 'Reverse settlement' : 'Cancel parchi'}</PrimaryButton>
+          <DangerButton saves type="button" onClick={confirm}>{reversing ? 'Reverse settlement' : 'Cancel parchi'}</DangerButton>
         </div>
       </div>}
     </div>
@@ -325,7 +324,7 @@ export function ParchiRegister() {
       ]} />
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
         <PeriodButton period={period} onChange={setPeriod} label="Parchi dates" />
-        <GlassSelect label={<span className="sr-only">Status</span>} className="w-full sm:w-52" value={status} onValueChange={value => setStatus(value ?? 'all')} options={STATUS_FILTERS} />
+        <Select aria-label="Status" className="w-full sm:w-52" value={status} onChange={setStatus} options={STATUS_FILTERS} />
         <RegisterSearch label="Search parchis" placeholder="Search number, slip or party" value={query} onChange={setQuery} />
       </div>
     </RegisterToolbar>

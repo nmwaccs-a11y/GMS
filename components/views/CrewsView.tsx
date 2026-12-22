@@ -3,7 +3,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, Factory, Pencil, Plus, Trash2, Users, X } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, inputClass, RegisterSearch } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton, DangerButton, dangerIconButtonClass } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee } from '@/lib/employee-records';
@@ -34,12 +34,12 @@ export function CrewsView() {
 
   return <div className="space-y-5">
     <PageHeader title="Crews" subtitle="Groups of piecework workers. Batches are recorded against a crew, and each person is paid for the units they make."
-      actions={<div className="flex flex-wrap items-center gap-2">
+      actions={<>
         <PeriodButton period={period} onChange={setPeriod} label="Units and pay for" />
         {canManage && <PrimaryButton type="button" onClick={() => setEditing('new')}>
           <Plus className="size-4" aria-hidden="true" /> New crew
         </PrimaryButton>}
-      </div>} />
+      </>} />
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[
@@ -74,9 +74,9 @@ export function CrewsView() {
             </div>
           </div>
           {canManage && <div className="flex shrink-0 items-center">
-            <IconAction icon={Pencil} label={'Edit ' + crew.name} hint="Edit crew" className="text-fg-3 hover:bg-surface-3 hover:text-fg"
+            <IconAction icon={Pencil} label={'Edit ' + crew.name} hint="Edit crew"
               iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12" onClick={() => setEditing(crew)} />
-            <IconAction icon={Trash2} label={'Remove ' + crew.name} hint="Remove crew" className="text-fg-3 hover:bg-danger-soft hover:text-danger"
+            <IconAction icon={Trash2} label={'Remove ' + crew.name} hint="Remove crew" danger
               onClick={() => setRemoving(crew)} />
           </div>}
         </div>
@@ -174,7 +174,7 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
             </div>
             <button type="button" aria-label={'Take ' + employee?.name + ' out of the crew'} title="Take out of the crew"
               onClick={() => setRows(list => list.filter((_, k) => k !== i))}
-              className="grid size-7 shrink-0 place-items-center rounded-md text-fg-3 hover:bg-danger-soft hover:text-danger"><X className="size-3.5" aria-hidden="true" /></button>
+              className={dangerIconButtonClass}><X className="size-3.5" aria-hidden="true" /></button>
           </li>;
         })}
       </ul> : <p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-sm text-fg-3">Add people from the list below.</p>}
@@ -206,10 +206,10 @@ function RemoveCrewDialog({ crew, onClose }: { crew: CrewSummary; onClose: () =>
   return <Modal open compact title="Remove crew" subtitle={crew.name} onClose={onClose}
     footer={<div className="flex justify-end gap-2">
       <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-      <PrimaryButton type="button" className="bg-danger hover:bg-danger/90" onClick={() => {
+      <DangerButton saves type="button" onClick={() => {
         const result = removeCrew(crew.id);
         if (result) setError(result.error); else onClose();
-      }}>Remove crew</PrimaryButton>
+      }}>Remove crew</DangerButton>
     </div>}>
     <p className="text-sm">{crew.members.map(member => member.employee.name).join(', ')} will no longer be in a crew. Their employee records stay as they are.</p>
     <p className="mt-2 text-sm text-fg-3">Batches already posted keep this crew’s name in their history.</p>

@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, AlertCircle, CheckCircle2, Clock, RotateCcw, FileText, Maximize2, Minimize2, Search } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { motion, useReducedMotion } from 'motion/react';
 import { GlassCard } from '@/components/liquid-glass/glass-card';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
-import { SecondaryButton } from '@/components/ui/Glass';
+import { iconButtonClass, SecondaryButton } from '@/components/ui/Glass';
+import { leaveDialog } from '@/components/ui/saved';
 
 /** Every panel of the ERP: the kit's glass card, in the light `glass-card` material of app/globals.css. */
 export function Card({ className, interactive = false, ...rest }: React.ComponentProps<typeof GlassCard> & { interactive?: boolean }) {
@@ -101,7 +102,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex max-w-full flex-wrap items-center gap-2 lg:justify-end">{actions}</div>
+        <div className="flex max-w-full flex-wrap items-center gap-2 lg:max-w-[65%] lg:shrink-0 lg:justify-end">{actions}</div>
       )}
     </header>
   );
@@ -265,21 +266,7 @@ export function EmptyState({
   );
 }
 
-export function Modal({
-  open,
-  onClose,
-  title,
-  subtitle,
-  children,
-  maxWidth = 'max-w-xl',
-  compact = false,
-  expandable = false,
-  headerActions,
-  bodyClassName,
-  splitBody = false,
-  footer,
-}: {
-  open: boolean;
+type ModalProps = {
   onClose: () => void;
   title: string;
   subtitle?: string;
@@ -291,12 +278,32 @@ export function Modal({
   bodyClassName?: string;
   splitBody?: boolean;
   footer?: React.ReactNode;
-}) {
+};
+
+/** The ERP's dialog. It is made anew each time it opens. */
+export function Modal({ open, ...rest }: ModalProps & { open: boolean }) {
+  return open ? <OpenModal {...rest} /> : null;
+}
+
+function OpenModal({
+  onClose,
+  title,
+  subtitle,
+  children,
+  maxWidth = 'max-w-xl',
+  compact = false,
+  expandable = false,
+  headerActions,
+  bodyClassName,
+  splitBody = false,
+  footer,
+}: ModalProps) {
+
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!open || !dialog) return;
+    if (!dialog) return;
     const opener = document.activeElement;
     dialog.showModal();
     const fields = dialog.querySelectorAll<HTMLElement>(
@@ -310,9 +317,32 @@ export function Modal({
         opener.focus({ preventScroll: true });
       }
     };
-  }, [open]);
+  }, []);
 
-  if (!open) return null;
+  // As it closes, a picture of the dialog leaves the screen; one closed by its save shows the check first.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const opened = Date.now();
+    let pressed: HTMLButtonElement | null = null;
+    const onClick = (event: MouseEvent) => {
+      const button = (event.target as Element).closest('button');
+      pressed = button?.hasAttribute('data-saves') ? button : null;
+      // A save closes its dialog within this click, unless it waits for a request and holds its button down meanwhile.
+      // A refused save has done neither by now, so closing the dialog later is a cancel.
+      setTimeout(() => { if (pressed && !pressed.disabled) pressed = null; });
+    };
+    const forget = () => { pressed = null; };
+    dialog.addEventListener('click', onClick, true);
+    dialog.addEventListener('cancel', forget, true);
+    return () => {
+      dialog.removeEventListener('click', onClick, true);
+      dialog.removeEventListener('cancel', forget, true);
+      if (!dialog.open || Date.now() - opened < 100) return;
+      leaveDialog(dialog, pressed);
+    };
+  }, []);
+
   return (
     <dialog
       ref={dialogRef}
@@ -346,16 +376,16 @@ export function Modal({
             {expandable && <button type="button" onClick={() => setExpanded(value => !value)}
               aria-label={expanded ? 'Restore dialog size' : 'Maximize dialog'}
               title={expanded ? 'Restore dialog size' : 'Maximize dialog'}
-              className="flex size-7 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
+              className={cn(iconButtonClass, 'size-7')}>
               {expanded ? <Minimize2 className="size-4" aria-hidden="true" /> : <Maximize2 className="size-4" aria-hidden="true" />}
             </button>}
             <button
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+              className={cn(iconButtonClass, 'size-7')}
             >
-              <X className="w-4 h-4" />
+              <X aria-hidden="true" />
             </button>
           </div>
         </div>

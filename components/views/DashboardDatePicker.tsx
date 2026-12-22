@@ -93,7 +93,7 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
   return <Modal open compact title={title} subtitle="Choose a year, a month, one day, or a from–to range on the calendar." onClose={onClose}
     footer={<div className="flex flex-wrap items-center justify-between gap-3">
       <div role="status" className="min-w-0">
-        <p className="text-xs text-fg-3 dark:text-fg-3">Selected</p>
+        <p className="text-xs text-fg-3">Selected</p>
         <p className="text-sm font-semibold">{dashboardRangeLabel(selection.range)}</p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-2">
@@ -103,7 +103,7 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
       </div>
     </div>}>
     <div className="space-y-4">
-      <div className="flex touch-pan-y items-center justify-between gap-3 "
+      <div className="flex touch-pan-y items-center justify-between gap-3"
         onTouchStart={event => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
         onTouchCancel={() => { touchStart.current = null; }}
         onTouchEnd={event => {
@@ -131,7 +131,7 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
           </GlassButtonGroup>
         </div>
         <DayCalendar key={month} month={month} label={monthLabel} selection={selection} onChange={chooseDay} />
-        <p className="text-xs text-fg-3 dark:text-fg-3">{selection.pickingEnd
+        <p className="text-xs text-fg-3">{selection.pickingEnd
           ? 'Apply for this day, or choose a second day to complete the range.'
           : 'Apply for the selected period, or choose a day to start a new range.'}</p>
       </> : <>
@@ -149,7 +149,7 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
               className={cn('min-h-10 px-2', selected && selectedButtonClass)} onClick={() => chooseMonth(value)}>{short}</SecondaryButton>;
           })}
         </div>
-        {selection.pickingEnd && <p className="text-xs text-fg-3 dark:text-fg-3">Choose a month for the end date, or apply for the selected day.</p>}
+        {selection.pickingEnd && <p className="text-xs text-fg-3">Choose a month for the end date, or apply for the selected day.</p>}
       </>}
     </div>
   </Modal>;
@@ -163,7 +163,7 @@ function DayCalendar({ month, label, selection, onChange }: { month: string; lab
   const days = Number(end.slice(-2));
 
   return <div role="group" aria-label={label + ' days'} ref={grid} className={cn('grid grid-cols-7 gap-1 text-center', styles.pickerEnter)}>
-    {weekdays.map(day => <span key={day} aria-hidden="true" className="pb-1 text-xs text-fg-3 dark:text-fg-3">{day}</span>)}
+    {weekdays.map(day => <span key={day} aria-hidden="true" className="pb-1 text-xs text-fg-3">{day}</span>)}
     {Array.from({ length: offset }, (_, index) => <span key={'empty-' + index} aria-hidden="true" />)}
     {Array.from({ length: days }, (_, index) => {
       const date = month + '-' + String(index + 1).padStart(2, '0');
@@ -178,8 +178,8 @@ function DayCalendar({ month, label, selection, onChange }: { month: string; lab
           grid.current?.querySelector<HTMLButtonElement>('[data-picker-day="' + shiftDate(date, step) + '"]')?.focus();
         }}
         className={cn('grid h-9 place-items-center rounded-md text-sm font-medium tabular-nums transition-colors',
-          boundary ? 'bg-inverse text-white dark:bg-white dark:text-fg'
-            : included ? 'bg-[#E9E9EB] hover:bg-[#DCDCDF] dark:bg-[#2D2D34] dark:hover:bg-[#393940]'
+          boundary ? 'bg-accent text-white'
+            : included ? 'bg-accent-soft hover:bg-accent-soft/70'
               : 'hover:bg-surface-3 dark:hover:bg-surface-3')}>{index + 1}</button>;
     })}
   </div>;

@@ -99,7 +99,7 @@ export function PurchasePrintPreview({ record, company, onClose, title, subtitle
     headerActions={<>
       {extraActions}
       <SecondaryButton type="button" onClick={sharePdf} disabled={sharing || !ready}
-        className="border-emerald-200 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950">
+        className="text-success [&_svg]:text-success">
         {sharing ? <Spinner label="Preparing PDF" /> : <MessageCircle className="size-4" aria-hidden="true" />} WhatsApp PDF
       </SecondaryButton>
       <PrimaryButton type="button" onClick={print} disabled={!ready}>

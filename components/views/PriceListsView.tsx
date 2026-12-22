@@ -6,7 +6,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Copy, Download, FileText, Pencil, Pl
 import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass } from '@/components/ui/Primitives';
 import { useGlassConfirm } from '@/components/ui/GlassConfirm';
 import { GlassActionButton, GlassTabs } from '@/components/liquid-glass';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton, iconButtonClass, dangerIconButtonClass } from '@/components/ui/Glass';
 import { DateField } from '@/components/ui/DateField';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
@@ -26,8 +26,6 @@ const formatDate = (value: string) => {
 };
 const savedAt = (value: string) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const rupees = (value: number) => 'Rs ' + value.toLocaleString('en-US');
-const iconBtn = 'grid size-8 shrink-0 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg disabled:pointer-events-none disabled:opacity-30';
-const dangerIconBtn = cn(iconBtn, 'hover:text-[var(--erp-danger)]');
 
 function move<T>(list: T[], index: number, step: -1 | 1) {
   const target = index + step;
@@ -148,7 +146,7 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
         <Printer className="size-4" aria-hidden="true" /> Print
       </PrimaryButton>
     </>}>
-    {lang === 'ur' && untranslated > 0 && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+    {lang === 'ur' && untranslated > 0 && <p className="mb-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
       {untranslated} {untranslated === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu yet and {untranslated === 1 ? 'prints' : 'print'} in English. Use Edit on the list to type the Urdu.
     </p>}
     {feedback && <p role="status" className="mb-3 text-sm text-fg-2">{feedback}</p>}
@@ -278,7 +276,7 @@ function PricesDialog({ section, commit, onClose }: { section: PriceListSection;
             <td className="py-1.5 pr-3"><span className="font-medium text-fg">{row.description || row.model}</span>{row.description && row.model && <span className="block text-xs text-fg-3">{row.model}</span>}</td>
             <td className="py-1.5 pr-3 text-fg-3">{row.size || '—'}</td>
             <td className="py-1.5"><input autoFocus={index === 0} aria-label={'Price of ' + (row.description || row.model) + ' ' + row.model} inputMode="numeric"
-              className={cn(inputClass, 'text-right tabular-nums', !prices[row.id] && 'border-amber-300 dark:border-amber-700')} value={prices[row.id]}
+              className={cn(inputClass, 'text-right tabular-nums', !prices[row.id] && 'border-warning/50')} value={prices[row.id]}
               onChange={event => setPrices({ ...prices, [row.id]: event.target.value.replace(/[^\d]/g, '').slice(0, 7) })} /></td>
           </tr>)}
         </tbody>
@@ -367,7 +365,7 @@ type Tab = 'overview' | 'products' | 'terms' | 'details';
 function Stat({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: 'warn' }) {
   return <Card className="p-4">
     <p className="text-xs font-medium text-fg-3">{label}</p>
-    <p className={cn('mt-1 text-[22px] font-semibold tracking-[-0.02em] tabular-nums', tone === 'warn' ? 'text-amber-700 dark:text-amber-400' : 'text-fg')}>{value}</p>
+    <p className={cn('mt-1 text-[22px] font-semibold tracking-[-0.02em] tabular-nums', tone === 'warn' ? 'text-warning' : 'text-fg')}>{value}</p>
     {detail && <p className="mt-0.5 text-xs text-fg-3">{detail}</p>}
   </Card>;
 }
@@ -430,7 +428,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
         </>}
         <PrimaryButton type="button" onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</PrimaryButton>
       </>} />
-    {message && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-[var(--erp-danger)] dark:border-red-900 dark:bg-red-950/40">{message}</p>}
+    {message && <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{message}</p>}
     <PageTabs label="Price list views" tabs={tabs} active={tab} onChange={id => setTab(id as Tab)} />
 
     {tab === 'overview' && <div className="space-y-5">
@@ -443,7 +441,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
       {missingUrdu(list) > 0 && <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-fg-2">
         {missingUrdu(list)} {missingUrdu(list) === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu typed yet, so the Urdu PDF prints {missingUrdu(list) === 1 ? 'it' : 'them'} in English.{canEdit && ' Use Edit on the Products and Terms tabs to add the Urdu.'}
       </p>}
-      {missing > 0 && canEdit && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      {missing > 0 && canEdit && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
         <span className="mr-auto">{missing} {missing === 1 ? 'product has' : 'products have'} no price yet. Use Update prices on each section to fill them in.</span>
         <SecondaryButton type="button" onClick={() => setTab('products')}>Go to products</SecondaryButton>
       </div>}
@@ -463,7 +461,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
                   <td className="px-5 py-2.5"><button type="button" className="text-left font-medium text-fg hover:underline" onClick={() => setTab('products')}>{section.title}</button></td>
                   <td className="px-4 py-2.5 text-fg-3">{section.subtitle || '—'}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{section.rows.length}</td>
-                  <td className={cn('px-4 py-2.5 text-right tabular-nums', sectionMissing ? 'text-amber-700 dark:text-amber-400' : 'text-fg-3')}>{sectionMissing || '—'}</td>
+                  <td className={cn('px-4 py-2.5 text-right tabular-nums', sectionMissing ? 'text-warning' : 'text-fg-3')}>{sectionMissing || '—'}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{sectionRange ? (sectionRange.low === sectionRange.high ? rupees(sectionRange.low) : rupees(sectionRange.low) + ' – ' + sectionRange.high.toLocaleString('en-US')) : '—'}</td>
                 </tr>;
               })}
@@ -491,10 +489,10 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
             {canEdit && <div className="flex flex-wrap items-center gap-1.5">
               <SecondaryButton type="button" onClick={() => setDialog({ kind: 'row', section })}><Plus className="size-4" aria-hidden="true" /> Add product</SecondaryButton>
               {section.rows.length > 0 && <SecondaryButton type="button" onClick={() => setDialog({ kind: 'prices', section })}>Update prices</SecondaryButton>}
-              <button type="button" className={iconBtn} aria-label={'Edit section ' + section.title} title="Edit section" onClick={() => setDialog({ kind: 'section', section })}><Pencil className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={iconBtn} aria-label={'Move ' + section.title + ' up'} disabled={index === 0} onClick={() => mapSections(sections => move(sections, index, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={iconBtn} aria-label={'Move ' + section.title + ' down'} disabled={index === list.sections.length - 1} onClick={() => mapSections(sections => move(sections, index, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={dangerIconBtn} aria-label={'Delete section ' + section.title} onClick={() => {
+              <button type="button" className={iconButtonClass} aria-label={'Edit section ' + section.title} title="Edit section" onClick={() => setDialog({ kind: 'section', section })}><Pencil className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={iconButtonClass} aria-label={'Move ' + section.title + ' up'} disabled={index === 0} onClick={() => mapSections(sections => move(sections, index, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={iconButtonClass} aria-label={'Move ' + section.title + ' down'} disabled={index === list.sections.length - 1} onClick={() => mapSections(sections => move(sections, index, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={dangerIconButtonClass} aria-label={'Delete section ' + section.title} onClick={() => {
                 ask({ title: 'Delete ' + section.title + '?', description: section.rows.length ? 'Its ' + section.rows.length + ' products go with it.' : undefined, action: 'Delete', onConfirm: () => {
                 mapSections(sections => sections.filter(entry => entry.id !== section.id));
                 } });
@@ -512,12 +510,12 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
                   <td className="px-3 py-2"><span className="text-fg">{row.description || (row.descriptionUr ? '' : '—')}</span><UrduText text={row.descriptionUr} className="text-left" /></td>
                   <td className="whitespace-nowrap px-3 py-2 font-medium">{row.model || '—'}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-fg-2">{row.size || '—'}</td>
-                  <td className={cn('whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums', row.price === null && 'font-normal text-amber-700 dark:text-amber-400')}>{row.price === null ? 'No price' : rupees(row.price)}</td>
+                  <td className={cn('whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums', row.price === null && 'font-normal text-warning')}>{row.price === null ? 'No price' : rupees(row.price)}</td>
                   {canEdit && <td className="py-1.5 pr-4"><div className="flex justify-end gap-0.5">
-                    <button type="button" className={iconBtn} aria-label={'Edit ' + (row.description || row.model) + ' ' + row.model} title="Edit" onClick={() => setDialog({ kind: 'row', section, row })}><Pencil className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className={iconBtn} aria-label={'Move row ' + (rowIndex + 1) + ' up'} disabled={rowIndex === 0} onClick={() => mapRows(section.id, list => move(list, rowIndex, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className={iconBtn} aria-label={'Move row ' + (rowIndex + 1) + ' down'} disabled={rowIndex === section.rows.length - 1} onClick={() => mapRows(section.id, list => move(list, rowIndex, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className={dangerIconBtn} aria-label={'Delete ' + (row.description || row.model) + ' ' + row.model} onClick={() => {
+                    <button type="button" className={iconButtonClass} aria-label={'Edit ' + (row.description || row.model) + ' ' + row.model} title="Edit" onClick={() => setDialog({ kind: 'row', section, row })}><Pencil className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={iconButtonClass} aria-label={'Move row ' + (rowIndex + 1) + ' up'} disabled={rowIndex === 0} onClick={() => mapRows(section.id, list => move(list, rowIndex, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={iconButtonClass} aria-label={'Move row ' + (rowIndex + 1) + ' down'} disabled={rowIndex === section.rows.length - 1} onClick={() => mapRows(section.id, list => move(list, rowIndex, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={dangerIconButtonClass} aria-label={'Delete ' + (row.description || row.model) + ' ' + row.model} onClick={() => {
                       ask({ title: 'Delete ' + [row.description, row.model].filter(Boolean).join(' ') + '?', description: 'It is removed from this list only.', action: 'Delete', onConfirm: () => {
                       mapRows(section.id, list => list.filter(entry => entry.id !== row.id));
                       } });
@@ -553,17 +551,17 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
           {list.terms.map((term, index) => {
             const urdu = Boolean(term.textUr);
             return <li key={term.id} className="flex items-start gap-3 px-5 py-3">
-              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-xs font-semibold tabular-nums text-red-700 dark:bg-red-950/50 dark:text-red-300">{index + 1}</span>
+              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-danger-soft text-xs font-semibold tabular-nums text-danger">{index + 1}</span>
               <div className="min-w-0 flex-1 text-[13px]">
                 {term.text && <p className="text-fg">{term.text}</p>}
                 <UrduText text={term.textUr} className="text-[14px] leading-8 text-fg-2" />
-                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu yet, so the Urdu PDF prints it in English. Use Edit to add the Urdu.</p>}
+                {!urdu && <p className="mt-0.5 text-xs text-warning">No Urdu yet, so the Urdu PDF prints it in English. Use Edit to add the Urdu.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">
-                <button type="button" className={iconBtn} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
-                <button type="button" className={iconBtn} aria-label={'Move term ' + (index + 1) + ' up'} disabled={index === 0} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, -1) }))}><ChevronUp className="size-4" aria-hidden="true" /></button>
-                <button type="button" className={iconBtn} aria-label={'Move term ' + (index + 1) + ' down'} disabled={index === list.terms.length - 1} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, 1) }))}><ChevronDown className="size-4" aria-hidden="true" /></button>
-                <button type="button" className={dangerIconBtn} aria-label={'Delete term ' + (index + 1)} onClick={() => {
+                <button type="button" className={iconButtonClass} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={iconButtonClass} aria-label={'Move term ' + (index + 1) + ' up'} disabled={index === 0} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, -1) }))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={iconButtonClass} aria-label={'Move term ' + (index + 1) + ' down'} disabled={index === list.terms.length - 1} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, 1) }))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={dangerIconButtonClass} aria-label={'Delete term ' + (index + 1)} onClick={() => {
                   ask({ title: 'Delete term ' + (index + 1) + '?', action: 'Delete', onConfirm: () => {
                   quick(input => ({ ...input, terms: input.terms.filter(entry => entry.id !== term.id) }));
                   } });
@@ -647,7 +645,7 @@ export function PriceListsView() {
                 </span>
                 <span className="mt-0.5 block text-xs text-fg-3">
                   From {formatDate(list.effectiveDate)} · {list.sections.length} sections · {priceListRows(list)} products
-                  {missing > 0 && <span className="text-amber-700 dark:text-amber-400"> · {missing} without a price</span>}
+                  {missing > 0 && <span className="text-warning"> · {missing} without a price</span>}
                 </span>
               </button>
               <div className="mt-2.5 flex gap-1.5">
@@ -671,7 +669,7 @@ export function PriceListsView() {
                   <span className="block text-xs text-fg-3">{list.dateLabel}</span></td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDate(list.effectiveDate)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{list.sections.length}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{priceListRows(list)}{missing > 0 && <span className="block text-xs text-amber-700 dark:text-amber-400">{missing} without a price</span>}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{priceListRows(list)}{missing > 0 && <span className="block text-xs text-warning">{missing} without a price</span>}</td>
                 <td className="px-4 py-3 text-fg-3">{savedAt(list.updatedAt)}</td>
                 <td className="px-5 py-3"><div className="flex justify-end gap-1.5">
                   <SecondaryButton type="button" onClick={event => { event.stopPropagation(); setPreview(list); }}><FileText className="size-4" aria-hidden="true" /> PDF</SecondaryButton>

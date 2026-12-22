@@ -1,5 +1,6 @@
 'use client';
 
+import { useSaved } from '@/components/ui/saved';
 import React, { useState } from 'react';
 import { CheckCircle2, Lock, RotateCcw } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
@@ -32,6 +33,7 @@ export function SettingsView() {
   const [plantAddress, setPlantAddress] = useState(details.address);
   const [copperTol, setCopperTol] = useState(details.copperTolerance);
   const [closeError, setCloseError] = useState('');
+  const [saved, showSaved] = useSaved();
   const [resetOpen, setResetOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [ledgerError, setLedgerError] = useState('');
@@ -91,7 +93,7 @@ export function SettingsView() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Role</th>
                   <th className="py-3 px-4 font-medium">Thursday Payroll Totals</th>
@@ -193,13 +195,15 @@ export function SettingsView() {
       {role === 'owner_admin' && <Card className="p-5"><form className="space-y-3 max-w-lg" onSubmit={event => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
-        setCloseError(closeAccountingThrough(String(values.get('date')), String(values.get('reason'))) ?? '');
+        const failure = closeAccountingThrough(String(values.get('date')), String(values.get('reason')));
+        setCloseError(failure ?? '');
+        if (!failure) showSaved();
       }}>
         <div className="space-y-2"><span id="close-through" className="block">Close through</span>
           <GlassDateReel mode="date" intro={false} name="date" aria-labelledby="close-through" locale="en-GB" required
             defaultValue={shiftDate(factoryDate().slice(0, 8) + '01', -1)} max={shiftDate(factoryDate(), -1)} /></div>
         <label className="block">Reason <textarea name="reason" className={inputClass} required /></label>
-        <PrimaryButton type="submit">Close accounting</PrimaryButton>
+        <PrimaryButton type="submit" saved={saved}>Close accounting</PrimaryButton>
         {closeError && <p role="alert">{closeError}</p>}
       </form></Card>}
       {(data.accountingCloses ?? []).map(entry => <Card key={entry.at} className="p-4"><strong>{entry.date}</strong> · {entry.reason}</Card>)}
@@ -246,7 +250,7 @@ export function SettingsView() {
 
       <Card className="p-6 max-w-2xl space-y-4">
         <div>
-          <label htmlFor="fs-name" className="block text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">
+          <label htmlFor="fs-name" className="block text-xs font-medium text-fg-2  mb-1">
             Factory Legal Name
           </label>
           <input
@@ -260,7 +264,7 @@ export function SettingsView() {
           />
         </div>
         <div>
-          <label htmlFor="fs-addr" className="block text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">
+          <label htmlFor="fs-addr" className="block text-xs font-medium text-fg-2  mb-1">
             Plant Address
           </label>
           <input
@@ -275,19 +279,19 @@ export function SettingsView() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div>
-            <div className="text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">Base Currency</div>
+            <div className="text-xs font-medium text-fg-2  mb-1">Base Currency</div>
             <div className="px-3 py-2 rounded-xl bg-surface-3 dark:bg-surface-2 font-mono text-xs font-semibold">
               PKR (Pakistani Rupee)
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">Default Theka Cycle</div>
+            <div className="text-xs font-medium text-fg-2  mb-1">Default Theka Cycle</div>
             <div className="px-3 py-2 rounded-xl bg-surface-3 dark:bg-surface-2 text-xs font-semibold">
               Thu – Wed (Pay Thu)
             </div>
           </div>
           <div>
-            <label htmlFor="fs-tol" className="block text-xs font-medium text-fg-2 dark:text-fg-3 mb-1">
+            <label htmlFor="fs-tol" className="block text-xs font-medium text-fg-2  mb-1">
               Copper Tolerance (%)
             </label>
             <input
@@ -304,11 +308,10 @@ export function SettingsView() {
         </div>
         <div className="flex items-center justify-between pt-2">
           <span />
-          <GlassActionButton material="tinted" className="glass-button bg-accent text-white" disabled={!plantName.trim()} resetAfter={2000}
-            successLabel={sharedLedger ? 'Saved' : 'Saved on this browser'}
-            onAction={() => saveFactoryDetails({ name: plantName.trim(), address: plantAddress.trim(), copperTolerance: copperTol })}>
-            Save factory details
-          </GlassActionButton>
+          <PrimaryButton type="button" saved={saved} disabled={!plantName.trim()} onClick={() => {
+            saveFactoryDetails({ name: plantName.trim(), address: plantAddress.trim(), copperTolerance: copperTol });
+            showSaved();
+          }}>Save factory details</PrimaryButton>
         </div>
       </Card>
       <ConfirmLedger open={clearOpen} onOpenChange={setClearOpen} title="Start with an empty ledger?" cancel="Cancel" error={ledgerError}

@@ -44,7 +44,7 @@ import {
   StatusLabel,
   inputClass,
 } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { PrimaryButton, SecondaryButton, dangerIconButtonClass } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 import { PeriodButton, PeriodNote, inPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Select } from '@/components/ui/Select';
@@ -85,7 +85,7 @@ function ScrapEditor({ items, entries, onChange }: {
         <label className="space-y-1"><span className="block">Quantity ({label})</span>
           <QuantityInput className={inputClass} min={String(quantityStep(item?.baseUnit ?? 'pcs'))} step={String(quantityStep(item?.baseUnit ?? 'pcs'))}
             value={entry.quantity} onQuantityChange={quantity => onChange(entries.map((line, i) => i === index ? { ...line, quantity } : line))} /></label>
-        <button type="button" aria-label={`Remove scrap line ${index + 1}`} className="grid size-9 place-items-center rounded-lg text-[var(--erp-danger)] hover:bg-[var(--erp-danger-soft)]"
+        <button type="button" aria-label={`Remove scrap line ${index + 1}`} className={dangerIconButtonClass}
           onClick={() => onChange(entries.filter((_, i) => i !== index))}><Trash2 className="size-4" aria-hidden="true" /></button>
       </div>;
     })}
@@ -253,9 +253,9 @@ function ProductionBatchForm({ stage, editing, onClose }: {
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)]">{error}</p>}
       <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-      <SecondaryButton type="button" disabled={!canSave} onClick={() => submit('draft')}>Save draft</SecondaryButton>
-      <SecondaryButton type="button" disabled={!canSave} onClick={() => submit('pending_approval')}>Submit for approval</SecondaryButton>
-      {perms.canApproveProduction && <PrimaryButton type="button" disabled={!canSave} onClick={() => submit('posted')}>Post production</PrimaryButton>}
+      <SecondaryButton type="button" saves disabled={!canSave} onClick={() => submit('draft')}>Save draft</SecondaryButton>
+      <SecondaryButton type="button" saves disabled={!canSave} onClick={() => submit('pending_approval')}>Submit for approval</SecondaryButton>
+      {perms.canApproveProduction && <PrimaryButton type="button" saves disabled={!canSave} onClick={() => submit('posted')}>Post production</PrimaryButton>}
     </div>}>
     <div className="space-y-4">
       <EntrySection title="Product and crew">
@@ -398,7 +398,6 @@ function ProductionRegister() {
   function editAction(run: ProductionRun) {
     if (!canEditProduction(run) && role === 'dispatch_clerk') return null;
     return <IconAction icon={Pencil} label={`Edit batch ${run.batchNumber}`} hint="Edit batch"
-      className="text-fg-3 hover:bg-surface-3 hover:text-fg"
       iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
       onClick={() => openBatchEditor(run)} />;
   }
@@ -453,7 +452,7 @@ function ProductionRegister() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Batch</th>
                   <th className="py-3 px-4 font-medium">Stage &amp; Crew</th>
@@ -592,7 +591,7 @@ function ProductionRegister() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-4 font-medium">Batch #</th>
                   <th className="min-w-[170px] py-3 px-4 font-medium">{stage ? 'Output' : 'Stage & Output'}</th>

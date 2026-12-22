@@ -214,7 +214,7 @@ export function CatalogView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                     <tr>
                       <th className="py-2.5 px-5 font-medium">Date</th>
                       <th className="py-2.5 px-4 font-medium">Source Doc</th>
@@ -248,7 +248,7 @@ export function CatalogView() {
                         <td className="py-3 px-4 text-right tabular-nums text-xs whitespace-nowrap">
                           {perms.canViewUnitCosts ? formatPKR(mv.unitCost) : '—'}
                         </td>
-                        <td className="py-3 px-5 text-xs text-fg-2 dark:text-fg-3">
+                        <td className="py-3 px-5 text-xs text-fg-2">
                           {mv.notes}
                         </td>
                       </tr>
@@ -272,7 +272,7 @@ export function CatalogView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                     <tr>
                       <th className="py-2.5 px-5 font-medium">Recipe code</th>
                       <th className="py-2.5 px-4 font-medium">Parent Product</th>
@@ -371,7 +371,7 @@ export function CatalogView() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">SKU</th>
                   <th className="py-3 px-4 font-medium">Item Name &amp; Role</th>
@@ -409,10 +409,10 @@ export function CatalogView() {
                         </button>
                         <div className="text-[11px] text-fg-4">{ITEM_KINDS[itemKind(item)].label}</div>
                       </td>
-                      <td className="py-3 px-4 text-xs text-fg-2 dark:text-fg-3">
+                      <td className="py-3 px-4 text-xs text-fg-2">
                         {item.category}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs text-fg-2 dark:text-fg-3">
+                      <td className="py-3 px-3 font-mono text-xs text-fg-2">
                         {item.baseUnit}
                       </td>
                       <td className="py-3 px-4 text-right tabular-nums text-xs">

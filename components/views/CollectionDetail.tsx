@@ -20,8 +20,8 @@ const showDate = (date: string) => dateFormat.format(new Date(date + 'T00:00:00Z
 
 const statusTone: Record<CollectionRow['status'], string> = {
   overdue: 'border-danger/30 bg-danger-soft text-danger',
-  due_today: 'border-amber-300/60 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  due_soon: 'border-amber-300/60 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  due_today: 'border-warning/30 bg-warning-soft text-warning',
+  due_soon: 'border-warning/30 bg-warning-soft text-warning',
   upcoming: 'border-line bg-surface-2 text-fg-2',
 };
 
@@ -181,7 +181,7 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
         </div>
         {copyButton('number', 'Copy number')}
       </div>
-      <p id="whatsapp-number-hint" className={cn('mt-1 text-xs', landline || !digits ? 'text-amber-700 dark:text-amber-300' : 'text-fg-3')}>
+      <p id="whatsapp-number-hint" className={cn('mt-1 text-xs', landline || !digits ? 'text-warning' : 'text-fg-3')}>
         {!number.trim() ? 'No number saved for this customer. Type one, or send and choose the contact in WhatsApp.'
           : !digits ? 'This does not look like a phone number. Check it, or send and choose the contact in WhatsApp.'
           : landline ? 'This looks like a landline. WhatsApp needs the customer’s mobile number.'

@@ -50,8 +50,7 @@ export function PayAgreementsView({ wagesOnly = false }: { wagesOnly?: boolean }
             <td className="px-5 py-3">{SCHEDULE_LABELS[employee.paymentSchedule]}</td>
             <td className="whitespace-nowrap px-5 py-3 tabular-nums">{maskSensitiveValue(formatPayRate(employee.baseRate), canManage)}</td>
             {canManage && <td className="px-5 py-3"><div className="flex justify-end">
-              <IconAction icon={Pencil} label={`Edit pay agreement for ${employee.name}`} hint="Edit pay agreement"
-                className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setEmployeeId(employee.id)} />
+              <IconAction icon={Pencil} label={`Edit pay agreement for ${employee.name}`} hint="Edit pay agreement" onClick={() => setEmployeeId(employee.id)} />
             </div></td>}
           </tr>)}
           {!entries.length && <tr><td colSpan={canManage ? 6 : 5} className="p-6 text-center text-[var(--erp-chart-caption)]">No matching employees.</td></tr>}
@@ -90,7 +89,7 @@ function PayAgreementDialog({ employee, onClose }: { employee: Employee; onClose
   return <PayrollConfigDialog formId={id} title="Edit pay agreement" subtitle={employee.name + ' · ' + employee.department}
     saveLabel="Save pay agreement" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Agreement preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
+      <div className="rounded-xl border border-line bg-surface p-4">
         <p className="text-xs text-[var(--erp-chart-caption)]">Base rate</p>
         <p className="mt-1 break-words text-2xl font-semibold tabular-nums">{validRate ? formatPayRate(proposedRate) : '—'}</p>
         <p className="text-sm text-[var(--erp-chart-caption)]">{earningBasis[method]}</p>

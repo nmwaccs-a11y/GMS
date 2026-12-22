@@ -54,7 +54,7 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
       <h3 className="sr-only">{sales ? 'Sales overview' : 'Production overview'}</h3>
       <p className="text-xs text-fg-3">{sales ? 'Net sales' : 'Accepted output'}</p>
       <p className="mt-1 break-words text-[22px] font-semibold leading-7 tracking-[-0.02em] tabular-nums">{sales ? formatPKR(total, true) : formatQty(total, 'units')}</p>
-      {change !== undefined && <p className="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-fg-3 dark:text-fg-3">
+      {change !== undefined && <p className="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-fg-3">
         <span className={cn('inline-flex items-center gap-0.5 font-semibold tabular-nums',
           change > 0 && 'text-[var(--erp-success)]', change < 0 && 'text-[var(--erp-danger)]')}>
           {change > 0 ? <ArrowUpRight className="size-3" aria-hidden="true" /> : change < 0 ? <ArrowDownRight className="size-3" aria-hidden="true" /> : null}
@@ -64,7 +64,7 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
       </p>}
     </div>
     <figure aria-label={sales ? 'Weekly net sales' : 'Weekly accepted output'}>
-      <figcaption className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-xs text-fg-3 dark:text-fg-3">
+      <figcaption className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-xs text-fg-3">
         <span>Weekly totals · week starting</span>
         <span className="font-semibold tabular-nums text-fg-2">
           {selectedWeek && weekAmount(selectedWeek.value)}
@@ -95,7 +95,7 @@ function ActivityOverview({ days, metric, previous }: { days: ActivityDay[]; met
     <dl className="mt-2 space-y-2 border-t border-line pt-3 text-xs">
       {metrics.map(({ label, value }) => (
         <div key={label} className="flex justify-between gap-2">
-          <dt className="text-fg-3 dark:text-fg-3">{label}</dt>
+          <dt className="text-fg-3">{label}</dt>
           <dd className="text-right font-semibold tabular-nums">{value}</dd>
         </div>
       ))}
@@ -223,21 +223,21 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
       </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 dark:border-line">
-        <span className="inline-flex items-center gap-1.5 text-xs text-fg-3 dark:text-fg-3" aria-label="Activity scale from none to high">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        <span className="inline-flex items-center gap-1.5 text-xs text-fg-3" aria-label="Activity scale from none to high">
           Less {[0, 1, 2, 3, 4].map(level => <span key={level} data-level={level} aria-hidden="true" className={cn(styles.legendDot, 'size-2.5 rounded-xs')} />)} More
         </span>
         {metric === 'sales' ? (
           <button type="button" onClick={onOpenSales} className="inline-flex items-center gap-1 rounded text-[13px] font-medium text-accent-ink hover:underline">
             View invoices <ArrowRight className="size-3.5" aria-hidden="true" />
           </button>
-        ) : <span className="text-xs text-fg-3 dark:text-fg-3">Accepted sub-assemblies and products</span>}
+        ) : <span className="text-xs text-fg-3">Accepted sub-assemblies and products</span>}
       </div>
       {pageCount > 1 && <div className="mt-3 flex items-center justify-between gap-2">
         <SecondaryButton type="button" aria-label="Previous months" disabled={pageIndex === 0} onClick={() => movePage(-1)}>
           <ChevronLeft className="size-4" aria-hidden="true" />
         </SecondaryButton>
-        <span role="status" className="text-center text-xs text-fg-3 dark:text-fg-3">
+        <span role="status" className="text-center text-xs text-fg-3">
           Months {pageIndex * 3 + 1}–{pageIndex * 3 + shownMonths.length} of {months.length}
         </span>
         <SecondaryButton type="button" aria-label="Next months" disabled={pageIndex + 1 === pageCount} onClick={() => movePage(1)}>
@@ -246,7 +246,7 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
       </div>}
 
       {preview && (
-        <div key={preview.day.date} role="tooltip" id={tooltipId} className={cn(styles.activityTooltip, 'pointer-events-none fixed z-[60] rounded-lg border border-line-strong bg-inverse px-3 py-2 text-xs text-white shadow-lg dark:border-line-strong', preview.above && '-translate-y-full')}
+        <div key={preview.day.date} role="tooltip" id={tooltipId} className={cn(styles.activityTooltip, 'pointer-events-none fixed z-[60] rounded-lg border border-line-strong bg-inverse px-3 py-2 text-xs text-white shadow-lg-strong', preview.above && '-translate-y-full')}
           style={{ left: preview.left, top: preview.top, width: preview.width }}>
           <div className="font-semibold">{preview.day.label}</div>
           {canSeeSales && <div className="mt-1 tabular-nums">{formatPKR(preview.day.sales)} net sales · {preview.day.invoices} {preview.day.invoices === 1 ? 'invoice' : 'invoices'}</div>}

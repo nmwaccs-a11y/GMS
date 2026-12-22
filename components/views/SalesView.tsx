@@ -80,7 +80,7 @@ export function SalesView() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Dispatch number</th>
                   <th className="py-3 px-4 font-medium">Customer and invoice</th>
@@ -107,7 +107,7 @@ export function SalesView() {
                         <div className="text-[11px] font-mono text-[var(--accent-ink)]">
                           {dsp.invoiceNumber} · {dealer?.city}
                         </div>
-                        {dsp.driverName && <div className="text-xs text-fg-2 dark:text-fg-3">Driver: {dsp.driverName}</div>}
+                        {dsp.driverName && <div className="text-xs text-fg-2">Driver: {dsp.driverName}</div>}
                       </td>
                       <td className="py-3 px-3 text-right tabular-nums font-semibold text-xs">
                         {invoice?.lines.reduce((sum, line) => sum + line.qty, 0) ?? '—'}

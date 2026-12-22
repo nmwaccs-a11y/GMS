@@ -1,5 +1,6 @@
 'use client';
 
+import { useSaved } from '@/components/ui/saved';
 import { EditRegisterButton } from './EditRegisterButton';
 
 import { useState, type FormEvent } from 'react';
@@ -18,7 +19,7 @@ import { purchaseMoney } from '@/lib/print-purchase';
 import { cn } from '@/lib/utils';
 import { ProcurementDate } from './ProcurementControls';
 
-const muted = 'text-sm text-fg-3 dark:text-fg-3';
+const muted = 'text-sm text-fg-3 ';
 const increase = 'text-[var(--erp-success)]';
 const decrease = 'text-[var(--erp-danger)]';
 const historyPageSize = 8;
@@ -61,6 +62,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
     else if ((direction === 'out' || direction === 'hold') && amount > availableStock(item)) quantityError = 'The quantity exceeds available stock.';
     else if (direction === 'release' && amount > (item.heldQty ?? 0)) quantityError = 'The quantity exceeds stock on quality hold.';
   }
+  const [saved, showSaved] = useSaved();
   const hasPreview = item && validQuantity && !quantityError;
   const query = search.trim().toLowerCase();
   const history = data.stockMovements.filter(move => ['scrap_adjustment', 'quality_hold', 'quality_release'].includes(move.sourceType));
@@ -82,6 +84,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
       return;
     }
     setError('');
+    showSaved();
     setPostedRef(result.reference);
     setQuantity('');
     setOpeningRate('');
@@ -127,7 +130,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                   <input type="radio" name="direction" value={value} checked={direction === value} onChange={() => { setDirection(value); setPostAsOpening(false); }} className="mt-0.5 shrink-0 accent-[var(--accent-ink)]" />
                   <span className="min-w-0">
                     <span className={cn('flex items-center gap-1 font-semibold', tone)}><Icon className="size-4 shrink-0" aria-hidden="true" />{label}</span>
-                    <span className="mt-0.5 block text-xs text-fg-3 dark:text-fg-3">{hint}</span>
+                    <span className="mt-0.5 block text-xs text-fg-3">{hint}</span>
                   </span>
                 </label>
               ))}
@@ -162,7 +165,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
               <span className={muted}>Available after adjustment</span>
               <strong className="block tabular-nums">{hasPreview ? formatQty(availableStock(item) + (direction === 'in' || direction === 'release' ? amount : -amount), item.baseUnit) : '—'}</strong>
             </div>
-            <PrimaryButton type="submit" disabled={!hasPreview || !reason.trim()}>Post adjustment</PrimaryButton>
+            <PrimaryButton type="submit" saved={saved} disabled={!hasPreview || !reason.trim()}>Post adjustment</PrimaryButton>
           </div>
           {error && <p role="alert" className={cn('text-sm', decrease)}>{error}</p>}
           {postedRef && <p role="status" className={cn('text-sm font-medium', increase)}>Posted {postedRef}.</p>}
@@ -197,7 +200,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                   <GlassAccordionTrigger className="font-normal!"><span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-left">
                     <span className="min-w-0">
                       <span className="block wrap-break-word text-sm font-semibold">{adjustedItem?.name ?? move.itemId}</span>
-                      <span className="mt-1 flex flex-wrap gap-x-2 text-xs text-fg-3 dark:text-fg-3">
+                      <span className="mt-1 flex flex-wrap gap-x-2 text-xs text-fg-3">
                         <span className="font-medium">{move.sourceRef}</span>
                         {adjustedItem && <span>{adjustedItem.sku}</span>}
                         <time dateTime={move.date}>{dateFormat.format(new Date(move.date))}</time>
@@ -210,7 +213,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                           <span className="sr-only">{added ? 'Increase' : 'Reduction'} </span>
                           {added ? '+' : '−'}{formatQty(move.quantity, move.unit)}
                         </span>
-                        {canViewCost && <span className="mt-1 block text-fg-3 dark:text-fg-3">{purchaseMoney(move.totalValue)}</span>}
+                        {canViewCost && <span className="mt-1 block text-fg-3">{purchaseMoney(move.totalValue)}</span>}
                       </span>
                     </span>
                   </span></GlassAccordionTrigger>

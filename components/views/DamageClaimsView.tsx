@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Card, EmptyState, EntrySection, FieldError, Modal, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { GlassCheckbox, PrimaryButton, SecondaryButton, DangerButton, dangerIconButtonClass } from '@/components/ui/Glass';
 import { DateField } from '@/components/ui/DateField';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { AlertTriangle, Boxes, Check, Fan, Plus, Printer, RotateCcw, Search, Settings, Trash2, Truck, Wrench } from '@/components/ui/icons';
@@ -372,7 +372,7 @@ function SettleDialog({ claim, onClose }: { claim: DamageClaim; onClose: () => v
                 {billing && <td className="px-2 py-2 pt-3.5 text-right font-medium tabular-nums">{money(bill)}</td>}
                 <td className="py-2 pr-2">
                   <button type="button" aria-label={'Remove part ' + (index + 1)} onClick={() => setRows(rows.filter(entry => entry.key !== row.key))}
-                    className="grid size-9 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg"><Trash2 className="size-4" aria-hidden="true" /></button>
+                    className={dangerIconButtonClass}><Trash2 className="size-4" aria-hidden="true" /></button>
                 </td>
               </tr>)}
             </tbody>
@@ -521,10 +521,10 @@ function DetailDialog({ claim, onClose, onAction }: { claim: DamageClaim; onClos
         <input id="damage-cancel" className={inputClass} maxLength={200} value={reason} onChange={event => setReason(event.target.value)} />
         <div className="flex justify-end gap-2">
           <SecondaryButton type="button" onClick={() => setCancelling(false)}>Keep claim</SecondaryButton>
-          <PrimaryButton type="button" onClick={() => {
+          <DangerButton saves type="button" onClick={() => {
             const result = cancelDamage({ claimId: claim.id, reason });
             if ('error' in result) setError(result.error); else onClose();
-          }}>Cancel claim</PrimaryButton>
+          }}>Cancel claim</DangerButton>
         </div>
       </div>}
     </div>
@@ -582,7 +582,7 @@ export function DamageClaimsView() {
     <PageHeader title="Damage claims" subtitle="Damaged fans, motors and parts from customers: inspect, decide the fault, repair with parts from the recipe, and bill the customer when the damage is theirs."
       actions={<PrimaryButton type="button" onClick={() => setReceiving(true)}><Plus className="size-4" aria-hidden="true" />Receive damaged goods</PrimaryButton>} />
 
-    {unclaimed.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--erp-warning,#d97706)]/40 bg-warning-soft/50 px-4 py-3">
+    {unclaimed.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--erp-warning)]/40 bg-warning-soft/50 px-4 py-3">
       <AlertTriangle className="size-5 shrink-0 text-warning" aria-hidden="true" />
       <p className="min-w-0 flex-1 text-sm">
         <span className="font-medium">{plural(unclaimed.length, 'sales return')} held for inspection {unclaimed.length === 1 ? 'has' : 'have'} no damage claim.</span>

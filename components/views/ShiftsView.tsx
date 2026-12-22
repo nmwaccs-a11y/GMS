@@ -27,8 +27,7 @@ export function ShiftsView() {
         return <Card key={shift.id} className="space-y-3 p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">{shift.name}</h2>
-            {canManage && <IconAction icon={Pencil} label={`Edit ${shift.name}`} hint="Edit shift"
-              className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setForm({ shift })} />}
+            {canManage && <IconAction icon={Pencil} label={`Edit ${shift.name}`} hint="Edit shift" onClick={() => setForm({ shift })} />}
           </div>
           <p className="flex items-center gap-2 text-sm font-medium"><Clock3 className="size-4" aria-hidden="true" />{shiftHoursLabel(shift)}</p>
           <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--erp-card-border)] pt-3 text-sm text-[var(--erp-chart-caption)]">
@@ -79,7 +78,7 @@ function ShiftDialog({ shift, onClose }: { shift?: WorkShift; onClose: () => voi
     subtitle={shift ? shift.name : 'Set the scheduled hours employees can be assigned.'}
     saveLabel="Save shift" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Schedule preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
+      <div className="rounded-xl border border-line bg-surface p-4">
         <p className="break-words text-base font-semibold">{name.trim() || 'New shift'}</p>
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <div><p className="text-xs text-[var(--erp-chart-caption)]">Starts</p>

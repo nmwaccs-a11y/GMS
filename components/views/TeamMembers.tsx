@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Pencil, Plus, Trash2 } from '@/components/ui/icons';
 import { Card, EmptyState, FieldError, Modal, StatusLabel, inputClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { GlassCheckbox, PrimaryButton, SecondaryButton, DangerButton, iconButtonClass, dangerIconButtonClass } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useAuth } from '@/lib/auth';
 import { callStaffApi, supabase } from '@/lib/supabase-browser';
@@ -114,10 +114,10 @@ export function TeamMembers() {
                         <td className="px-4 py-3">{member.active ? <StatusLabel status="active" /> : <StatusLabel status="inactive" label="Turned off" />}</td>
                         <td className="whitespace-nowrap px-5 py-2 text-right">
                           <button type="button" aria-label={`Edit ${member.full_name}`} title="Edit"
-                            className="inline-grid size-8 place-items-center rounded-lg text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+                            className={iconButtonClass}
                             onClick={() => { setNotice(''); setEditing(member); }}><Pencil className="size-4" aria-hidden="true" /></button>
                           {!isMe && <button type="button" aria-label={`Remove ${member.full_name}`} title="Remove"
-                            className="inline-grid size-8 place-items-center rounded-lg text-fg-3 transition-colors hover:bg-danger-soft hover:text-danger"
+                            className={dangerIconButtonClass}
                             onClick={() => { setNotice(''); setRemoving(member); }}><Trash2 className="size-4" aria-hidden="true" /></button>}
                         </td>
                       </tr>
@@ -249,7 +249,7 @@ function RemoveMemberDialog({ member, onClose, onDone }: { member: Member; onClo
     <Modal open onClose={onClose} title={`Remove ${member.full_name}?`} subtitle="Their login is deleted. To only block them for now, edit them and turn off Can sign in."
       footer={<div className="flex justify-end gap-2">
         <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-        <PrimaryButton type="button" className="bg-danger enabled:hover:bg-danger" disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></PrimaryButton>
+        <DangerButton saves type="button" disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></DangerButton>
       </div>}>
       <p className="text-[13px] text-fg-2">{member.email} · {roleLabel(member.role)}</p>
       <FieldError message={error} />
