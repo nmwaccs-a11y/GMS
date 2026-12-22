@@ -3,10 +3,12 @@
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LucideIcon } from '@/components/ui/icons';
+import { dangerIconButtonClass, iconButtonClass } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 
-export function IconAction({ icon: Icon, label, hint, className, iconClassName, onClick }: {
-  icon: LucideIcon; label: string; hint: string; className?: string; iconClassName?: string; onClick: () => void;
+/** An icon button with a tooltip. Row actions share one quiet colour; only one that removes something turns red. */
+export function IconAction({ icon: Icon, label, hint, danger, className, onClick }: {
+  icon: LucideIcon; label: string; hint: string; danger?: boolean; className?: string; onClick: () => void;
 }) {
   const tooltipId = useId();
   const [position, setPosition] = useState<{ left: number; top: number; width: number; above: boolean } | null>(null);
@@ -42,8 +44,8 @@ export function IconAction({ icon: Icon, label, hint, className, iconClassName, 
       onBlur={() => setPosition(null)}
       onKeyDown={event => { if (event.key === 'Escape') setPosition(null); }}
       onClick={() => { setPosition(null); onClick(); }}
-      className={cn('group grid size-8 shrink-0 cursor-pointer place-items-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-focus)]', className)}>
-      <Icon className={cn("size-4", iconClassName)} aria-hidden="true" />
+      className={cn(danger ? dangerIconButtonClass : iconButtonClass, 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-focus)]', className)}>
+      <Icon className="size-4" aria-hidden="true" />
     </button>
     {position && createPortal(
       <div className={cn('pointer-events-none fixed z-[60] flex justify-center', position.above && '-translate-y-full')}

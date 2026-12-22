@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Banknote, Check, Copy, Phone, Printer, Send, TriangleAlert, WhatsApp } from '@/components/ui/icons';
-import { Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal, inputClass } from '@/components/ui/Primitives';
+import { PrimaryLink, SecondaryButton } from '@/components/ui/Glass';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
 import { useErp } from '@/lib/erp-store';
@@ -19,8 +20,8 @@ const showDate = (date: string) => dateFormat.format(new Date(date + 'T00:00:00Z
 
 const statusTone: Record<CollectionRow['status'], string> = {
   overdue: 'border-danger/30 bg-danger-soft text-danger',
-  due_today: 'border-amber-300/60 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  due_soon: 'border-amber-300/60 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  due_today: 'border-warning/30 bg-warning-soft text-warning',
+  due_soon: 'border-warning/30 bg-warning-soft text-warning',
   upcoming: 'border-line bg-surface-2 text-fg-2',
 };
 
@@ -58,12 +59,12 @@ export function CollectionDetail({ rowId, onClose, startWithWhatsApp = false }: 
     subtitle={(row.kind === 'invoice' ? 'Sales invoice' : 'Opening balance') + ' · ' + collectionStatusLabel(row)}>
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setWhatsapp(open => !open)} aria-expanded={whatsapp} aria-controls="collection-whatsapp"
-          className={cn(secondaryBtnClass, '[&_svg]:text-[#25a35a]', whatsapp && 'border-line-strong bg-surface-2')}>
+        <SecondaryButton type="button" onClick={() => setWhatsapp(open => !open)} aria-expanded={whatsapp} aria-controls="collection-whatsapp"
+          className={cn('[&_svg]:text-[#25a35a]', whatsapp && 'border-line-strong bg-surface-2')}>
           <WhatsApp aria-hidden="true" /> WhatsApp reminder
-        </button>
-        <button type="button" className={secondaryBtnClass} onClick={() => setChild('pay')}><Banknote aria-hidden="true" /> Record payment</button>
-        {invoice && <button type="button" className={secondaryBtnClass} onClick={() => setChild('print')}><Printer aria-hidden="true" /> View invoice</button>}
+        </SecondaryButton>
+        <SecondaryButton type="button" onClick={() => setChild('pay')}><Banknote aria-hidden="true" /> Record payment</SecondaryButton>
+        {invoice && <SecondaryButton type="button" onClick={() => setChild('print')}><Printer aria-hidden="true" /> View invoice</SecondaryButton>}
       </div>
 
       {whatsapp && <WhatsAppPanel key={row.id} phone={dealer?.phone ?? ''}
@@ -164,10 +165,10 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
     }
   }
 
-  const copyButton = (what: 'number' | 'message', label: string) => <button type="button" onClick={() => copy(what)} className={cn(secondaryBtnClass, 'h-9 shrink-0')}>
+  const copyButton = (what: 'number' | 'message', label: string) => <SecondaryButton type="button" onClick={() => copy(what)} className="h-9 shrink-0">
     {copied === what ? <Check className="size-4 text-success" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
     <span aria-live="polite">{copied === what ? 'Copied' : label}</span>
-  </button>;
+  </SecondaryButton>;
 
   return <section id="collection-whatsapp" aria-label="WhatsApp reminder" className="space-y-3 rounded-xl border border-line bg-surface-2/60 p-4">
     <div>
@@ -180,7 +181,7 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
         </div>
         {copyButton('number', 'Copy number')}
       </div>
-      <p id="whatsapp-number-hint" className={cn('mt-1 text-xs', landline || !digits ? 'text-amber-700 dark:text-amber-300' : 'text-fg-3')}>
+      <p id="whatsapp-number-hint" className={cn('mt-1 text-xs', landline || !digits ? 'text-warning' : 'text-fg-3')}>
         {!number.trim() ? 'No number saved for this customer. Type one, or send and choose the contact in WhatsApp.'
           : !digits ? 'This does not look like a phone number. Check it, or send and choose the contact in WhatsApp.'
           : landline ? 'This looks like a landline. WhatsApp needs the customer’s mobile number.'
@@ -198,9 +199,9 @@ function WhatsAppPanel({ phone, initialMessage }: { phone: string; initialMessag
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       {copyButton('message', 'Copy message')}
-      <a href={link} target="_blank" rel="noopener noreferrer" className={primaryBtnClass}>
+      <PrimaryLink href={link} target="_blank" rel="noopener noreferrer">
         <Send aria-hidden="true" /> Send on WhatsApp
-      </a>
+      </PrimaryLink>
     </div>
     <p className="text-xs text-fg-3">Opens WhatsApp Desktop or WhatsApp Web with this message typed in. Press send there.</p>
   </section>;

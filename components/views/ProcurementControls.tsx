@@ -1,9 +1,8 @@
 'use client';
 
 import { type InputHTMLAttributes } from 'react';
-import { CalendarDays } from '@/components/ui/icons';
+import { DateField } from '@/components/ui/DateField';
 import { fieldControlClass as procurementInputClass } from '@/components/ui/SearchableDropdown';
-import { primaryBtnClass } from '@/components/ui/Primitives';
 
 export { procurementInputClass };
 
@@ -14,18 +13,11 @@ export const documentEntryLayout = {
   fields: 'erp-split-fields min-w-0 space-y-2.5',
   label: 'block text-[13px] font-medium leading-snug text-[var(--accent-ink)]',
   heading: 'text-sm font-semibold leading-snug',
-  addLine: primaryBtnClass,
   pairedFields: 'grid grid-cols-2 gap-2.5',
   review: 'flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-[var(--erp-card-border)] bg-[var(--erp-register-hover)] p-3 sm:p-4',
   totals: 'shrink-0 space-y-1.5 border-t border-[var(--erp-card-border)] pt-3 text-sm tabular-nums',
 };
 
-export function ProcurementDate({ type = 'date', ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { type?: 'date' | 'month' }) {
-  return (
-    <div className="relative">
-      <input {...props} type={type} className={procurementInputClass + ' pr-9 dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0'} />
-      <CalendarDays aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-fg-3 dark:text-fg-3" />
-    </div>
-  );
+export function ProcurementDate(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  return <DateField {...props} className={procurementInputClass + ' dark:[color-scheme:dark]'} />;
 }
-

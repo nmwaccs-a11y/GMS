@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // The glass kit's WebGL engine made the ERP lag on ordinary PCs. Naming it here lets the build leave its code out.
+  env: {GLASS_ENGINE: 'off'},
   output: 'standalone',
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.

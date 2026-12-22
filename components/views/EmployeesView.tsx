@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Pencil, Plus } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -30,10 +31,10 @@ export function EmployeesView() {
     <div className="space-y-5">
       <PageHeader title="Employees" subtitle="Find employees by department, job title, or earning method."
         actions={<>
-          <button type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')} className={secondaryBtnClass}>Pay agreements</button>
-          {canManage && <button type="button" onClick={() => setForm({})} className={primaryBtnClass}>
+          <SecondaryButton type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')}>Pay agreements</SecondaryButton>
+          {canManage && <PrimaryButton type="button" onClick={() => setForm({})}>
             <Plus className="size-4" aria-hidden="true" /> Add employee
-          </button>}
+          </PrimaryButton>}
         </>} />
 
       <EmployeeDirectoryFilters query={query} setQuery={setQuery} department={department} setDepartment={setDepartment}>
@@ -54,8 +55,7 @@ export function EmployeesView() {
               <h2 className="break-words text-base font-semibold">{employee.name}</h2>
               <p className="mt-0.5 text-sm text-[var(--erp-chart-caption)]">{employee.designation}</p>
             </div>
-            {canManage && <IconAction icon={Pencil} label={`Edit ${employee.name}`} hint="Edit employee"
-              className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setForm({ employeeId: employee.id })} />}
+            {canManage && <IconAction icon={Pencil} label={`Edit ${employee.name}`} hint="Edit employee" onClick={() => setForm({ employeeId: employee.id })} />}
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--erp-card-border)] pt-4 text-sm">
             <div><dt className="text-xs text-[var(--erp-chart-caption)]">Department</dt><dd className="mt-0.5 font-medium">{employee.department}</dd></div>

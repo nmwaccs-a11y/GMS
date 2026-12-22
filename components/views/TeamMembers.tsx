@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, FieldError, Modal, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, FieldError, Modal, StatusLabel, inputClass } from '@/components/ui/Primitives';
+import { GlassCheckbox, PrimaryButton, SecondaryButton, DangerButton, iconButtonClass, dangerIconButtonClass } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useAuth } from '@/lib/auth';
 import { callStaffApi, supabase } from '@/lib/supabase-browser';
@@ -45,11 +46,11 @@ function PasswordField({ value, onChange, label, hint }: { value: string; onChan
       <div className="flex gap-2">
         <input className={cn(inputClass, 'font-mono')} value={value} onChange={event => { onChange(event.target.value); setCopied(false); }}
           autoComplete="new-password" spellCheck={false} />
-        <button type="button" className={secondaryBtnClass} onClick={() => { onChange(makePassword()); setCopied(false); }}>Generate</button>
-        <button type="button" className={secondaryBtnClass} disabled={!value} aria-label="Copy password"
+        <SecondaryButton type="button" onClick={() => { onChange(makePassword()); setCopied(false); }}>Generate</SecondaryButton>
+        <SecondaryButton type="button" disabled={!value} aria-label="Copy password"
           onClick={() => navigator.clipboard?.writeText(value).then(() => setCopied(true))}>
           <Copy aria-hidden="true" /> <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
-        </button>
+        </SecondaryButton>
       </div>
     </Field>
   );
@@ -85,7 +86,7 @@ export function TeamMembers() {
           <h2 className="text-[15px] font-semibold">Team members</h2>
           <p className="mt-0.5 text-[13px] text-fg-3">People who can sign in to this ERP, and the role each one works as.</p>
         </div>
-        <button type="button" className={primaryBtnClass} onClick={() => { setNotice(''); setAdding(true); }}><Plus aria-hidden="true" /> Add user</button>
+        <PrimaryButton type="button" onClick={() => { setNotice(''); setAdding(true); }}><Plus aria-hidden="true" /> Add user</PrimaryButton>
       </div>
       {notice && <p role="status" className="border-b border-line bg-success-soft px-5 py-2.5 text-[13px] text-success">{notice}</p>}
       {loadError ? <p role="alert" className="px-5 py-6 text-[13px] text-danger">Could not load the team: {loadError}</p>
@@ -113,10 +114,10 @@ export function TeamMembers() {
                         <td className="px-4 py-3">{member.active ? <StatusLabel status="active" /> : <StatusLabel status="inactive" label="Turned off" />}</td>
                         <td className="whitespace-nowrap px-5 py-2 text-right">
                           <button type="button" aria-label={`Edit ${member.full_name}`} title="Edit"
-                            className="inline-grid size-8 place-items-center rounded-lg text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+                            className={iconButtonClass}
                             onClick={() => { setNotice(''); setEditing(member); }}><Pencil className="size-4" aria-hidden="true" /></button>
                           {!isMe && <button type="button" aria-label={`Remove ${member.full_name}`} title="Remove"
-                            className="inline-grid size-8 place-items-center rounded-lg text-fg-3 transition-colors hover:bg-danger-soft hover:text-danger"
+                            className={dangerIconButtonClass}
                             onClick={() => { setNotice(''); setRemoving(member); }}><Trash2 className="size-4" aria-hidden="true" /></button>}
                         </td>
                       </tr>
@@ -158,8 +159,8 @@ function AddMemberDialog({ onClose, onDone }: { onClose: () => void; onDone: (me
   return (
     <Modal open onClose={onClose} title="Add user" subtitle="They sign in with this email and password. Give them the password yourself."
       footer={<div className="flex justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form="add-member" className={primaryBtnClass} disabled={busy}><BusyLabel busy={busy} idle="Add user" working="Adding…" /></button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        <PrimaryButton type="submit" form="add-member" disabled={busy}><BusyLabel busy={busy} idle="Add user" working="Adding…" /></PrimaryButton>
       </div>}>
       <form id="add-member" onSubmit={submit} className="space-y-3.5">
         <Field label="Full name"><input className={inputClass} value={fullName} onChange={event => setFullName(event.target.value)} required /></Field>
@@ -206,8 +207,8 @@ function EditMemberDialog({ member, isMe, onClose, onDone }: { member: Member; i
   return (
     <Modal open onClose={onClose} title={`Edit ${member.full_name}`} subtitle={member.email}
       footer={<div className="flex justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form="edit-member" className={primaryBtnClass} disabled={busy}><BusyLabel busy={busy} idle="Save changes" working="Saving…" /></button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        <PrimaryButton type="submit" form="edit-member" disabled={busy}><BusyLabel busy={busy} idle="Save changes" working="Saving…" /></PrimaryButton>
       </div>}>
       <form id="edit-member" onSubmit={submit} className="space-y-3.5">
         <Field label="Full name"><input className={inputClass} value={fullName} onChange={event => setFullName(event.target.value)} required /></Field>
@@ -215,7 +216,7 @@ function EditMemberDialog({ member, isMe, onClose, onDone }: { member: Member; i
           <SearchableDropdown aria-label="Role" value={role} disabled={isMe} onChange={value => setRole(value as UserRole)} options={ROLE_OPTIONS} />
         </Field>
         <label className={cn('flex items-start gap-2.5 rounded-lg border border-line px-3 py-2.5', isMe && 'opacity-60')}>
-          <input type="checkbox" className="mt-0.5" checked={active} disabled={isMe} onChange={event => setActive(event.target.checked)} />
+          <GlassCheckbox checked={active} disabled={isMe} onChange={setActive} />
           <span>
             <span className="block text-[13px] font-medium">Can sign in</span>
             <span className="block text-xs text-fg-3">Turn this off to block their login without deleting them.</span>
@@ -247,8 +248,8 @@ function RemoveMemberDialog({ member, onClose, onDone }: { member: Member; onClo
   return (
     <Modal open onClose={onClose} title={`Remove ${member.full_name}?`} subtitle="Their login is deleted. To only block them for now, edit them and turn off Can sign in."
       footer={<div className="flex justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="button" className={cn(primaryBtnClass, 'bg-danger enabled:hover:bg-danger')} disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        <DangerButton saves type="button" disabled={busy} onClick={remove}><BusyLabel busy={busy} idle="Remove user" working="Removing…" /></DangerButton>
       </div>}>
       <p className="text-[13px] text-fg-2">{member.email} · {roleLabel(member.role)}</p>
       <FieldError message={error} />

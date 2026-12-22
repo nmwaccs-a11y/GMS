@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, CalendarClock, Pencil } from '@/components/ui/icons';
-import { Card, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, PageHeader, inputClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -11,6 +11,7 @@ import { canAddEmployee, EARNING_LABELS, formatPayRate, SCHEDULE_LABELS } from '
 import type { Employee, EarningMethod, PaymentSchedule } from '@/lib/erp-types';
 import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
 import { EmployeeDirectoryFilters, matchesEmployee } from './EmployeeDirectoryFilters';
+import { SecondaryButton } from '@/components/ui/Glass';
 
 export function PayAgreementsView({ wagesOnly = false }: { wagesOnly?: boolean }) {
   const { data, role, navigate } = useErp();
@@ -26,7 +27,7 @@ export function PayAgreementsView({ wagesOnly = false }: { wagesOnly?: boolean }
   return <div className="space-y-5">
     <PageHeader title={wagesOnly ? 'Salary & wage payroll' : 'Pay agreements'}
       subtitle={wagesOnly ? 'Review the pay agreements for monthly, daily, and fixed weekly wages.' : 'Review how each employee earns and when they are paid.'}
-      actions={wagesOnly && <button type="button" className={secondaryBtnClass} onClick={() => navigate('hr_payroll', 'pay_agreements')}>All pay agreements</button>} />
+      actions={wagesOnly && <SecondaryButton type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')}>All pay agreements</SecondaryButton>} />
     <EmployeeDirectoryFilters query={query} setQuery={setQuery} department={department} setDepartment={setDepartment} />
     <Card className="overflow-x-auto">
       {wagesOnly && canManage && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--erp-card-border)] px-5 py-3 text-sm">
@@ -49,8 +50,7 @@ export function PayAgreementsView({ wagesOnly = false }: { wagesOnly?: boolean }
             <td className="px-5 py-3">{SCHEDULE_LABELS[employee.paymentSchedule]}</td>
             <td className="whitespace-nowrap px-5 py-3 tabular-nums">{maskSensitiveValue(formatPayRate(employee.baseRate), canManage)}</td>
             {canManage && <td className="px-5 py-3"><div className="flex justify-end">
-              <IconAction icon={Pencil} label={`Edit pay agreement for ${employee.name}`} hint="Edit pay agreement"
-                className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setEmployeeId(employee.id)} />
+              <IconAction icon={Pencil} label={`Edit pay agreement for ${employee.name}`} hint="Edit pay agreement" onClick={() => setEmployeeId(employee.id)} />
             </div></td>}
           </tr>)}
           {!entries.length && <tr><td colSpan={canManage ? 6 : 5} className="p-6 text-center text-[var(--erp-chart-caption)]">No matching employees.</td></tr>}
@@ -89,7 +89,7 @@ function PayAgreementDialog({ employee, onClose }: { employee: Employee; onClose
   return <PayrollConfigDialog formId={id} title="Edit pay agreement" subtitle={employee.name + ' · ' + employee.department}
     saveLabel="Save pay agreement" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Agreement preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
+      <div className="rounded-xl border border-line bg-surface p-4">
         <p className="text-xs text-[var(--erp-chart-caption)]">Base rate</p>
         <p className="mt-1 break-words text-2xl font-semibold tabular-nums">{validRate ? formatPayRate(proposedRate) : '—'}</p>
         <p className="text-sm text-[var(--erp-chart-caption)]">{earningBasis[method]}</p>

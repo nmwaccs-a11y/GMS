@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { DangerButton, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Card, Modal, inputClass } from '@/components/ui/Primitives';
 import { demoDataBlocker, entriesAddedSinceDemo } from '@/lib/demo-data';
 import { useErp } from '@/lib/erp-store';
 
@@ -26,14 +27,22 @@ export function DummyDataCard() {
         {sharedLedger ? ' Everyone on the team sees it.' : ''}
       </p>
       {loaded
-        ? <button type="button" className={secondaryBtnClass} onClick={() => { setError(''); setConfirming(true); }}>Delete dummy data</button>
-        : <button type="button" className={primaryBtnClass} disabled={!!blocker} onClick={() => setError(loadDemoData() ?? '')}>Generate dummy data</button>}
+        ? <SecondaryButton type="button" onClick={() => { setError(''); setConfirming(true); }}>Delete dummy data</SecondaryButton>
+        : <PrimaryButton type="button" disabled={!!blocker} onClick={() => setError(loadDemoData() ?? '')}>Generate dummy data</PrimaryButton>}
       {blocker && <p className="text-[13px] text-fg-3">{blocker}</p>}
       {!confirming && error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
 
       <Modal open={confirming} onClose={close} title="Delete dummy data?"
-        subtitle="All purchases, production, sales, payments and journals are removed, with the Demo items, parties and employees. Customers, suppliers, items and employees you added yourself are kept, with their balances and stock back at zero.">
+        footer={<div className="flex flex-wrap justify-end gap-2">
+          <SecondaryButton type="button" onClick={close}>Cancel</SecondaryButton>
+          <DangerButton type="button" saves disabled={own.length > 0 && typed !== 'DELETE'} onClick={() => {
+            const problem = deleteDemoData();
+            if (problem) { setError(problem); return; }
+            close();
+          }}>Delete dummy data</DangerButton>
+        </div>}>
         <div className="space-y-3">
+          <p className="text-[13px] leading-5 text-fg-3">All purchases, production, sales, payments and journals are removed, with the Demo items, parties and employees. Customers, suppliers, items and employees you added yourself are kept, with their balances and stock back at zero.</p>
           {own.length > 0 && <div className="space-y-2 text-[13px]">
             <p role="alert" className="text-danger">
               These were entered after the dummy data was generated and will be deleted too: {own.map(row => row.count + ' ' + row.label).join(', ')}.
@@ -42,14 +51,6 @@ export function DummyDataCard() {
               <input className={inputClass} value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" />
             </label>
           </div>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className={secondaryBtnClass} onClick={close}>Cancel</button>
-            <button type="button" className={primaryBtnClass} disabled={own.length > 0 && typed !== 'DELETE'} onClick={() => {
-              const problem = deleteDemoData();
-              if (problem) { setError(problem); return; }
-              close();
-            }}>Delete dummy data</button>
-          </div>
           {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
         </div>
       </Modal>

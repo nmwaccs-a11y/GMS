@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { EntrySection, FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { EntrySection, FieldError, Modal, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { Select } from '@/components/ui/Select';
 import { IconAction } from '@/components/ui/IconAction';
 import { Pencil, Plus } from '@/components/ui/icons';
@@ -113,8 +115,8 @@ export function PartyFormDialog({ kind, party, onClose }: { kind: PartyKind; par
     subtitle={party ? code + ' · ' + party.name : 'Code ' + code + ' is assigned when you save.'}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass}>{party ? 'Save changes' : 'Save ' + noun}</button>
+      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+      <PrimaryButton type="submit" form={formId}>{party ? 'Save changes' : 'Save ' + noun}</PrimaryButton>
     </div>}>
     <form id={formId} key={party?.id ?? 'new'} className="space-y-4" onSubmit={submit} noValidate>
       {error && <FieldError message={error} />}
@@ -154,7 +156,7 @@ export function PartyFormDialog({ kind, party, onClose }: { kind: PartyKind; par
               <Select name="openingDirection" defaultValue={opening && opening.amount < 0 ? 'advance' : 'normal'} options={openingDirections(kind)} />
             </Field>
             <Field label="Balance as of" hint="Usually the day before you started using the ERP.">
-              <input name="openingDate" type="date" max={today} defaultValue={opening?.date ?? today} className={inputClass} />
+              <DateField name="openingDate" max={today} defaultValue={opening?.date ?? today} className={inputClass} />
             </Field>
             {opening && <Field label="Reference"><p className="flex min-h-9 items-center rounded-lg bg-surface-2 px-2.5 font-mono text-[13px]">{opening.number}</p></Field>}
           </div>
@@ -211,9 +213,9 @@ export function AddPartyButton({ kind }: { kind: PartyKind }) {
   const [open, setOpen] = useState(false);
   if (!canManageParties(role)) return null;
   return <>
-    <button type="button" className={primaryBtnClass} onClick={() => setOpen(true)}>
+    <PrimaryButton type="button" onClick={() => setOpen(true)}>
       <Plus className="size-4" aria-hidden="true" /> Add {kind}
-    </button>
+    </PrimaryButton>
     {open && <PartyFormDialog kind={kind} onClose={() => setOpen(false)} />}
   </>;
 }

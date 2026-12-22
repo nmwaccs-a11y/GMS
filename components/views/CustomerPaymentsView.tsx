@@ -1,8 +1,10 @@
 'use client';
 
+import { useSaved } from '@/components/ui/saved';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Banknote, FileText, Pencil, Plus, Receipt, Users } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { PeriodButton, PeriodNote, filterByPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -21,13 +23,13 @@ import { Select } from '@/components/ui/Select';
 
 const manualInvoiceOption = '__manual_invoice__';
 const paymentOptions: CustomerReceipt['method'][] = ['Bank Transfer', 'Cheque', 'Cash'];
-const muted = 'text-xs text-fg-3 dark:text-fg-3';
+const muted = 'text-xs text-fg-3 ';
 
 const paymentDateFormat = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeZone: 'UTC' });
 
 function PaymentSummaryRow({ label, children }: { label: string; children: ReactNode }) {
   return <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-baseline gap-3">
-    <dt className="text-fg-3 dark:text-fg-3">{label}</dt>
+    <dt className="text-fg-3">{label}</dt>
     <dd className="wrap-break-word text-right font-medium tabular-nums">{children}</dd>
   </div>;
 }
@@ -97,8 +99,8 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form={id} className={primaryBtnClass} disabled={!canSubmit}>{edit ? 'Update payment' : 'Record payment'}</button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        <PrimaryButton type="submit" form={id} disabled={!canSubmit}>{edit ? 'Update payment' : 'Record payment'}</PrimaryButton>
       </div>
     </>}>
     <form id={id} className={documentEntryLayout.form + ' text-sm'} onSubmit={submit}>
@@ -180,7 +182,7 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
       <section aria-labelledby={id + '-summary-heading'} className={documentEntryLayout.review}>
         <h3 id={id + '-summary-heading'} className={documentEntryLayout.heading}>Payment summary</h3>
         {invoice && customer ? <>
-          <div className="flex items-start gap-3 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-surface">
+          <div className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3">
             <FileText className="mt-0.5 size-4 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
             <div className="min-w-0">
               <p className="font-semibold">{invoice.invoiceNumber}</p>
@@ -195,7 +197,7 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
             {returnCredits !== 0 && <PaymentSummaryRow label="Return credits">{formatPKR(returnCredits)}</PaymentSummaryRow>}
             <PaymentSummaryRow label={(currentBalance ?? 0) < 0 ? 'Current customer credit' : 'Current balance due'}>{formatPKR(Math.abs(currentBalance ?? 0))}</PaymentSummaryRow>
           </dl>
-        </> : manualInvoice && customer ? <div className="space-y-2 rounded-lg border border-[var(--erp-card-border)] bg-white p-3 dark:bg-surface">
+        </> : manualInvoice && customer ? <div className="space-y-2 rounded-xl border border-line bg-surface p-3">
           <p className="font-semibold">{olderInvoice.trim() || 'Older invoice reference'}</p>
           <p className={muted}>{customer.name} · Manual invoice reference</p>
           <p className={muted}>The payment will be applied to the customer’s account. The original invoice is outside the ERP.</p>
@@ -238,9 +240,9 @@ export function CustomerPaymentsView() {
 
   return <div className="space-y-5">
     <PageHeader title="Customer payments" subtitle="Record payments against sales invoices and review payments received."
-      actions={<button type="button" className={primaryBtnClass} onClick={() => setForm({})}>
+      actions={<PrimaryButton type="button" onClick={() => setForm({})}>
         <Plus className="size-4" aria-hidden="true" /> Record payment
-      </button>} />
+      </PrimaryButton>} />
     <section aria-label="Customer payment summary" className="grid gap-3 sm:grid-cols-3">
       {tiles.map(({ label, value, icon: Icon }) => <Card key={label} className="space-y-2 p-4">
         <p className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4" aria-hidden="true" />{label}</p>
@@ -256,7 +258,7 @@ export function CustomerPaymentsView() {
       <PeriodNote period={period} hidden={hidden} noun="payment" onShowAll={() => setPeriod(null)} className="px-4 pt-3" />
       {payments.length ? <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px]">
-          <thead className="border-b border-[var(--erp-card-border)] bg-surface-2 text-fg-3 dark:bg-surface dark:text-fg-3">
+          <thead className="border-b border-[var(--erp-card-border)] bg-surface-2 text-fg-3 dark:bg-surface">
             <tr>{['Receipt', 'Date', 'Customer', 'Invoice', 'Method', 'Reference', 'Amount', 'Actions'].map(label =>
               <th key={label} scope="col" className={'whitespace-nowrap px-4 py-3 font-medium' + (label === 'Amount' ? ' text-right' : '')}>{label}</th>)}</tr>
           </thead>
@@ -270,8 +272,6 @@ export function CustomerPaymentsView() {
               <td className="px-4 py-3">{payment.reference || '—'}</td>
               <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatPKR(payment.amount)}</td>
               <td className="px-4 py-3"><IconAction icon={Pencil} label={'Edit ' + payment.receiptNumber} hint="Edit customer payment"
-                className="text-indigo-700 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-100"
-                iconClassName="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110"
                 onClick={() => setForm({ edit: payment })} />
                 {payment.reversal ? <span>{payment.reversal.number}</span> : <ReversePostingButton kind="customer_payment" reference={payment.receiptNumber} />}
               </td>
@@ -287,6 +287,7 @@ export function CustomerPaymentsView() {
 function CustomerRefunds() {
   const { data, role, recordCustomerRefund } = useErp();
   const [error, setError] = useState('');
+  const [saved, showSaved] = useSaved();
   if (role !== 'owner_admin' && role !== 'accounts_officer') return null;
   const invoices = data.salesInvoices.filter(row => row.status === 'posted' && invoiceBalance(data, row) < 0);
   const refunds = data.customerRefunds ?? [];
@@ -300,7 +301,7 @@ function CustomerRefunds() {
       const result = recordCustomerRefund({ invoiceId: String(values.get('invoice')), amount: Number(values.get('amount')),
         method: values.get('method') === 'Cash' ? 'Cash' : 'Bank Transfer', reason: String(values.get('reason')) });
       if ('error' in result) setError(result.error);
-      else { setError(''); form.reset(); }
+      else { setError(''); form.reset(); showSaved(); }
     }}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label>Invoice with credit<Select name="invoice" required placeholder="Choose an invoice"
@@ -309,7 +310,7 @@ function CustomerRefunds() {
         <label>Method<Select name="method" defaultValue="Bank Transfer" options={[{ value: 'Bank Transfer', label: 'Bank Transfer' }, { value: 'Cash', label: 'Cash' }]} /></label>
         <label>Reason<input className={inputClass} name="reason" required /></label>
       </div>
-      <button type="submit" className={primaryBtnClass}>Post refund</button>
+      <PrimaryButton type="submit" saved={saved}>Post refund</PrimaryButton>
       {error && <p role="alert">{error}</p>}
     </form>}
     {refunds.map(refund => <p className="text-sm" key={refund.id}>{refund.number} · {refund.date} · {formatPKR(refund.amount)} · {refund.method} · {refund.reason}</p>)}

@@ -238,10 +238,10 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
           {[0, 1, 2].map(bar => <span key={bar} className="w-0.5 animate-pulse rounded-full bg-danger" style={{ height: 6 + bar * 3, animationDelay: bar * 150 + 'ms' }} />)}
         </span>}
         <button type="button" onClick={toggleVoice} aria-pressed={voiceOn && hasVoice} aria-label={voiceLabel} title={voiceLabel}
-          className="grid size-7 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg">
+          className="glass-icon grid size-7 place-items-center rounded-full text-fg-3 hover:bg-surface-2 hover:text-fg">
           {voiceOn && hasVoice ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
         </button>
-        <button type="button" onClick={close} aria-label="Close overdue payments" className="grid size-7 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg">
+        <button type="button" onClick={close} aria-label="Close overdue payments" className="glass-icon grid size-7 place-items-center rounded-full text-fg-3 hover:bg-surface-2 hover:text-fg">
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
@@ -267,13 +267,13 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
             {steps.map((_, dot) => <span key={dot} className={cn('h-1 rounded-full transition-[width,background-color]', dot === index ? 'w-4 bg-danger' : 'w-1.5 bg-surface-3')} />)}
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-fg-2 hover:bg-surface-2"
+            <button type="button" className="inline-flex h-7 items-center rounded-full px-2.5 text-xs font-medium text-fg-2 hover:bg-surface-2"
               onClick={() => {
                 if (step.kind === 'summary') { navigate('sales', 'payment_collections', { filter: 'overdue' }); close(); }
                 else { clearTimeout(timer.current); stopSound(); setDetail(step.rowId); }
               }}>{step.kind === 'summary' ? 'View all' : 'Details'}</button>
             {index + 1 < steps.length && <button type="button" onClick={next}
-              className="inline-flex h-7 items-center gap-0.5 rounded-md px-2 text-xs font-medium text-fg-2 hover:bg-surface-2">
+              className="inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-xs font-medium text-fg-2 hover:bg-surface-2">
               Next <ChevronRight className="size-3.5" aria-hidden="true" /></button>}
           </div>
         </div>

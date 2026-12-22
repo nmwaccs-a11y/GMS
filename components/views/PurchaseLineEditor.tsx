@@ -22,9 +22,7 @@ export function receiptLineChanged(data: ErpSeedData, receipt: GoodsReceipt, lin
 }
 
 export function PurchaseLinePencil({ label, onClick }: { label: string; onClick: () => void }) {
-  return <IconAction icon={Pencil} label={label} hint="Edit line" onClick={onClick}
-    className="text-indigo-700 hover:text-indigo-900 dark:text-indigo-300"
-    iconClassName="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:scale-110" />;
+  return <IconAction icon={Pencil} label={label} hint="Edit line" onClick={onClick} />;
 }
 
 export function PurchaseReceiptLineEditor({ receipt, invoice, initial, onSave, onClose }: {

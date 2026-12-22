@@ -1,30 +1,17 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, AlertCircle, CheckCircle2, Clock, RotateCcw, FileText, Maximize2, Minimize2, Search } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { SlidingMark } from '@/components/ui/SlidingMark';
+import { GlassCard } from '@/components/liquid-glass/glass-card';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { iconButtonClass, SecondaryButton } from '@/components/ui/Glass';
+import { leaveDialog } from '@/components/ui/saved';
 
-export function Card({
-  children,
-  className,
-  interactive = false,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  interactive?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)',
-        interactive && 'transition-[border-color,box-shadow,translate] duration-200 ease-(--ease-out-quint) hover:shadow-(--erp-card-shadow-hover)',
-        className
-      )}
-    >
-      {children}
-    </div>
-  );
+/** Every panel of the ERP: the kit's glass card, in the light `glass-card` material of app/globals.css. */
+export function Card({ className, interactive = false, ...rest }: React.ComponentProps<typeof GlassCard> & { interactive?: boolean }) {
+  return <GlassCard className={cn('glass-card rounded-2xl', interactive && 'glass-card-lift', className)} {...rest} />;
 }
 
 /**
@@ -91,7 +78,7 @@ export function StatusLabel({
   );
 }
 
-const badgeClass = 'inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-md pl-1.5 pr-2 text-xs font-medium';
+const badgeClass = 'glass-badge inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 text-xs font-medium';
 
 export function PageHeader({
   title,
@@ -115,7 +102,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex max-w-full flex-wrap items-center gap-2 lg:justify-end">{actions}</div>
+        <div className="flex max-w-full flex-wrap items-center gap-2 lg:max-w-[65%] lg:shrink-0 lg:justify-end">{actions}</div>
       )}
     </header>
   );
@@ -126,13 +113,12 @@ export function RegisterToolbar({ children, label = 'Register filters' }: { chil
     className="flex min-w-0 flex-wrap items-center justify-between gap-3">{children}</div>;
 }
 
-export function RegisterSearch({ label, placeholder, value, onChange }: {
-  label: string; placeholder: string; value: string; onChange: (value: string) => void;
+export function RegisterSearch({ label, placeholder, value, onChange, className, autoFocus }: {
+  label: string; placeholder: string; value: string; onChange: (value: string) => void; className?: string; autoFocus?: boolean;
 }) {
-  return <div className="relative w-full min-w-0 sm:w-72">
-    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-    <input type="search" aria-label={label} placeholder={placeholder} value={value}
-      onChange={event => onChange(event.target.value)} className={cn(inputClass, 'h-8 min-h-8 pl-8')} />
+  return <div className={cn('w-full min-w-0 sm:w-72', className)}>
+    <GlassInput size="sm" type="search" autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} onValueChange={onChange}
+      clearLabel="Clear search" start={<Search aria-hidden="true" />} className="w-full" inputClassName="[&::-webkit-search-cancel-button]:hidden" />
   </div>;
 }
 
@@ -158,14 +144,14 @@ export function PageTabs({
   label?: string;
 }) {
   const hasActive = tabs.some(tab => tab.id === active);
-  const reduceMotion = useReducedMotion();
-  const groupId = React.useId();
   const strip = React.useRef<HTMLDivElement>(null);
+  const track = React.useRef<HTMLDivElement>(null);
   const [edges, setEdges] = React.useState({ start: false, end: false });
   const updateEdges = React.useCallback(() => {
     const el = strip.current;
     if (!el) return;
-    const next = { start: el.scrollLeft > 2, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 };
+    const width = track.current?.offsetWidth ?? 0;
+    const next = { start: el.scrollLeft > 2, end: el.scrollLeft + el.clientWidth < width - 2 };
     setEdges(prev => (prev.start === next.start && prev.end === next.end ? prev : next));
   }, []);
   React.useEffect(() => {
@@ -174,6 +160,7 @@ export function PageTabs({
     updateEdges();
     const observer = new ResizeObserver(updateEdges);
     observer.observe(el);
+    if (track.current) observer.observe(track.current);
     return () => observer.disconnect();
   }, [updateEdges, tabs.length]);
   React.useEffect(() => {
@@ -182,17 +169,21 @@ export function PageTabs({
     const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!el || !tab) return;
     const left = tab.offsetLeft - 16, right = tab.offsetLeft + tab.offsetWidth + 16;
-    if (left < el.scrollLeft) el.scrollTo({ left, behavior: reduceMotion ? 'auto' : 'smooth' });
-    else if (right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: right - el.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [active, reduceMotion]);
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (left < el.scrollLeft) el.scrollTo({ left, behavior });
+    else if (right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: right - el.clientWidth, behavior });
+  }, [active]);
+  const scrolls = edges.start || edges.end;
   const fade = edges.start && edges.end
     ? '[mask-image:linear-gradient(to_right,transparent,#000_24px,#000_calc(100%-24px),transparent)]'
     : edges.end ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]'
     : edges.start ? '[mask-image:linear-gradient(to_right,transparent,#000_28px)]' : '';
   return (
+    // The strip scrolls; the track inside it keeps its full width.
+    <div ref={strip} onScroll={updateEdges}
+      className={cn('erp-tabs-scroll inline-flex min-w-0 max-w-full rounded-lg', scrolls && 'overflow-x-auto overscroll-x-contain', fade)}>
     <div
-      ref={strip}
-      onScroll={updateEdges}
+      ref={track}
       role="tablist"
       aria-label={label}
       onKeyDown={event => {
@@ -210,9 +201,8 @@ export function PageTabs({
         event.preventDefault();
         options[next]?.focus();
       }}
-      className={cn('erp-tabs-scroll inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-surface-3 p-0.5', fade)}
+      data-marks="" className="relative isolate inline-flex shrink-0 items-center glass-track gap-0.5 rounded-full bg-surface-3 p-0.5"
     >
-      <LayoutGroup id={groupId}>
       {tabs.map((tab) => {
         const isActive = tab.id === active;
         return (
@@ -224,24 +214,21 @@ export function PageTabs({
             tabIndex={isActive || (!hasActive && tab === tabs[0]) ? 0 : -1}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'relative isolate h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-left text-[13px] font-medium transition-colors duration-150 sm:h-7 sm:px-2.5',
+              'relative h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-left text-[13px] font-medium select-none sm:h-7 sm:px-2.5',
               isActive ? 'text-fg' : 'text-fg-3 hover:text-fg'
             )}
           >
-            {isActive && (reduceMotion
-              ? <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]" />
-              : <motion.span layoutId="page-tab" aria-hidden="true" transition={{ type: 'spring', stiffness: 560, damping: 42, mass: 0.7 }}
-                className="absolute inset-0 -z-10 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]" />)}
-            {tab.label}
+            {isActive && <SlidingMark className="glass-button absolute inset-0 rounded-full bg-surface" />}
+            <span className="relative z-20">{tab.label}</span>
             {typeof tab.count === 'number' && (
-              <span className={cn('ml-1.5 text-xs tabular-nums', isActive ? 'text-fg-3' : 'text-fg-4')}>
+              <span className={cn('relative z-20 ml-1.5 text-xs tabular-nums', isActive ? 'text-fg-3' : 'text-fg-4')}>
                 {tab.count}
               </span>
             )}
           </button>
         );
       })}
-      </LayoutGroup>
+    </div>
     </div>
   );
 }
@@ -259,39 +246,25 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-4 grid size-10 place-items-center rounded-xl border border-line bg-surface-2 text-fg-3 shadow-(--erp-card-shadow)">
+      <div className="mb-4 grid size-10 place-items-center glass-card rounded-xl text-fg-3">
         <FileText className="size-5" aria-hidden="true" />
       </div>
       <h3 className="text-[13px] font-semibold text-fg">{title}</h3>
       <p className="mt-1 max-w-sm text-[13px] leading-5 text-fg-3">{description}</p>
       {actionLabel && onAction && (
-        <button
+        <SecondaryButton
           type="button"
           onClick={onAction}
-          className={cn(secondaryBtnClass, 'mt-4')}
+          className="mt-4"
         >
           {actionLabel}
-        </button>
+        </SecondaryButton>
       )}
     </div>
   );
 }
 
-export function Modal({
-  open,
-  onClose,
-  title,
-  subtitle,
-  children,
-  maxWidth = 'max-w-xl',
-  compact = false,
-  expandable = false,
-  headerActions,
-  bodyClassName,
-  splitBody = false,
-  footer,
-}: {
-  open: boolean;
+type ModalProps = {
   onClose: () => void;
   title: string;
   subtitle?: string;
@@ -303,12 +276,32 @@ export function Modal({
   bodyClassName?: string;
   splitBody?: boolean;
   footer?: React.ReactNode;
-}) {
+};
+
+/** The ERP's dialog. It is made anew each time it opens. */
+export function Modal({ open, ...rest }: ModalProps & { open: boolean }) {
+  return open ? <OpenModal {...rest} /> : null;
+}
+
+function OpenModal({
+  onClose,
+  title,
+  subtitle,
+  children,
+  maxWidth = 'max-w-xl',
+  compact = false,
+  expandable = false,
+  headerActions,
+  bodyClassName,
+  splitBody = false,
+  footer,
+}: ModalProps) {
+
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!open || !dialog) return;
+    if (!dialog) return;
     const opener = document.activeElement;
     dialog.showModal();
     const fields = dialog.querySelectorAll<HTMLElement>(
@@ -322,9 +315,32 @@ export function Modal({
         opener.focus({ preventScroll: true });
       }
     };
-  }, [open]);
+  }, []);
 
-  if (!open) return null;
+  // As it closes, a picture of the dialog leaves the screen; one closed by its save shows the check first.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const opened = Date.now();
+    let pressed: HTMLButtonElement | null = null;
+    const onClick = (event: MouseEvent) => {
+      const button = (event.target as Element).closest('button');
+      pressed = button?.hasAttribute('data-saves') ? button : null;
+      // A save closes its dialog within this click, unless it waits for a request and holds its button down meanwhile.
+      // A refused save has done neither by now, so closing the dialog later is a cancel.
+      setTimeout(() => { if (pressed && !pressed.disabled) pressed = null; });
+    };
+    const forget = () => { pressed = null; };
+    dialog.addEventListener('click', onClick, true);
+    dialog.addEventListener('cancel', forget, true);
+    return () => {
+      dialog.removeEventListener('click', onClick, true);
+      dialog.removeEventListener('cancel', forget, true);
+      if (!dialog.open || Date.now() - opened < 100) return;
+      leaveDialog(dialog, pressed);
+    };
+  }, []);
+
   return (
     <dialog
       ref={dialogRef}
@@ -358,16 +374,16 @@ export function Modal({
             {expandable && <button type="button" onClick={() => setExpanded(value => !value)}
               aria-label={expanded ? 'Restore dialog size' : 'Maximize dialog'}
               title={expanded ? 'Restore dialog size' : 'Maximize dialog'}
-              className="flex size-7 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
+              className={cn(iconButtonClass, 'size-7')}>
               {expanded ? <Minimize2 className="size-4" aria-hidden="true" /> : <Maximize2 className="size-4" aria-hidden="true" />}
             </button>}
             <button
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+              className={cn(iconButtonClass, 'size-7')}
             >
-              <X className="w-4 h-4" />
+              <X aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -387,12 +403,6 @@ export function FieldError({ message }: { message?: string }) {
     </p>
   );
 }
-
-export const primaryBtnClass =
-  'erp-btn inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 text-center text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/16%),0_1px_2px_rgb(20_20_60/24%),0_0_0_1px_rgb(60_60_170/60%)] transition-[background-color,scale,box-shadow] duration-150 ease-out enabled:hover:bg-accent-hover enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4';
-
-export const secondaryBtnClass =
-  'erp-btn inline-flex h-9 max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-center text-[13px] font-medium text-fg shadow-[0_1px_2px_rgb(20_20_30/5%)] transition-[background-color,border-color,scale] duration-150 ease-out enabled:hover:border-line-strong enabled:hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:text-fg-3';
 
 export const inputClass =
   'min-h-9 w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-[13px] text-fg';

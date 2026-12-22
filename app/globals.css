@@ -91,7 +91,7 @@
   --field-border: #dcdce2;
   --field-border-hover: #babac4;
   --field-placeholder: #73737f;
-  --field-shadow: 0 1px 1px rgb(20 20 30 / 3%);
+  --field-shadow: inset 0 1px 2px rgb(20 20 30 / 5%);
 }
 
 .dark {
@@ -206,16 +206,12 @@
 
 /* Motion. Strong ease-out, 120–240ms, transitions where interruption matters. */
 .erp-metric {
-  animation: erp-rise 260ms var(--ease-out-quint) both;
-  animation-delay: calc(var(--stagger, 0) * 40ms);
-  transition: border-color 160ms ease, box-shadow 200ms var(--ease-out-quint), translate 200ms var(--ease-out-quint);
+  animation: erp-rise 200ms var(--ease-out-quint) both;
+  animation-delay: calc(var(--stagger, 0) * 20ms);
+  transition: background-color 120ms ease-out;
 }
-@media (hover: hover) and (pointer: fine) {
-  .erp-metric:hover { translate: 0 -1px; }
-}
-.erp-metric:active { translate: 0 0; scale: .99; transition-duration: 80ms; }
-.erp-value-roll { display: inline-block; animation: erp-roll 340ms var(--ease-out-quint) both; animation-delay: calc(var(--stagger, 0) * 40ms + 60ms); }
-.erp-search-popover { animation: erp-pop 180ms var(--ease-out-quint) both; transform-origin: top center; }
+.erp-value-roll { display: inline-block; animation: erp-roll 220ms var(--ease-out-quint) both; animation-delay: calc(var(--stagger, 0) * 20ms + 30ms); }
+.erp-search-popover { animation: erp-pop 140ms var(--ease-out-quint) both; }
 .erp-attention { border-top-width: 1px; }
 .erp-skeleton {
   background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 45%, var(--surface-3) 90%) 0 0 / 220% 100%;
@@ -223,8 +219,8 @@
 }
 .erp-page-placeholder { animation: erp-fade 200ms 120ms ease-out both; }
 .erp-fade { animation: erp-fade 200ms ease-out both; }
-.erp-page-enter { animation: erp-page-in 180ms var(--ease-out-quint) both; }
-.erp-toast { animation: erp-toast-in 320ms var(--ease-out-quint) both; }
+.erp-page-enter { animation: erp-page-in 120ms ease-out both; }
+.erp-toast { animation: erp-toast-in 200ms var(--ease-out-quint) both; }
 
 @keyframes erp-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes erp-rise {
@@ -232,19 +228,19 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes erp-page-in {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0.3; }
+  to { opacity: 1; }
 }
 @keyframes erp-roll {
-  from { opacity: 0; transform: translateY(40%); filter: blur(3px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: 0; transform: translateY(30%); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes erp-pop {
-  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes erp-toast-in {
-  from { opacity: 0; transform: translateY(12px) scale(.97); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes erp-shimmer { to { background-position: -220% 0; } }
@@ -252,7 +248,6 @@
 @media (prefers-reduced-motion: reduce) {
   .erp-metric, .erp-value-roll, .erp-search-popover, .erp-page-placeholder, .erp-page-enter, .erp-toast, .erp-skeleton { animation: none; }
   .erp-metric { transition: none; }
-  .erp-metric:hover, .erp-metric:active { translate: none; scale: 1; }
 }
 
 @supports not (scrollbar-gutter: stable) {
@@ -410,6 +405,21 @@
   box-shadow: 0 1px 2px rgb(20 20 30 / 10%), 0 0 0 1px var(--field-border);
 }
 
+/* The kit's own fields (glass inputs, search, date reels): the glass is their surface, so they draw no box of their own. */
+[data-glass-host] input.bg-transparent,
+[data-glass-host] input.bg-transparent:is(:hover, :focus),
+[data-reel] input,
+[data-reel] input:is(:hover, :focus) {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+[data-glass-host]:not(.glass-card, [role="alertdialog"]):has(input.bg-transparent:is([type="search"], [type="text"]):focus-visible) {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 1px;
+}
+
 :where(input, textarea)::placeholder {
   color: var(--field-placeholder);
 }
@@ -438,25 +448,23 @@
   cursor: pointer;
 }
 
-:where(main, dialog) label {
+:where(main, dialog, .erp-leaving) label {
   font-size: 0.8125rem;
 }
 
-:where(dialog) label {
+:where(dialog, .erp-leaving) label {
   color: var(--fg-2);
   font-weight: 500;
-  line-height: 1.35;
+  line-height: calc(18 / 13);
 }
 
 :where(dialog, [popover]) :where(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"]), textarea, select, .field-control) {
-  border-radius: 0.375rem;
   box-shadow: none;
-  font-size: 0.875rem;
-  line-height: 1.35;
+  line-height: calc(18 / 13);
 }
 
 :where(main) table {
-  line-height: 1.5;
+  line-height: calc(20 / 13);
 }
 
 #workspace table, .erp-entry-dialog table {
@@ -493,13 +501,13 @@
 }
 
 .erp-entry-dialog[open] {
-  animation: erp-dialog-appear 240ms var(--ease-out-quint);
+  animation: erp-dialog-appear 180ms var(--ease-out-quint);
   box-shadow: var(--overlay-shadow);
 }
-.erp-entry-dialog[open]::backdrop { animation: erp-fade 200ms ease-out; }
+.erp-entry-dialog[open]::backdrop { animation: erp-fade 140ms ease-out; }
 
 @keyframes erp-dialog-appear {
-  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -535,7 +543,6 @@
   height: 1.75rem;
   padding-inline: 0.625rem;
   font-size: 0.75rem;
-  border-radius: 0.4375rem;
 }
 #workspace thead th { white-space: nowrap; }
 
@@ -588,4 +595,180 @@ input.erp-dropdown-search:is(:hover, :focus, :focus-visible, [aria-expanded="tru
   src: url('/fonts/noto-nastaliq-urdu-arabic.woff2') format('woff2');
   font-display: swap;
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+/* The glass calendar button takes the place of the browser's own (DateField). */
+.erp-date input::-webkit-calendar-picker-indicator { display: none; }
+
+/*
+ * The ERP's glass. Drawn with gradients and shadows only: no WebGL, no canvas and no live blur, so it
+ * costs the same as any other box. The page and its cards are plain colours;
+ * only buttons carry a sheen.
+ */
+:root {
+  --glass-fill: var(--erp-surface);
+  --glass-edge: rgb(30 30 70 / 9%);
+  --glass-shine: rgb(255 255 255 / 95%);
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 60%), rgb(255 255 255 / 0%) 48%, rgb(40 40 90 / 4%));
+  --glass-shadow: 0 1px 2px rgb(30 30 70 / 5%), 0 10px 24px -14px rgb(30 30 90 / 20%);
+}
+.dark {
+  --glass-fill: #1a1a20;
+  --glass-edge: rgb(255 255 255 / 9%);
+  --glass-shine: rgb(255 255 255 / 12%);
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%) 55%);
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 10px 24px -14px rgb(0 0 0 / 60%);
+}
+
+/* The page behind the cards: one plain colour. */
+.erp-backdrop { background: var(--erp-surface); }
+
+.glass-card {
+  isolation: auto; /* a list opened in one card must lie over the next */
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-fill);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
+  color: var(--fg);
+}
+
+/* The kit's own floating shadow is made for a single card, not for a page of them. */
+.glass-card > span.pointer-events-none.inset-0:not([class*="z-"]) { display: none; }
+.glass-card-lift { transition: border-color 120ms ease-out, box-shadow 160ms ease-out; }
+
+.glass-button {
+  border: 0;
+  background-image: var(--glass-sheen);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-shine), 0 1px 2px rgb(30 30 70 / 8%);
+  transition: background-color 120ms ease-out, box-shadow 160ms ease-out;
+}
+.glass-button:is(.bg-accent, .glass-danger) {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 14%), rgb(255 255 255 / 0%) 50%, rgb(20 20 80 / 12%));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%), inset 0 1px 0 rgb(255 255 255 / 40%), 0 1px 2px rgb(20 20 80 / 25%), 0 6px 14px -8px rgb(20 20 80 / 55%);
+}
+.dark .glass-button:not(.bg-accent, .glass-danger) { background-color: rgb(255 255 255 / 9%); }
+.dark button.glass-button:not(.bg-accent, .glass-danger, :disabled):hover { background-color: rgb(255 255 255 / 14%); }
+.glass-button [data-glass-in] { align-items: center; gap: 0.375rem; }
+.glass-track { box-shadow: inset 0 1px 2px rgb(20 20 40 / 8%); }
+.glass-badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentcolor 14%, transparent), inset 0 1px 0 rgb(255 255 255 / 45%); }
+.dark .glass-badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentcolor 18%, transparent); }
+
+@media (hover: hover) {
+  button.glass-button:not(:disabled):hover, a.glass-button:hover { box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-shine), 0 1px 2px rgb(30 30 70 / 10%), 0 4px 10px -3px rgb(30 30 70 / 22%); }
+  :is(button, a).glass-button:is(.bg-accent, .glass-danger):not(:disabled):hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%), inset 0 1px 0 rgb(255 255 255 / 40%), 0 1px 2px rgb(20 20 80 / 28%), 0 8px 16px -6px rgb(20 20 80 / 60%); }
+  .glass-card-lift:not(:disabled):hover { border-color: color-mix(in srgb, var(--accent-fill) 40%, transparent); box-shadow: inset 0 1px 0 var(--glass-shine), 0 2px 4px rgb(30 30 70 / 6%), 0 14px 28px -14px rgb(30 30 90 / 30%); }
+}
+/* A press sinks in on the same frame and eases back out on release. */
+:is(button, a).glass-button.glass-button:not(:disabled):active { box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 2px 4px rgb(10 10 40 / 24%); background-image: linear-gradient(rgb(10 10 40 / 7%), rgb(10 10 40 / 7%)); transition-duration: 0s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-button, .glass-card-lift { transition: none; }
+}
+@media print {
+  .erp-backdrop, .glass-card { background: none; }
+  .glass-card { box-shadow: none; }
+}
+
+/* White on red in both themes, as on iris. */
+.glass-danger { background-color: #c62a32; }
+.glass-danger:not(:disabled):hover { background-color: #b0232b; }
+.glass-icon { transition: background-color 120ms ease-out, color 120ms ease-out; }
+.glass-icon:active { background-color: var(--line-strong); transition-duration: 0s; }
+input[type="radio"] { accent-color: var(--accent-fill); }
+
+/* A save that worked: a ring leaves the button once, its check draws itself and the word comes in (components/ui/saved.tsx). */
+.erp-saved-mark { display: inline-flex; align-items: center; gap: 0.375rem; }
+.erp-saved-mark [data-glass-draw] { animation-delay: 0s; animation-duration: 280ms; }
+.glass-button[data-saved] { opacity: 1; animation: erp-saved-ring 420ms ease-out; }
+@keyframes erp-saved-ring { from { outline: 0 solid color-mix(in srgb, var(--accent-fill) 55%, transparent); outline-offset: 0; } to { outline: 7px solid transparent; outline-offset: 0; } }
+
+/* The picture of a dialog that has just closed. */
+.erp-leaving { position: fixed; inset: 0; width: auto; height: auto; margin: 0; border: 0; padding: 0; overflow: hidden; background: transparent; pointer-events: none; }
+.erp-leaving::before { content: ''; position: absolute; inset: 0; background: rgb(10 10 14 / 32%); }
+.dark .erp-leaving::before { background: rgb(0 0 0 / 55%); }
+.erp-leaving > div { box-shadow: var(--overlay-shadow); }
+.erp-leaving > div { animation: erp-dialog-leave 120ms var(--leave-after) ease-in both; }
+.erp-leaving::before { animation: erp-fade 120ms var(--leave-after) ease-out reverse both; }
+/* Nothing in the picture plays its entrance again, except the success. */
+.erp-leaving > div *:not([data-saved], [data-saved] *) { animation: none !important; transition: none !important; }
+@keyframes erp-dialog-leave { to { opacity: 0; transform: translateY(6px); } }
+
+/* Menus and popovers slide out from the control that opened them. */
+[data-glass-popup][data-glass-off] { animation: glass-popup-in 140ms var(--ease-out-quint); transition: opacity 90ms ease-out, translate 90ms ease-out; }
+[data-glass-popup][data-glass-off] { --from: -6px; }
+[data-glass-popup][data-glass-off][data-side="top"] { --from: 6px; }
+[data-glass-popup][data-glass-off][data-ending-style] { opacity: 0; translate: 0 var(--from); }
+@keyframes glass-popup-in { from { opacity: 0; translate: 0 var(--from); } }
+@media (prefers-reduced-motion: reduce) {
+  .glass-icon, .glass-button[data-saved], [data-glass-popup][data-glass-off] { animation: none; transition: none; translate: none; }
+}
+
+/*
+ * Sharp motion. The browser moves a picture of whatever is scaled or blurred and draws it again at the end, so
+ * words and icons go soft and then snap clear. Nothing here that holds words scales or blurs: it fades and slides.
+ */
+@keyframes erp-letter { from { opacity: 0; translate: 0 4px; } }
+:root [data-glass-letter] { display: inline-block; white-space: pre; animation: erp-letter 160ms var(--ease-out-quint) both; animation-delay: calc(var(--glass-c, 0) * 12ms); }
+:root [data-glass-in] { animation: erp-letter 160ms var(--ease-out-quint) both; }
+:root [data-glass-arrive] { animation: erp-fade 120ms ease-out; }
+:root [role="alertdialog"] { scale: 1 !important; transition: opacity 120ms ease-out, transform 180ms var(--ease-out-quint) !important; }
+:root [role="alertdialog"]:is([data-starting-style], [data-ending-style]) { transform: translateY(8px); }
+:root [data-slot="toast"], :root [role="alertdialog"] button { scale: 1 !important; }
+:root [data-glass-fallback] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-slot="command"] [data-glass-host] > span[style*="blur"] { filter: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root :is([data-glass-letter], [data-glass-in], [data-glass-arrive]) { animation: erp-fade 120ms ease-out both; }
+  :root [role="alertdialog"] { transform: none !important; }
+}
+
+/* The kit's surfaces without its WebGL engine: solid, because a live blur is slow on older PCs and
+   lets the page's words show through. */
+[data-glass-host], [data-glass-popup], [data-glass-tile] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-glass-popup], [role="alertdialog"], [data-slot="command"] > [data-glass-host] {
+  background-color: var(--erp-surface) !important;
+  color: var(--fg) !important;
+}
+[data-glass-host] { --glass-toast-tint: 100% !important; --glass-accordion-tint: 100% !important; }
+
+.erp-checkbox, .erp-switch {
+  appearance: none;
+  flex-shrink: 0;
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  background: var(--erp-surface) center / 0 no-repeat;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, background-size 180ms var(--ease-out-quint);
+}
+.erp-checkbox { width: 1.125rem; height: 1.125rem; border-radius: 0.3125rem; }
+.erp-checkbox:checked {
+  border-color: var(--accent-fill);
+  background-color: var(--accent-fill);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E");
+  background-size: 100%;
+}
+.erp-switch { position: relative; width: 2.25rem; height: 1.25rem; border-radius: 999px; border-color: transparent; background-color: var(--line-strong); }
+.erp-switch::after {
+  content: '';
+  position: absolute;
+  inset-block: 1px;
+  left: 1px;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: translate 200ms var(--ease-out-quint);
+}
+.erp-switch:checked { background-color: var(--accent-fill); }
+.erp-switch:checked::after { translate: 1rem 0; }
+.erp-checkbox:disabled, .erp-switch:disabled { cursor: not-allowed; opacity: 0.5; }
+.erp-range { height: 1.5rem; cursor: pointer; accent-color: var(--accent-fill); }
+@media (prefers-reduced-motion: reduce) { .erp-checkbox, .erp-switch, .erp-switch::after { transition: none; } }
+
+/* Rows a whole, even number of pixels tall, so the icon in the middle of one sits on the screen's pixels and stays sharp. */
+@layer base {
+  :where([class~="text-[10px]"]) { line-height: 1.4; }
+  :where([class~="text-[11px]"]) { line-height: calc(16 / 11); }
+  :where([class~="text-[11.5px]"]) { line-height: calc(16 / 11.5); }
+  :where([class~="text-[12.5px]"]) { line-height: calc(18 / 12.5); }
+  :where([class~="text-[13px]"]) { line-height: calc(20 / 13); }
+  :where([class~="text-[14px]"]) { line-height: calc(20 / 14); }
+  :where([class~="text-[15px]"]) { line-height: calc(22 / 15); }
 }

@@ -17,7 +17,7 @@ export function OrderCard({ reference, party, status, dates, lines, progress, to
   // row and a footer sized for a button, so cards line up in the grid.
   const shown = lines.slice(0, lines.length > MAX_LINES ? MAX_LINES - 1 : MAX_LINES);
   const hidden = lines.length - shown.length;
-  return <Card className="flex h-full w-full max-w-[25rem] flex-col gap-3 rounded-xl p-4">
+  return <Card className="flex h-full w-full max-w-[25rem] flex-col gap-3 p-4">
     <div className="flex min-h-6 items-start justify-between gap-x-3">
       <h2 className="truncate font-semibold">{reference}</h2>
       <span className="shrink-0"><StatusLabel {...status} /></span>
@@ -38,7 +38,7 @@ export function OrderCard({ reference, party, status, dates, lines, progress, to
         <span>{progress.label}</span><strong className="tabular-nums">{progress.percent}%</strong>
       </div>
       <progress aria-label={progress.accessibleLabel} value={progress.value} max={progress.max}
-        className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-3 dark:bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-green-700 [&::-moz-progress-bar]:bg-green-700 dark:[&::-webkit-progress-bar]:bg-surface-3 dark:[&::-webkit-progress-value]:bg-green-500 dark:[&::-moz-progress-bar]:bg-green-500" />
+        className="block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-success [&::-moz-progress-bar]:bg-success" />
       <p className="truncate text-xs text-fg-3 dark:text-fg-3">{progress.detail}</p>
     </div>
     <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 dark:border-line">

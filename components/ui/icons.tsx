@@ -1,7 +1,8 @@
 /**
  * GMS icon set. Phosphor icons, exported under the names the app already uses.
- * Concept icons (navigation, records, documents) render duotone; small utility
- * glyphs (check, close, carets, arrows, plus) render bold so they stay crisp at 12–16px.
+ * Concept icons (navigation, records, documents) render regular with a slightly heavier line, because at 16px
+ * Phosphor's own 1px line and duotone's pale fill look hazy; the open page's menu icon alone is duotone.
+ * Small utility glyphs (check, close, carets, arrows, plus) render bold.
  */
 import { forwardRef, type ComponentType, type SVGProps } from 'react';
 import type { Icon as PhosphorIcon, IconWeight } from '@phosphor-icons/react';
@@ -98,73 +99,76 @@ function icon(Base: PhosphorIcon, defaultWeight: IconWeight, name: string): Luci
     { strokeWidth: _strokeWidth, absoluteStrokeWidth: _absolute, weight, ...props },
     ref,
   ) {
-    return <Base ref={ref} weight={weight ?? defaultWeight} aria-hidden={props['aria-label'] ? undefined : true} {...props} />;
+    const drawn = weight ?? defaultWeight;
+    // Phosphor fills its shapes; a stroke in the same colour (in 256ths of the icon) thickens the line.
+    const line = drawn === 'regular' || drawn === 'duotone' ? { stroke: 'currentColor', strokeWidth: 5 } : {};
+    return <Base ref={ref} weight={drawn} {...line} aria-hidden={props['aria-label'] ? undefined : true} {...props} />;
   });
   Wrapped.displayName = name;
   return Wrapped as unknown as LucideIcon;
 }
 
-const duo = (Base: PhosphorIcon, name: string) => icon(Base, 'duotone', name);
+const concept = (Base: PhosphorIcon, name: string) => icon(Base, 'regular', name);
 const glyph = (Base: PhosphorIcon, name: string) => icon(Base, 'bold', name);
 
 // Concept icons
-export const AlertCircle = duo(WarningCircle, 'AlertCircle');
-export const AlertTriangle = duo(Warning, 'AlertTriangle');
-export const TriangleAlert = duo(Warning, 'TriangleAlert');
-export const Banknote = duo(Money, 'Banknote');
-export const BarChart3 = duo(ChartBar, 'BarChart3');
-export const Database = duo(PDatabase, 'Database');
-export const PieChart = duo(ChartPieSlice, 'PieChart');
-export const Bell = duo(PBell, 'Bell');
-export const Boxes = duo(Cube, 'Boxes');
-export const Calculator = duo(PCalculator, 'Calculator');
-export const CalendarClock = duo(CalendarCheck, 'CalendarClock');
-export const CalendarDays = duo(CalendarDots, 'CalendarDays');
-export const CheckCircle2 = duo(CheckCircle, 'CheckCircle2');
-export const CircleHelp = duo(PInfo, 'CircleHelp');
-export const ClipboardCheck = duo(ClipboardText, 'ClipboardCheck');
-export const ClipboardList = duo(ListChecks, 'ClipboardList');
-export const Clock = duo(PClock, 'Clock');
-export const Clock3 = duo(PClock, 'Clock3');
-export const Compass = duo(PCompass, 'Compass');
-export const Copy = duo(PCopy, 'Copy');
-export const Factory = duo(PFactory, 'Factory');
-export const Fan = duo(PFan, 'Fan');
-export const FileText = duo(PFileText, 'FileText');
-export const FolderPlus = duo(PFolderPlus, 'FolderPlus');
-export const Info = duo(PInfo, 'Info');
-export const Landmark = duo(Bank, 'Landmark');
-export const Layers = duo(Stack, 'Layers');
-export const Layers3 = duo(StackSimple, 'Layers3');
-export const LayoutGrid = duo(SquaresFour, 'LayoutGrid');
-export const Lock = duo(PLock, 'Lock');
-export const Map = duo(MapTrifold, 'Map');
-export const MessageCircle = duo(ChatCircle, 'MessageCircle');
-export const WhatsApp = duo(WhatsappLogo, 'WhatsApp');
-export const Volume2 = duo(SpeakerHigh, 'Volume2');
-export const VolumeX = duo(SpeakerSlash, 'VolumeX');
-export const Phone = duo(PPhone, 'Phone');
-export const Send = duo(PaperPlaneTilt, 'Send');
-export const Moon = duo(PMoon, 'Moon');
-export const LogOut = duo(PSignOut, 'LogOut');
-export const Package = duo(PPackage, 'Package');
-export const Printer = duo(PPrinter, 'Printer');
-export const Receipt = duo(PReceipt, 'Receipt');
-export const Recycle = duo(PRecycle, 'Recycle');
-export const Scale = duo(Scales, 'Scale');
-export const Settings = duo(GearSix, 'Settings');
-export const SlidersHorizontal = duo(PSlidersHorizontal, 'SlidersHorizontal');
-export const Trash2 = duo(Trash, 'Trash2');
-export const TrendingUp = duo(TrendUp, 'TrendingUp');
-export const Truck = duo(PTruck, 'Truck');
-export const Wrench = duo(PWrench, 'Wrench');
-export const UserRound = duo(User, 'UserRound');
-export const Users = duo(PUsers, 'Users');
-export const Wallet = duo(PWallet, 'Wallet');
-export const PanelLeftClose = duo(SidebarSimple, 'PanelLeftClose');
-export const PanelLeftOpen = duo(SidebarSimple, 'PanelLeftOpen');
-export const MenuTree = duo(TreeStructure, 'MenuTree');
-export const Pencil = duo(PencilSimple, 'Pencil');
+export const AlertCircle = concept(WarningCircle, 'AlertCircle');
+export const AlertTriangle = concept(Warning, 'AlertTriangle');
+export const TriangleAlert = concept(Warning, 'TriangleAlert');
+export const Banknote = concept(Money, 'Banknote');
+export const BarChart3 = concept(ChartBar, 'BarChart3');
+export const Database = concept(PDatabase, 'Database');
+export const PieChart = concept(ChartPieSlice, 'PieChart');
+export const Bell = concept(PBell, 'Bell');
+export const Boxes = concept(Cube, 'Boxes');
+export const Calculator = concept(PCalculator, 'Calculator');
+export const CalendarClock = concept(CalendarCheck, 'CalendarClock');
+export const CalendarDays = concept(CalendarDots, 'CalendarDays');
+export const CheckCircle2 = concept(CheckCircle, 'CheckCircle2');
+export const CircleHelp = concept(PInfo, 'CircleHelp');
+export const ClipboardCheck = concept(ClipboardText, 'ClipboardCheck');
+export const ClipboardList = concept(ListChecks, 'ClipboardList');
+export const Clock = concept(PClock, 'Clock');
+export const Clock3 = concept(PClock, 'Clock3');
+export const Compass = concept(PCompass, 'Compass');
+export const Copy = concept(PCopy, 'Copy');
+export const Factory = concept(PFactory, 'Factory');
+export const Fan = concept(PFan, 'Fan');
+export const FileText = concept(PFileText, 'FileText');
+export const FolderPlus = concept(PFolderPlus, 'FolderPlus');
+export const Info = concept(PInfo, 'Info');
+export const Landmark = concept(Bank, 'Landmark');
+export const Layers = concept(Stack, 'Layers');
+export const Layers3 = concept(StackSimple, 'Layers3');
+export const LayoutGrid = concept(SquaresFour, 'LayoutGrid');
+export const Lock = concept(PLock, 'Lock');
+export const Map = concept(MapTrifold, 'Map');
+export const MessageCircle = concept(ChatCircle, 'MessageCircle');
+export const WhatsApp = concept(WhatsappLogo, 'WhatsApp');
+export const Volume2 = concept(SpeakerHigh, 'Volume2');
+export const VolumeX = concept(SpeakerSlash, 'VolumeX');
+export const Phone = concept(PPhone, 'Phone');
+export const Send = concept(PaperPlaneTilt, 'Send');
+export const Moon = concept(PMoon, 'Moon');
+export const LogOut = concept(PSignOut, 'LogOut');
+export const Package = concept(PPackage, 'Package');
+export const Printer = concept(PPrinter, 'Printer');
+export const Receipt = concept(PReceipt, 'Receipt');
+export const Recycle = concept(PRecycle, 'Recycle');
+export const Scale = concept(Scales, 'Scale');
+export const Settings = concept(GearSix, 'Settings');
+export const SlidersHorizontal = concept(PSlidersHorizontal, 'SlidersHorizontal');
+export const Trash2 = concept(Trash, 'Trash2');
+export const TrendingUp = concept(TrendUp, 'TrendingUp');
+export const Truck = concept(PTruck, 'Truck');
+export const Wrench = concept(PWrench, 'Wrench');
+export const UserRound = concept(User, 'UserRound');
+export const Users = concept(PUsers, 'Users');
+export const Wallet = concept(PWallet, 'Wallet');
+export const PanelLeftClose = concept(SidebarSimple, 'PanelLeftClose');
+export const PanelLeftOpen = concept(SidebarSimple, 'PanelLeftOpen');
+export const MenuTree = concept(TreeStructure, 'MenuTree');
+export const Pencil = concept(PencilSimple, 'Pencil');
 
 // Utility glyphs
 export const Loader = glyph(PCircleNotch, 'Loader');
