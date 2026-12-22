@@ -67,7 +67,7 @@ export function AttendanceView() {
               <span>Attendance date</span>
               <DateField value={date} max={today} className={inputClass} onChange={event => setDate(event.target.value)} />
             </label>
-            <GlassButtonGroup size="sm" aria-label="Move by day" className="mb-0.5 bg-surface">
+            <GlassButtonGroup size="sm" aria-label="Move by day" className="glass-button mb-0.5 bg-surface">
               <GlassButtonGroupItem aria-label="Previous day" disabled={!validDate} onClick={() => setDate(shiftDate(date, -1))}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
               <GlassButtonGroupItem onClick={() => setDate(today)}>Today</GlassButtonGroupItem>
               <GlassButtonGroupItem aria-label="Next day" disabled={!validDate || date >= today} onClick={() => setDate(shiftDate(date, 1))}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>

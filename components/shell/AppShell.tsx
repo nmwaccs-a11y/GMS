@@ -15,17 +15,15 @@ import { useNavStyle } from './nav-style';
 import { OverdueAlerts } from './OverdueAlerts';
 import { cn } from '@/lib/utils';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { setGlassTempo } from '@/components/liquid-glass/engine';
+import { GlassSwitch } from '@/components/ui/Glass';
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu';
 import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu';
 import { GlassPopover, GlassPopoverContent, GlassPopoverTitle, GlassPopoverTrigger } from '@/components/liquid-glass/glass-popover';
 import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from '@/components/liquid-glass/glass-search';
 import { GlassToaster, toast as glassToast } from '@/components/liquid-glass/glass-toast';
-import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from '@/components/ui/Loading';
 
-setGlassTempo('quick');
 
 /** The header sits on the page: a short shadow, not the kit's floating one. */
 const SEARCH_OPTICS = { shadow: 0.6, shadowSoftness: 0.8, shadowOffset: 0.6 };
@@ -306,7 +304,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             : <label className={cn(navRowClass, 'px-2.5 text-fg-3 hover:bg-surface-3 hover:text-fg')}>
               <Moon className="size-4 shrink-0" weight="regular" aria-hidden="true" /><span className="flex-1 truncate">Dark mode</span>
-              <Switch label="" size="sm" color="#5b5bd6" checked={darkMode} onChange={toggleDarkMode} />
+              <GlassSwitch checked={darkMode} onChange={toggleDarkMode} />
             </label>}
           {auth.enabled && (
             <button type="button" title={collapsed ? 'Sign out' : undefined} aria-label="Sign out" disabled={signingOut}
@@ -320,8 +318,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1 md:py-2 md:pr-2">
-        <div className="min-h-dvh bg-surface md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
-        <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-2.5 border-b border-line bg-surface/85 px-3 backdrop-blur-md backdrop-saturate-150 md:rounded-t-xl sm:px-5">
+        <div className="erp-backdrop min-h-dvh md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
+        <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-2.5 border-b border-line bg-surface px-3 md:rounded-t-xl sm:px-5">
           <button type="button" ref={menuTrigger} aria-label="Open navigation" aria-expanded={mobileMenu} aria-controls="factory-menu" onClick={() => setMobileMenu(true)} className={cn(iconButtonClass, 'md:hidden')}>
             <Menu className="size-4" aria-hidden="true" />
           </button>

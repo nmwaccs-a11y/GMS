@@ -41,7 +41,7 @@ export function PeriodButton({ period, onChange, label = 'Dates', className }: {
 }) {
   const [open, setOpen] = useState(false);
   return <>
-    <GlassButtonGroup size="sm" aria-label={label} className={cn('shrink-0 bg-surface', className)}>
+    <GlassButtonGroup size="sm" aria-label={label} className={cn('glass-button shrink-0 bg-surface', className)}>
       <GlassButtonGroupItem aria-haspopup="dialog" aria-label={label + ': ' + periodLabel(period)} onClick={() => setOpen(true)} className="gap-1.5 whitespace-nowrap">
         <CalendarDays aria-hidden="true" /><span>{periodLabel(period)}</span>
       </GlassButtonGroupItem>

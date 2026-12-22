@@ -304,7 +304,7 @@ export function SettingsView() {
         </div>
         <div className="flex items-center justify-between pt-2">
           <span />
-          <GlassActionButton material="tinted" className="bg-accent text-white" disabled={!plantName.trim()} resetAfter={2000}
+          <GlassActionButton material="tinted" className="glass-button bg-accent text-white" disabled={!plantName.trim()} resetAfter={2000}
             successLabel={sharedLedger ? 'Saved' : 'Saved on this browser'}
             onAction={() => saveFactoryDetails({ name: plantName.trim(), address: plantAddress.trim(), copperTolerance: copperTol })}>
             Save factory details

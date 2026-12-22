@@ -169,6 +169,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
   const syncRef = useRef<((slide: boolean) => void) | null>(null)
 
   useEffect(() => {
+    if (process.env.GLASS_ENGINE === 'off') return // GMS
     const canvas = canvasRef.current
     const root = canvas?.parentElement
     const ctx = canvas?.getContext('2d')

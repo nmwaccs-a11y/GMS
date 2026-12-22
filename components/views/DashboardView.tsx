@@ -9,6 +9,7 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, Circl
 
 import { cn } from '@/lib/utils';
 import { ActivityHeatmap, ProductionChart } from '@/components/views/DashboardCharts';
+import { Card } from '@/components/ui/Primitives';
 import { activityMonths, dashboardRangeLabel, previousDashboardRange, recordsInRange } from '@/lib/dashboard-data';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { inventoryValue } from '@/lib/inventory-cost';
@@ -250,7 +251,7 @@ export function DashboardView() {
         </div>
       </header>
 
-      <section aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)',
+      <Card role="region" aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden',
         permissions.canViewAccountsCogs ? 'xl:grid-cols-5' : 'max-w-2xl')}>
         {metrics.map((metric, index) => (
           <button key={metric.label} type="button" onClick={metric.action} style={{ ['--stagger' as string]: index }}
@@ -282,7 +283,7 @@ export function DashboardView() {
             <span className="sr-only">{metric.description}</span>
           </button>
         ))}
-      </section>
+      </Card>
 
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -291,7 +292,7 @@ export function DashboardView() {
         <ProductionChart key={`production-${rangeKey}`} production={production} onOpen={productionAction} />
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="attention-title" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
+        <Card role="region" aria-labelledby="attention-title" className="min-w-0">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
             <h2 id="attention-title" className="text-[13px] font-semibold">Needs attention</h2>
             <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
@@ -318,9 +319,9 @@ export function DashboardView() {
             <span className="grid size-8 place-items-center rounded-lg bg-success-soft text-success"><Check className="size-4" aria-hidden="true" /></span>
             Nothing needs your attention. Everything posted is in order.
           </div>}
-        </section>
+        </Card>
 
-        <section aria-labelledby="quick-tasks" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
+        <Card role="region" aria-labelledby="quick-tasks" className="min-w-0">
           <div className="border-b border-line px-5 py-3.5">
             <h2 id="quick-tasks" className="text-[13px] font-semibold">Quick tasks</h2>
           </div>
@@ -340,7 +341,7 @@ export function DashboardView() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       </div>
 
     </div>

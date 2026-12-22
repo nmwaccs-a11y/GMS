@@ -115,7 +115,7 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
             changeYear(touch.clientX < start.x ? 1 : -1);
           }
         }}>
-        <GlassButtonGroup aria-label="Year" className="w-full bg-surface [&>*]:flex-1">
+        <GlassButtonGroup aria-label="Year" className="glass-button w-full bg-surface [&>*]:flex-1">
           <GlassButtonGroupItem aria-label="Previous year" disabled={year === '0001'} onClick={() => changeYear(-1)}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
           <GlassButtonGroupItem className="text-base tabular-nums" aria-label={'Select whole year ' + year} onClick={() => chooseYear(year)}>{year}</GlassButtonGroupItem>
           <GlassButtonGroupItem aria-label="Next year" disabled={year === '9999'} onClick={() => changeYear(1)}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>
@@ -124,7 +124,7 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
       {showDays ? <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SecondaryButton type="button" onClick={() => setShowDays(false)}>Choose month</SecondaryButton>
-          <GlassButtonGroup aria-label="Month" size="sm" className="bg-surface">
+          <GlassButtonGroup aria-label="Month" size="sm" className="glass-button bg-surface">
             <GlassButtonGroupItem aria-label="Previous month" disabled={month === '0001-01'} onClick={() => changeMonth(-1)}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
             <GlassButtonGroupText className="min-w-27 justify-center" aria-live="polite">{monthLabel}</GlassButtonGroupText>
             <GlassButtonGroupItem aria-label="Next month" disabled={month === '9999-12'} onClick={() => changeMonth(1)}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>

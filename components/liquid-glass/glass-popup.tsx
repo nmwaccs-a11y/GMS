@@ -1058,6 +1058,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   }
 
   const setTrigger = (canvas: HTMLCanvasElement | null) => {
+    if (process.env.GLASS_ENGINE === 'off') return () => {} // GMS
     const el = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
     engine = getGlassEngine()
@@ -1500,6 +1501,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let panelPage: Page | null = null
   const setPanel = (canvas: HTMLCanvasElement | null, hold: HTMLElement | null, cardShadow: HTMLElement | null) => {
     const el = canvas?.parentElement
+    if (process.env.GLASS_ENGINE === 'off') {
+      // GMS: the popup's plain look.
+      if (el) el.dataset.glassOff = ''
+      return () => {}
+    }
     const ctx = canvas?.getContext('2d')
     if (!canvas || !el || !ctx) return () => {}
     const e = getGlassEngine()

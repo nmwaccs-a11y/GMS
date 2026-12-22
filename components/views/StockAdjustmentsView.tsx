@@ -5,7 +5,7 @@ import { EditRegisterButton } from './EditRegisterButton';
 import { useState, type FormEvent } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } from '@/components/ui/icons';
 import { PeriodButton, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
-import { Card, EmptyState, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, inputClass, RegisterSearch } from '@/components/ui/Primitives';
 import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
 import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown, fieldControlClass } from '@/components/ui/SearchableDropdown';
@@ -177,11 +177,8 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
           </div>
           {history.length > 0 && <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_10rem]">
             <PeriodButton period={period} onChange={value => { setPeriod(value); setVisibleCount(historyPageSize); }} label="Adjustment dates" className="[&>button]:h-auto [&>button]:min-h-full" />
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-              <input type="search" aria-label="Search adjustments" placeholder="Search item, reference, or reason"
-                value={search} onChange={event => { setSearch(event.target.value); setVisibleCount(historyPageSize); }} className={cn(fieldControlClass, 'pl-9')} />
-            </div>
+            <RegisterSearch label="Search adjustments" placeholder="Search item, reference, or reason" value={search}
+              onChange={value => { setSearch(value); setVisibleCount(historyPageSize); }} className="sm:w-full" />
             <SearchableDropdown aria-label="Filter adjustments" value={filter} onChange={value => { setFilter(value); setVisibleCount(historyPageSize); }}
               options={[{ value: 'all', label: 'All adjustments' }, { value: 'in', label: 'Increases' }, { value: 'out', label: 'Reductions' }]} />
           </div>}

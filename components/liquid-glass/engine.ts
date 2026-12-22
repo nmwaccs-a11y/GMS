@@ -3579,6 +3579,8 @@ let engine: GlassEngine | null | undefined
 
 /** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
 export function getGlassEngine(): GlassEngine | null {
+  // GMS: the engine is off (GLASS_ENGINE in next.config.ts), so every component keeps its plain CSS look.
+  if (process.env.GLASS_ENGINE === 'off') return null
   if (typeof window === 'undefined') return null
   if (engine === undefined) engine = createEngine()
   return engine

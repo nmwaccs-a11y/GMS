@@ -73,7 +73,7 @@ export function ThursdayThekaView() {
           <DateField value={payDate} className={inputClass}
             onChange={event => { if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setPayDate(thursdayOnOrAfter(event.target.value)); }} />
         </label>
-        <GlassButtonGroup size="sm" aria-label="Move by pay week" className="mb-0.5 bg-surface">
+        <GlassButtonGroup size="sm" aria-label="Move by pay week" className="glass-button mb-0.5 bg-surface">
           <GlassButtonGroupItem aria-label="Previous pay week" onClick={() => setPayDate(shiftDate(payDate, -7))}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
           <GlassButtonGroupItem onClick={() => setPayDate(current)}>Current cycle</GlassButtonGroupItem>
           <GlassButtonGroupItem aria-label="Next pay week" onClick={() => setPayDate(shiftDate(payDate, 7))}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>

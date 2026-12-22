@@ -38,7 +38,7 @@ export default function WelcomePage() {
         <h1 className="text-5xl font-semibold leading-[.98] tracking-[-.04em] sm:text-6xl lg:text-7xl">From copper wire to finished fans.</h1>
         <p className="mt-6 max-w-md text-lg leading-relaxed text-fg-2">GMS Fans ERP brings purchasing, motor winding, assembly, sales, and accounts into one factory workspace.</p>
         <div className="mt-7">
-          <GlassActionButton material="tinted" size="lg" className="bg-accent text-white" onAction={() => router.prefetch('/')} sweep={{ from: 'left', change: open, colors: ['#3a3aa8', '#5b5bd6', '#a5a5f5', '#e4e4ff'] }}>
+          <GlassActionButton material="tinted" size="lg" className="glass-button bg-accent text-white" onAction={() => router.prefetch('/')} sweep={{ from: 'left', change: open, colors: ['#3a3aa8', '#5b5bd6', '#a5a5f5', '#e4e4ff'] }}>
             Open factory workspace
           </GlassActionButton>
         </div>
