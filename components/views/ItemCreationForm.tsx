@@ -1,10 +1,7 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { FieldError, Modal, inputClass } from '@/components/ui/Primitives';
-import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
-import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
-import { DateField } from '@/components/ui/DateField';
+import { FieldError, Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { ITEM_KINDS, UNIT_LABELS, itemFields, nextItemSku, quantityStep } from '@/lib/item-master';
 import { productCategories } from '@/lib/product-categories';
 import { factoryDate } from '@/lib/procurement';
@@ -117,8 +114,8 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
     subtitle={'Code ' + nextCode + ' is assigned when you save.'}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
-      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-      <PrimaryButton type="submit" form="new-catalog-item">Save item</PrimaryButton>
+      <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
+      <button type="submit" form="new-catalog-item" className={primaryBtnClass}>Save item</button>
     </div>}>
     <form id="new-catalog-item" onSubmit={submit} noValidate className="space-y-5">
       {error && <FieldError message={error} />}
@@ -180,8 +177,8 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
           <legend className="px-1 text-sm font-medium">Fits these products (optional)</legend>
           <div className="grid max-h-32 gap-1.5 overflow-y-auto text-sm sm:grid-cols-2">
             {fans.map(item => <label key={item.id} className="flex min-w-0 items-center gap-2">
-              <GlassCheckbox checked={compatibleFanIds.includes(item.id)}
-                onChange={checked => setCompatibleFanIds(previous => checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
+              <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]" checked={compatibleFanIds.includes(item.id)}
+                onChange={event => setCompatibleFanIds(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
               <span className="truncate">{item.name}</span>
             </label>)}
           </div>
@@ -194,7 +191,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
             value={openingQty} onChange={event => setOpeningQty(event.target.value)} /></Field>
           <Field label={`Unit cost (PKR / ${baseUnit})`}><input className={inputClass} name="openingRate" type="number" min="0" step="0.01" placeholder="0.00"
             value={openingRate} onChange={event => setOpeningRate(event.target.value)} /></Field>
-          <Field label="As of"><DateField className={inputClass} name="openingDate" defaultValue={factoryDate()} max={factoryDate()} /></Field>
+          <Field label="As of"><input className={inputClass} name="openingDate" type="date" defaultValue={factoryDate()} max={factoryDate()} /></Field>
         </div>
         <p className="text-xs text-fg-3">
           {openingValue > 0 ? <>Stock value <strong className="font-semibold text-fg">{formatPKR(openingValue)}</strong> goes into {location || 'the default location'} and is posted to inventory against Opening Inventory Balance.</>
@@ -202,12 +199,12 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
         </p>
       </Step>}
 
-      <GlassAccordion variant="tiles" tint={1} bounce={false} className="w-full">
-        <GlassAccordionItem value="stock-settings">
-        <GlassAccordionTrigger><span>Stock and purchasing settings <span className="font-normal opacity-70">· optional</span></span></GlassAccordionTrigger>
-        {/* Kept in the form while closed, so its defaults are saved. */}
-        <GlassAccordionContent keepMounted>
-        <div className="space-y-3.5">
+      <details className="group rounded-lg border border-line">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-semibold hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+          <span>Stock and purchasing settings <span className="font-normal text-fg-3">· optional</span></span>
+          <ChevronDown className="size-4 text-fg-3 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="space-y-3.5 border-t border-line px-4 py-4">
           <div className={grid}>
             <Field label="Default stock location"><input className={inputClass} value={location} onChange={event => setLocation(event.target.value)} /></Field>
             <Field label={`Reorder level (${baseUnit})`} hint="Shows a low-stock alert at or below this."><input className={inputClass} name="reorder" type="number" min="0" step={quantityStep(baseUnit)} defaultValue="0" /></Field>
@@ -223,9 +220,7 @@ export function ItemCreationForm({ onClose, onCreated }: { onClose: () => void; 
           {kind === 'wire' && <p className="text-xs text-fg-3">Wire is received by measured net kg. Spool count is kept separately from stock weight.</p>}
           <Field label="Notes"><textarea className={inputClass} name="note" rows={2} /></Field>
         </div>
-        </GlassAccordionContent>
-        </GlassAccordionItem>
-      </GlassAccordion>
+      </details>
     </form>
   </Modal>;
 }

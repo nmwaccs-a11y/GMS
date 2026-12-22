@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, EmptyState, PageHeader, RegisterSearch, RegisterToolbar, StatusLabel } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, RegisterSearch, RegisterToolbar, StatusLabel, secondaryBtnClass } from '@/components/ui/Primitives';
 import { useErp } from '@/lib/erp-store';
 import { formatPKR, getRolePermissions } from '@/lib/erp-engine';
 import { IconAction } from '@/components/ui/IconAction';
@@ -11,7 +11,6 @@ import { agedBalances, partyActivity } from '@/lib/party-ledger';
 import { CUSTOMER_TYPES, partyOpening, type PartyKind } from '@/lib/party-master';
 import type { Dealer, Supplier } from '@/lib/erp-types';
 import { AddPartyButton, EditPartyButton, PartyFormDialog, canManageParties } from './AddPartyButton';
-import { SecondaryButton } from '@/components/ui/Glass';
 
 const th = 'whitespace-nowrap px-4 py-3 font-medium';
 const td = 'px-4 py-3 align-middle';
@@ -42,7 +41,7 @@ export function PartyRegister({ kind }: { kind: PartyKind }) {
     <RegisterToolbar label={noun + ' filters'}>
       <RegisterSearch label={'Search ' + noun + 's'} placeholder="Search by name, code, city, phone, NTN or CNIC" value={query} onChange={setQuery} />
       <p className="text-xs text-fg-3">{rows.length} of {all.length} {noun}s</p>
-      {route.selectedId && <SecondaryButton type="button" onClick={() => navigate('master_data', customer ? 'customers_dealers' : 'suppliers')}>Show all {noun}s</SecondaryButton>}
+      {route.selectedId && <button type="button" className={secondaryBtnClass} onClick={() => navigate('master_data', customer ? 'customers_dealers' : 'suppliers')}>Show all {noun}s</button>}
     </RegisterToolbar>
     <Card className="overflow-hidden">
       {rows.length ? <div className="overflow-x-auto">

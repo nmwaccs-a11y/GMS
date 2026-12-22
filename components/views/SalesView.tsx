@@ -23,8 +23,9 @@ import {
   PageHeader,
   StatusLabel,
   inputClass,
+  primaryBtnClass,
+  secondaryBtnClass,
 } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton, selectedButtonClass } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 import { PeriodButton, PeriodNote, inPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 
@@ -128,22 +129,23 @@ export function SalesView() {
                       <td className="py-3 px-5 text-right">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                           {dsp.status === 'dispatched' && (
-                            <SecondaryButton
+                            <button
                               type="button"
                               onClick={() => advanceDispatchStatus(dsp.id, '', '')}
+                              className={secondaryBtnClass}
                             >
                               Confirm Delivered
-                            </SecondaryButton>
+                            </button>
                           )}
                           {invoice && (
-                            <SecondaryButton
+                            <button
                               type="button"
                               onClick={() => setOpenDispatchId(dsp.id)}
-                              className={dsp.status === 'ready_to_ship' ? selectedButtonClass : undefined}
+                              className={dsp.status === 'ready_to_ship' ? primaryBtnClass : secondaryBtnClass}
                             >
                               <Truck className="w-3.5 h-3.5" />
                               <span>{dsp.status === 'ready_to_ship' ? 'Dispatch' : 'Dispatch note'}</span>
-                            </SecondaryButton>
+                            </button>
                           )}
                         </div>
                       </td>
@@ -178,12 +180,13 @@ export function SalesView() {
                     className={cn(inputClass, 'w-52 font-mono')}
                   />
                 </div>
-                <PrimaryButton
+                <button
                   type="button"
+                  className={primaryBtnClass}
                   onClick={() => advanceDispatchStatus(openDispatch.id, openVehicle, openReceipt)}
                 >
                   <Truck className="w-3.5 h-3.5" /> Mark dispatched
-                </PrimaryButton>
+                </button>
               </div>
             ) : undefined}
           />

@@ -30,8 +30,9 @@ import {
   StatusLabel,
   RegisterSearch,
   RegisterToolbar,
+  primaryBtnClass,
+  secondaryBtnClass,
 } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 
 export function CatalogView() {
@@ -101,13 +102,14 @@ export function CatalogView() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <SecondaryButton
+            <button
               type="button"
               onClick={() => navigate('master_data', 'items')}
+              className={secondaryBtnClass}
             >
               <ArrowLeft className="w-4 h-4" />
               <span>All Items</span>
-            </SecondaryButton>
+            </button>
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-[20px] font-semibold text-fg dark:text-white">
@@ -126,19 +128,21 @@ export function CatalogView() {
           </div>
 
           <div className="flex items-center gap-2">
-            <SecondaryButton
+            <button
               type="button"
               onClick={() => navigate('master_data', 'boms')}
+              className={secondaryBtnClass}
             >
               <Layers className="w-4 h-4" />
               <span>Open product recipes</span>
-            </SecondaryButton>
-            <PrimaryButton
+            </button>
+            <button
               type="button"
               onClick={() => navigate('purchasing', 'goods_receipts')}
+              className={primaryBtnClass}
             >
               Receive Stock (GRN)
-            </PrimaryButton>
+            </button>
           </div>
         </div>
 
@@ -322,20 +326,22 @@ export function CatalogView() {
         subtitle="Materials, parts, sub-assemblies, finished products and scrap, each with its own item code."
         actions={
           <>
-            <SecondaryButton
+            <button
               type="button"
               onClick={() => navigate('master_data', 'boms')}
+              className={secondaryBtnClass}
             >
               <Layers className="size-4" aria-hidden="true" />
               <span>Product recipes</span>
-            </SecondaryButton>
-            <PrimaryButton
+            </button>
+            <button
               type="button"
               onClick={() => setCreateOpen(true)}
+              className={primaryBtnClass}
             >
               <Plus className="size-4" aria-hidden="true" />
               <span>Add item</span>
-            </PrimaryButton>
+            </button>
           </>
         }
       />

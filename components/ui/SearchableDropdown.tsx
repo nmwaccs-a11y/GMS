@@ -128,21 +128,21 @@ export function SearchableDropdown({
         <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-fg-3 transition-transform duration-200 ease-(--ease-out-quint)', open && 'rotate-180')} />
       </button>
       {open && (
-        <div ref={popup} popover="manual" data-glass-skip=""
+        <div ref={popup} popover="manual"
           // A click inside the list must not reach a wrapping <label>, which would click the trigger and reopen the list.
-          onClick={event => event.preventDefault()} className="erp-search-popover erp-no-scrollbar absolute inset-x-0 top-full z-20 mt-1 min-w-0 flex-col overflow-visible rounded-2xl border border-line bg-surface p-1.5 text-fg shadow-(--overlay-shadow) [&:popover-open]:flex">
-          <div className={showSearch ? 'relative -mx-1.5 -mt-1.5 mb-1 shrink-0 border-b border-line' : 'sr-only'}>
+          onClick={event => event.preventDefault()} className="erp-search-popover erp-no-scrollbar absolute inset-x-0 top-full z-20 mt-1 min-w-0 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-fg shadow-(--overlay-shadow)">
+          <div className={showSearch ? 'relative -mx-1.5 -mt-1.5 mb-1 border-b border-line' : 'sr-only'}>
             <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-4" />
             <input ref={search} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
               aria-activedescendant={matches.length ? listId + '-' + active : undefined}
               placeholder={searchPlaceholder} className="erp-dropdown-search h-10 w-full pl-10 pr-3 text-[13px] text-fg placeholder:text-fg-4" value={query}
               onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={handleSearchKey} />
           </div>
-          <div id={listId} role="listbox" aria-label={placeholder} className="erp-no-scrollbar relative max-h-56 min-h-0 overflow-y-auto overscroll-contain">
+          <div id={listId} role="listbox" aria-label={placeholder} className="erp-no-scrollbar max-h-56 overflow-y-auto overscroll-contain">
             {matches.map((option, index) => (
               <div key={option.value} id={listId + '-' + index} role="option" aria-selected={option.value === value}
                 onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => select(option)}
-                className={'flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[13px] ' + (active === index ? 'bg-surface-3' : '')}>
+                className={'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] ' + (active === index ? 'bg-surface-3' : '')}>
                 <span className="min-w-0">
                   <span className="block leading-snug">{option.label}</span>
                   {option.detail && <span className="text-xs text-fg-3 dark:text-fg-3">{option.detail}</span>}

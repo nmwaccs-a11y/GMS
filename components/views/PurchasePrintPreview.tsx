@@ -3,8 +3,7 @@
 import { Bone, Spinner } from '@/components/ui/Loading';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MessageCircle, Printer } from '@/components/ui/icons';
-import { Modal } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { purchasePaperHtml, purchasePdfFile } from '@/lib/purchase-paper';
 import type { PurchaseDocument } from '@/lib/print-purchase';
 import { cn } from '@/lib/utils';
@@ -98,13 +97,13 @@ export function PurchasePrintPreview({ record, company, onClose, title, subtitle
   return <Modal open compact maxWidth="max-w-3xl" bodyClassName="p-3 sm:p-4" title={title ?? record.title} subtitle={subtitle ?? record.reference} onClose={onClose} footer={footer}
     headerActions={<>
       {extraActions}
-      <SecondaryButton type="button" onClick={sharePdf} disabled={sharing || !ready}
-        className="border-emerald-200 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950">
+      <button type="button" onClick={sharePdf} disabled={sharing || !ready}
+        className={cn(secondaryBtnClass, 'border-emerald-200 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950')}>
         {sharing ? <Spinner label="Preparing PDF" /> : <MessageCircle className="size-4" aria-hidden="true" />} WhatsApp PDF
-      </SecondaryButton>
-      <PrimaryButton type="button" onClick={print} disabled={!ready}>
+      </button>
+      <button type="button" onClick={print} disabled={!ready} className={primaryBtnClass}>
         <Printer className="size-4" aria-hidden="true" /> Print
-      </PrimaryButton>
+      </button>
     </>}>
     {before}
     {feedback && <p role="status" className="mb-3 text-sm text-fg-2 dark:text-fg-2">{feedback}</p>}

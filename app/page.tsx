@@ -1,11 +1,12 @@
 'use client';
 
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { ErpProvider, useErp } from '@/lib/erp-store';
 import { AuthGate } from '@/lib/auth';
 import { AppShell } from '@/components/shell/AppShell';
 import { DashboardView } from '@/components/views/DashboardView';
 import { PAGE_VIEW } from '@/components/shell/nav-config';
+import { SitemapWalkthroughModals } from '@/components/views/SitemapWalkthroughModal';
 
 const modules = {
   catalog: lazy(() => import('@/components/views/CatalogView').then((view) => ({ default: view.CatalogView }))),
@@ -18,16 +19,6 @@ const modules = {
   settings: lazy(() => import('@/components/views/SettingsView').then((view) => ({ default: view.SettingsView }))),
   reports: lazy(() => import('@/components/views/ReportsView').then((view) => ({ default: view.ReportsView }))),
 };
-
-const Walkthrough = lazy(() => import('@/components/views/SitemapWalkthroughModal').then((view) => ({ default: view.SitemapWalkthroughModals })));
-
-/** The guide is fetched when it is first opened, and stays so it can close with its own motion. */
-function LazyWalkthrough() {
-  const { walkthroughOpen } = useErp();
-  const [wanted, setWanted] = useState(false);
-  if (walkthroughOpen && !wanted) setWanted(true);
-  return wanted ? <Suspense><Walkthrough /></Suspense> : null;
-}
 
 function ErpRouter() {
   const { route } = useErp();
@@ -62,7 +53,7 @@ export default function HomePage() {
         <AppShell>
           <ErpRouter />
         </AppShell>
-        <LazyWalkthrough />
+        <SitemapWalkthroughModals />
       </ErpProvider>
     </AuthGate>
   );

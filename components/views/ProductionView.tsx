@@ -43,8 +43,9 @@ import {
   PageTabs,
   StatusLabel,
   inputClass,
+  primaryBtnClass,
+  secondaryBtnClass,
 } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 import { PeriodButton, PeriodNote, inPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { Select } from '@/components/ui/Select';
@@ -89,8 +90,8 @@ function ScrapEditor({ items, entries, onChange }: {
           onClick={() => onChange(entries.filter((_, i) => i !== index))}><Trash2 className="size-4" aria-hidden="true" /></button>
       </div>;
     })}
-    <SecondaryButton type="button" disabled={entries.length >= options.length || entries.some(entry => !entry.itemId)}
-      onClick={() => onChange([...entries, { itemId: '', quantity: 0 }])}>Add scrap item</SecondaryButton>
+    <button type="button" disabled={entries.length >= options.length || entries.some(entry => !entry.itemId)} className={secondaryBtnClass}
+      onClick={() => onChange([...entries, { itemId: '', quantity: 0 }])}>Add scrap item</button>
   </section>;
 }
 
@@ -252,10 +253,10 @@ function ProductionBatchForm({ stage, editing, onClose }: {
     subtitle={batchNumber + ' · ' + date}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)]">{error}</p>}
-      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-      <SecondaryButton type="button" disabled={!canSave} onClick={() => submit('draft')}>Save draft</SecondaryButton>
-      <SecondaryButton type="button" disabled={!canSave} onClick={() => submit('pending_approval')}>Submit for approval</SecondaryButton>
-      {perms.canApproveProduction && <PrimaryButton type="button" disabled={!canSave} onClick={() => submit('posted')}>Post production</PrimaryButton>}
+      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+      <button type="button" className={secondaryBtnClass} disabled={!canSave} onClick={() => submit('draft')}>Save draft</button>
+      <button type="button" className={secondaryBtnClass} disabled={!canSave} onClick={() => submit('pending_approval')}>Submit for approval</button>
+      {perms.canApproveProduction && <button type="button" className={primaryBtnClass} disabled={!canSave} onClick={() => submit('posted')}>Post production</button>}
     </div>}>
     <div className="space-y-4">
       <EntrySection title="Product and crew">
@@ -276,11 +277,11 @@ function ProductionBatchForm({ stage, editing, onClose }: {
       </EntrySection>
       {output && (!bom || recipeIssue) && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--erp-card-border)] p-3 text-sm">
         <span>{recipeIssue ?? 'No approved recipe is effective for this item.'}</span>
-        <SecondaryButton onClick={() => { onClose(); navigate('master_data', 'boms', { selectedId: output }); }}>Open BOMs</SecondaryButton>
+        <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('master_data', 'boms', { selectedId: output }); }}>Open BOMs</button>
       </div>}
       {pinnedMismatch && confirmedRecipe !== bom?.id && <div className="space-y-2 text-sm">
         <p>The recipe saved on this draft differs from the effective revision. Review and enter the materials again.</p>
-        <SecondaryButton onClick={() => { setMaterialEntries({}); setConfirmedRecipe(bom?.id ?? ''); }}>Use effective revision</SecondaryButton>
+        <button className={secondaryBtnClass} onClick={() => { setMaterialEntries({}); setConfirmedRecipe(bom?.id ?? ''); }}>Use effective revision</button>
       </div>}
       {activeRecipe && <>
         <EntrySection title="Batch output">
@@ -357,7 +358,7 @@ function ProductionBatchForm({ stage, editing, onClose }: {
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-[var(--erp-card-border)] bg-[var(--erp-navigation)] p-4 text-sm">
           {isWinding && <span>Wire expected <strong>{formatQty(wirePlanned, 'kg')}</strong> · Net used <strong>{formatQty(wireNet, 'kg')}</strong> · Variance <strong>{formatQty(roundQuantity(wireNet - wirePlanned, 'kg'), 'kg')}</strong></span>}
           {perms.canViewUnitCosts && <span>Estimated unit cost <strong>{formatPKR(cost.unitOutputCost)}</strong></span>}
-          {pieceRate <= 0 && <SecondaryButton onClick={() => { onClose(); navigate('hr_payroll', 'piece_rates'); }}>Set effective piece rate before posting</SecondaryButton>}
+          {pieceRate <= 0 && <button className={secondaryBtnClass} onClick={() => { onClose(); navigate('hr_payroll', 'piece_rates'); }}>Set effective piece rate before posting</button>}
         </div>
       </>}
     </div>
@@ -521,13 +522,13 @@ function ProductionRegister() {
     { label: `Accepted ${stageUnit}`, value: postedRuns.reduce((total, run) => total + run.goodQty, 0), detail: 'From posted batches', icon: CheckCircle2 },
     { label: `Rejected ${stageUnit}`, value: postedRuns.reduce((total, run) => total + run.rejectQty, 0), detail: 'From posted batches', icon: AlertTriangle },
   ];
-  const recordButton = (selectedStage: ProductionRun['stage'], primary: boolean) => {
-    const Button = primary ? PrimaryButton : SecondaryButton;
-    return <Button type="button" onClick={() => setEntry({ stage: selectedStage })}>
+  const recordButton = (selectedStage: ProductionRun['stage'], primary: boolean) => (
+    <button type="button" onClick={() => setEntry({ stage: selectedStage })}
+      className={primary ? primaryBtnClass : secondaryBtnClass}>
       <Plus className="size-4" />
       {selectedStage === 'winding' ? 'Record sub-assembly' : 'Record final assembly'}
-    </Button>;
-  };
+    </button>
+  );
 
   return (
     <div className="space-y-5">
@@ -548,9 +549,9 @@ function ProductionRegister() {
       </div>}
 
       {focusedRun ? (
-        <SecondaryButton type="button" onClick={() => navigate('production', 'production_runs')}>
+        <button type="button" className={secondaryBtnClass} onClick={() => navigate('production', 'production_runs')}>
           Show all batches
-        </SecondaryButton>
+        </button>
       ) : <div className="flex flex-wrap items-center gap-3"><PageTabs
         label="Batch status"
         active={runFilter}
@@ -644,21 +645,23 @@ function ProductionRegister() {
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-0.5">
                           {run.status === 'draft' && (
-                            <SecondaryButton
+                            <button
                               type="button"
                               onClick={() => transitionProductionStatus(run.id, 'pending_approval')}
+                              className={secondaryBtnClass}
                             >
                               Send for approval
-                            </SecondaryButton>
+                            </button>
                           )}
                           {run.status === 'pending_approval' && (
-                            <PrimaryButton
+                            <button
                               type="button"
                               disabled={!perms.canApproveProduction}
                               onClick={() => transitionProductionStatus(run.id, 'posted')}
+                              className={primaryBtnClass}
                             >
                               Approve &amp; post
-                            </PrimaryButton>
+                            </button>
                           )}
                           {run.status === 'posted' && perms.canApproveProduction && <ReverseProductionButton run={run} />}
                           {run.status === 'posted' && perms.canViewAccountsCogs && <ProductionRateAdjustment run={run} />}

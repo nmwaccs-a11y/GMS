@@ -3,13 +3,11 @@
 import { parchiReminders } from '@/lib/parchi';
 import { collectionSummary, pendingCollections } from '@/lib/collections';
 import { DashboardDatePicker } from './DashboardDatePicker';
-import { SecondaryButton } from '@/components/ui/Glass';
 
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
-
+import { secondaryBtnClass } from '@/components/ui/Primitives';
 import { cn } from '@/lib/utils';
 import { ActivityHeatmap, ProductionChart } from '@/components/views/DashboardCharts';
-import { Card } from '@/components/ui/Primitives';
 import { activityMonths, dashboardRangeLabel, previousDashboardRange, recordsInRange } from '@/lib/dashboard-data';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { inventoryValue } from '@/lib/inventory-cost';
@@ -245,13 +243,13 @@ export function DashboardView() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <DashboardDatePicker range={range} onChange={setDashboardRange} />
-          {permissions.canViewAccountsCogs && <SecondaryButton type="button" onClick={exportSummary}>
+          {permissions.canViewAccountsCogs && <button type="button" className={secondaryBtnClass} onClick={exportSummary}>
             <Download aria-hidden="true" /> Export
-          </SecondaryButton>}
+          </button>}
         </div>
       </header>
 
-      <Card role="region" aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden',
+      <section aria-label="Key figures" className={cn('grid grid-cols-2 overflow-hidden rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)',
         permissions.canViewAccountsCogs ? 'xl:grid-cols-5' : 'max-w-2xl')}>
         {metrics.map((metric, index) => (
           <button key={metric.label} type="button" onClick={metric.action} style={{ ['--stagger' as string]: index }}
@@ -283,7 +281,7 @@ export function DashboardView() {
             <span className="sr-only">{metric.description}</span>
           </button>
         ))}
-      </Card>
+      </section>
 
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -292,7 +290,7 @@ export function DashboardView() {
         <ProductionChart key={`production-${rangeKey}`} production={production} onOpen={productionAction} />
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card role="region" aria-labelledby="attention-title" className="min-w-0">
+        <section aria-labelledby="attention-title" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
             <h2 id="attention-title" className="text-[13px] font-semibold">Needs attention</h2>
             <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
@@ -319,9 +317,9 @@ export function DashboardView() {
             <span className="grid size-8 place-items-center rounded-lg bg-success-soft text-success"><Check className="size-4" aria-hidden="true" /></span>
             Nothing needs your attention. Everything posted is in order.
           </div>}
-        </Card>
+        </section>
 
-        <Card role="region" aria-labelledby="quick-tasks" className="min-w-0">
+        <section aria-labelledby="quick-tasks" className="min-w-0 rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)">
           <div className="border-b border-line px-5 py-3.5">
             <h2 id="quick-tasks" className="text-[13px] font-semibold">Quick tasks</h2>
           </div>
@@ -341,7 +339,7 @@ export function DashboardView() {
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       </div>
 
     </div>

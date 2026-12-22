@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Card, Modal, PageHeader, inputClass } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Card, Modal, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee } from '@/lib/employee-records';
@@ -43,8 +42,8 @@ function EntryDialog({ list, entry, onClose }: { list: ListKey; entry?: Entry; o
   return <Modal open onClose={onClose} title={(entry ? 'Edit ' : 'Add ') + config.noun} maxWidth="max-w-lg"
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
-      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-      <PrimaryButton type="submit" form="work-list-entry">Save {config.noun}</PrimaryButton>
+      <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
+      <button type="submit" form="work-list-entry" className={primaryBtnClass}>Save {config.noun}</button>
     </div>}>
     <form id="work-list-entry" onSubmit={submit} noValidate className="space-y-3.5">
       <label className="block space-y-1 text-sm font-medium"><span className="block">Name *</span>
@@ -75,7 +74,7 @@ function ListCard({ list, entries, usage, canManage, onEdit }: {
         <h2 className="text-[15px] font-semibold">{config.title}</h2>
         <p className="mt-0.5 text-xs leading-5 text-fg-3">{config.hint}</p>
       </div>
-      {canManage && <SecondaryButton type="button" onClick={() => onEdit()}>Add {config.noun}</SecondaryButton>}
+      {canManage && <button type="button" className={secondaryBtnClass} onClick={() => onEdit()}>Add {config.noun}</button>}
     </div>
     <ul className="divide-y divide-line">
       {entries.map(entry => <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
@@ -83,7 +82,7 @@ function ListCard({ list, entries, usage, canManage, onEdit }: {
           <p className="truncate font-medium">{entry.name}{entry.status === 'inactive' && <span className="ml-2 text-xs font-normal text-fg-3">Inactive</span>}</p>
           <p className="text-xs text-fg-3">{WORK_STAGE_LABELS[entry.stage]} · {usage(entry.name)}</p>
         </div>
-        {canManage && <SecondaryButton type="button" aria-label={'Edit ' + entry.name} onClick={() => onEdit(entry)}>Edit</SecondaryButton>}
+        {canManage && <button type="button" className={secondaryBtnClass} aria-label={'Edit ' + entry.name} onClick={() => onEdit(entry)}>Edit</button>}
       </li>)}
     </ul>
   </Card>;

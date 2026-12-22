@@ -1,11 +1,10 @@
 'use client';
 
 import { COLLECTION_LABELS, collectionLabel } from '@/lib/live-notice';
-import { SecondaryButton } from '@/components/ui/Glass';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown } from '@/components/ui/icons';
-import { Card, PageHeader } from '@/components/ui/Primitives';
+import { Card, PageHeader, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { supabase } from '@/lib/supabase-browser';
@@ -152,9 +151,9 @@ export function ChangeHistoryView() {
                 })}
               </ul>}
       </Card>
-      {more && rows && <SecondaryButton type="button" disabled={loadingMore}
+      {more && rows && <button type="button" className={secondaryBtnClass} disabled={loadingMore}
         onClick={() => { setLoadingMore(true); load(rows[rows.length - 1].at).finally(() => setLoadingMore(false)); }}>
-        <BusyLabel busy={loadingMore} idle="Show older changes" working="Loading…" /></SecondaryButton>}
+        <BusyLabel busy={loadingMore} idle="Show older changes" working="Loading…" /></button>}
     </div>
   );
 }
