@@ -27,8 +27,8 @@
 // Left empty for `layersAfter` ms under focus or the pointer, the field lets its layers out: up to
 // four bud off as droplets, as many as leave the field room to type in (the rest show as chips
 // once there are results). Each droplet's icon rides with it and comes into focus as it lands.
-// A placeholder that does not fit the field (it is at its narrowest with the droplets out) flows
-// through it without end, as a marquee does.
+// A placeholder that does not fit the field (it is at its narrowest with the droplets out) is
+// shortened with an ellipsis; with a layer chosen it is just "Search…".
 // `arrive` plays the field's arrival when it mounts (out of a blur, a little large): for a field
 // that is summoned, in a dialog or on a shortcut.
 //
@@ -153,17 +153,11 @@ export const SEARCH = {
   iconTo: 0.99,
   iconScale: 0.4,
   iconBlur: 7,
-  /** A placeholder too long for the field flows through it at this speed (px a second), its two copies this far apart (px). */
-  flowSpeed: 44,
-  flowGap: 40,
   /** With `arrive`: the field comes in over this long (ms), from this much larger (×). */
   arriveMs: 149,
   arriveScale: 1.1,
 }
 
-// A flowing placeholder fades out at both ends of its room instead of being cut.
-const FLOW_FADE = 'linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent)'
-const FLOW_MASK: CSSProperties = { maskImage: FLOW_FADE, WebkitMaskImage: FLOW_FADE }
 
 const ARRIVE_CSS = `
 @keyframes glass-search-in{from{opacity:0;scale:var(--glass-search-from,1.1);filter:blur(4px)}}
@@ -459,22 +453,6 @@ export function GlassSearch({
     return () => cancelAnimationFrame(raf)
   }, [goal, open, time])
 
-  // The placeholder is the field's own text (not the input's), so one too long for the field can
-  // flow through it: measured against the room the text has, which narrows as the droplets come out.
-  const room2 = useRef<HTMLDivElement>(null)
-  const sizer = useRef<HTMLSpanElement>(null)
-  const [flow, setFlow] = useState(0)
-  useEffect(() => {
-    const box = room2.current
-    const text = sizer.current
-    if (!box || !text) return
-    const measure = () => setFlow(text.offsetWidth > box.clientWidth + 0.5 ? text.offsetWidth : 0)
-    const ro = new ResizeObserver(measure)
-    ro.observe(box)
-    ro.observe(text)
-    return () => ro.disconnect()
-  }, [])
-
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const input = e.currentTarget
     const atEnd = input.selectionStart === query.length && input.selectionEnd === query.length
@@ -572,7 +550,7 @@ export function GlassSearch({
                 {chosen.label}
               </button>
             )}
-            <div ref={room2} className="relative h-full min-w-0 flex-1">
+            <div className="relative h-full min-w-0 flex-1">
               <CommandInput
                 aria-label={label}
                 // Command is an inline list, open at all times to itself: the field says what the glass shows.
@@ -585,23 +563,10 @@ export function GlassSearch({
                 enterKeyHint="search"
                 className="relative h-full w-full bg-transparent font-medium outline-none placeholder:text-transparent"
               />
-              {/* The placeholder, drawn here: still while it fits, flowing without end (two copies, sliding by one) while it does not. */}
-              {placeholder && (
-                <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre text-current/50" style={flow && !query ? FLOW_MASK : undefined}>
-                  <span ref={sizer} className="invisible absolute">
-                    {placeholder}
-                  </span>
-                  {query ? null : flow ? (
-                    <span data-glass-marquee="" className="flex w-max" style={{ '--glass-marquee-duration': `${((flow + SEARCH.flowGap) / Math.max(1, SEARCH.flowSpeed)).toFixed(2)}s` } as CSSProperties}>
-                      {[0, 1].map((half) => (
-                        <span key={half} style={{ paddingRight: SEARCH.flowGap }}>
-                          {placeholder}
-                        </span>
-                      ))}
-                    </span>
-                  ) : (
-                    placeholder
-                  )}
+              {/* The placeholder, drawn here so it can be shortened to fit: it never scrolls. */}
+              {placeholder && !query && (
+                <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center text-current/50">
+                  <span className="truncate">{chosen ? 'Search…' : placeholder}</span>
                 </span>
               )}
               {completion && (
