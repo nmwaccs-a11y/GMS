@@ -147,7 +147,7 @@ function CategoryPage({ category }: { category: ReportCategory }) {
           const allowed = canOpen(report, role);
           return (
             <button key={report.id} type="button" disabled={!allowed} onClick={() => open(report)}
-              className="group flex min-h-28 flex-col rounded-xl border border-edge bg-surface p-4 text-left shadow-(--erp-card-shadow) transition-[box-shadow,border-color] duration-200 enabled:hover:border-line-strong enabled:hover:shadow-(--erp-card-shadow-hover) disabled:cursor-not-allowed disabled:opacity-70">
+              className="group flex min-h-28 flex-col glass-card glass-card-lift rounded-2xl p-4 text-left disabled:cursor-not-allowed disabled:opacity-70">
               <span className="flex items-center gap-2">
                 <Icon className={cn('size-4 shrink-0', allowed ? 'text-accent' : 'text-fg-4')} aria-hidden="true" />
                 <span className="min-w-0 flex-1 text-[14px] font-semibold text-fg">{report.title}</span>
@@ -501,7 +501,7 @@ function PartyLedgerDocument({ party, start, end, today }: { party: LedgerParty;
 
   return (
     <article aria-label={'Ledger of ' + record.name}
-      className="rounded-xl border border-edge bg-surface px-4 py-5 shadow-(--erp-card-shadow) sm:px-7 sm:py-7 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
+      className="glass-card rounded-2xl px-4 py-5 sm:px-7 sm:py-7 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-[15px] font-semibold text-fg">{company.name}</p>

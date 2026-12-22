@@ -1159,6 +1159,7 @@ export type SweepOptions = {
  * transitions, a hidden page, or a sweep already on the screen): `change` is not called then.
  */
 export function sweepPage({ at: point, keep, under = keep, span, above, tune, work, change, ...own }: SweepOptions): boolean {
+  if (process.env.GLASS_ENGINE === 'off') return false // GMS
   /** The numbers of this turn: `SWEEP`'s, with what this call brings of its own. */
   const S = { ...SWEEP, ...tune }
   const from = own.from ?? S.from

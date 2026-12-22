@@ -1,8 +1,8 @@
 'use client';
 
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { AlertTriangle, Factory, Pencil, Plus, Search, Trash2, Users, X } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { AlertTriangle, Factory, Pencil, Plus, Trash2, Users, X } from '@/components/ui/icons';
+import { Card, EmptyState, Modal, PageHeader, inputClass, RegisterSearch } from '@/components/ui/Primitives';
 import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
@@ -54,7 +54,7 @@ export function CrewsView() {
       </Card>)}
     </div>
 
-    {loose.length > 0 && <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 border-warning/30 bg-warning-soft/40 px-4 py-3 text-sm">
+    {loose.length > 0 && <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 border-warning/30! [background:var(--erp-warning-soft)]! px-4 py-3 text-sm">
       <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden="true" />
       <span className="min-w-0 flex-1"><strong className="font-semibold">{loose.length === 1 ? '1 piecework worker is' : loose.length + ' piecework workers are'} not in a crew:</strong>{' '}
         {loose.map(employee => employee.name).join(', ')}. Add them to a crew so their batches and pay are counted.</span>
@@ -181,10 +181,7 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-fg-3">Add piecework workers</span>
       </div>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="Find a worker" placeholder="Find by name, code or department" className={cn(inputClass, 'pl-9')} />
-      </div>
+      <RegisterSearch label="Find a worker" placeholder="Find by name, code or department" value={query} onChange={setQuery} className="sm:w-full" />
       <ul className="max-h-48 space-y-1 overflow-y-auto">
         {available.map(employee => <li key={employee.id}>
           <button type="button" onClick={() => { setRows(list => [...list, { employeeId: employee.id }]); setError(''); }}

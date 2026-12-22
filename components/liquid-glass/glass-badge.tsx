@@ -39,6 +39,7 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
+    if (process.env.GLASS_ENGINE === 'off') return // GMS
     const canvas = canvasRef.current
     const host = canvas?.parentElement
     const ctx = canvas?.getContext('2d')

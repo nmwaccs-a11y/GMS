@@ -3,9 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Copy, Trash2 } from '@/components/ui/icons';
 import { Modal, PageTabs, inputClass } from '@/components/ui/Primitives';
-import { GlassLens } from '@/components/liquid-glass/glass-lens';
 import { useGlassConfirm } from '@/components/ui/GlassConfirm';
-import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider';
 import { GlassCounter } from '@/components/liquid-glass/glass-counter';
 import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { PurchasePrintPreview } from './PurchasePrintPreview';
@@ -101,7 +99,7 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
   const methodButton = (id: 'percent' | 'price', label: string, hint: string) =>
     <button type="button" role="radio" aria-checked={method === id} onClick={() => choose(id)}
       className={cn('relative flex-1 rounded-lg px-3 py-2 text-left', method !== id && 'text-fg-2 hover:text-fg')}>
-      {method === id && <span aria-hidden="true" data-glass-highlight="" className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-line [[data-glass-moving]_&]:opacity-0" />}
+      {method === id && <span aria-hidden="true" className="erp-fade absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-line" />}
       <span className="relative z-20 block text-sm font-medium">{label}</span>
       <span className="relative z-20 block text-xs text-fg-3">{hint}</span>
     </button>;
@@ -117,8 +115,7 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
       </div>
     </div>}>
     <div className="space-y-5">
-      <div role="radiogroup" aria-label="How to lower the prices" data-glass-host="" className="relative isolate flex gap-1 rounded-xl bg-surface-3 p-1">
-        <GlassLens value={method} orientation="horizontal" />
+      <div role="radiogroup" aria-label="How to lower the prices" className="relative isolate flex gap-1 rounded-xl bg-surface-3 p-1">
         {methodButton('percent', 'By percentage', 'Lower every price by the same %')}
         {methodButton('price', 'Exact unit prices', 'Type the price for each product')}
       </div>
@@ -135,8 +132,8 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
         <div className="min-w-56 flex-1 basis-64 space-y-1 pb-1">
           <div className="flex justify-end text-xs text-fg-3">
             <span className="font-semibold text-fg"><GlassCounter follow value={Number(percent) || 0} locales="en-GB" />%</span></div>
-          <RangeSlider label="Reduce prices by, percent" showValue={false} startIcon="none" endIcon="none" size="sm" color="#5b5bd6" min={0} max={50} step={1}
-            value={Math.min(50, Math.max(0, Number(percent) || 0))} onChange={value => { setPercent(String(value)); setError(''); }} />
+          <input type="range" aria-label="Reduce prices by, percent" className="erp-range w-full" min={0} max={50} step={1}
+            value={Math.min(50, Math.max(0, Number(percent) || 0))} onChange={event => { setPercent(event.target.value); setError(''); }} />
         </div>
         <div className="flex flex-wrap gap-1.5" aria-label="Quick percentages" role="group">
           {QUICK_PERCENTS.map(value => <button key={value} type="button" onClick={() => { setPercent(String(value)); setError(''); }}

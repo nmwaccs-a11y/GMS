@@ -20,15 +20,12 @@ const pageKey = (hash: string) => 'erp-draft:page:' + (hash || '#');
 type Field = { key: string; kind: 'value' | 'checked' | 'choice'; value: string };
 type DialogDraft = { hash: string; opener: string; fields: Field[] };
 
-const CONTROLS = 'input, textarea, select, button[aria-haspopup="listbox"], button[role="checkbox"]';
+const CONTROLS = 'input, textarea, select, button[aria-haspopup="listbox"]';
 const SKIP_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'file', 'password', 'image']);
 
 function text(value: string | null | undefined) {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
-
-/** A glass checkbox: a button that carries its state in aria-checked. */
-const isGlassCheckbox = (el: Element) => el instanceof HTMLButtonElement && el.getAttribute('role') === 'checkbox';
 
 function labelText(el: HTMLElement) {
   const label = (el as HTMLInputElement).labels?.[0];
@@ -59,8 +56,7 @@ function fieldsIn(root: Element) {
 const edited = new WeakSet<EventTarget>();
 
 function snapshot(root: Element): Field[] {
-  return fieldsIn(root).filter(({ el }) => (el instanceof HTMLButtonElement && !isGlassCheckbox(el)) || edited.has(el)).map(({ el, key }) => {
-    if (isGlassCheckbox(el)) return { key, kind: 'checked', value: String(el.getAttribute('aria-checked') === 'true') };
+  return fieldsIn(root).filter(({ el }) => el instanceof HTMLButtonElement || edited.has(el)).map(({ el, key }) => {
     if (el instanceof HTMLButtonElement) return { key, kind: 'choice', value: text(el.textContent) };
     if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) return { key, kind: 'checked', value: String(el.checked) };
     return { key, kind: 'value', value: (el as HTMLInputElement).value };
@@ -106,8 +102,6 @@ async function restore(root: () => Element | null, fields: Field[]) {
         else el.click();
       } else if (field.kind === 'checked' && el instanceof HTMLInputElement) {
         if (String(el.checked) !== field.value) { el.click(); changed = true; }
-      } else if (field.kind === 'checked' && isGlassCheckbox(el)) {
-        if (el.getAttribute('aria-checked') !== field.value) { el.click(); changed = true; }
       } else if (field.kind === 'value' && (el as HTMLInputElement).value !== field.value) {
         setValue(el, field.value);
         changed = true;
@@ -161,7 +155,6 @@ export function FormDraftKeeper() {
     function onClick(event: MouseEvent) {
       const button = (event.target as Element | null)?.closest?.('button');
       if (button && !button.closest('dialog')) lastClick = { name: buttonName(button), time: Date.now() };
-      if (button && isGlassCheckbox(button)) edited.add(button);
       if (button?.closest('dialog, #workspace')) scheduleSave();
     }
 

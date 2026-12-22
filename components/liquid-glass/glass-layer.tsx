@@ -524,6 +524,8 @@ export function GlassLayer({
   restHeight,
   optics,
 }: GlassLayerProps) {
+  // GMS: no engine, so no canvas and no listeners either.
+  if (process.env.GLASS_ENGINE === 'off') return <GlassStyles />
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // The droplet mode changes without rebuilding the glass, so the change itself animates.
   const dropletRef = useRef(droplet)

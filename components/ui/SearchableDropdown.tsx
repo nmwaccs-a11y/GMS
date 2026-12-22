@@ -3,13 +3,9 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, Search } from '@/components/ui/icons';
 import { inputClass } from './Primitives';
-import { GlassLayer } from '@/components/liquid-glass/glass-layer';
 import { cn } from '@/lib/utils';
 
 export const fieldControlClass = cn(inputClass, 'field-control min-h-9 rounded-lg');
-
-/** A list to read from: mostly solid, and lit like the kit's other lists. */
-const LIST_OPTICS = { light: 0.35, cursorLight: false, saturation: 1.5, borderColor: '#000000', borderAlpha: 0.12, borderWidth: 1, dark: { borderColor: '#ffffff', borderAlpha: 0.2 } };
 
 type Option = { value: string; label: string; detail?: string; selectedLabel?: string };
 
@@ -132,10 +128,9 @@ export function SearchableDropdown({
         <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-fg-3 transition-transform duration-200 ease-(--ease-out-quint)', open && 'rotate-180')} />
       </button>
       {open && (
-        <div ref={popup} popover="manual" data-glass-host="" data-glass-skip=""
+        <div ref={popup} popover="manual" data-glass-skip=""
           // A click inside the list must not reach a wrapping <label>, which would click the trigger and reopen the list.
           onClick={event => event.preventDefault()} className="erp-search-popover erp-no-scrollbar absolute inset-x-0 top-full z-20 mt-1 min-w-0 flex-col overflow-visible rounded-2xl border border-line bg-surface p-1.5 text-fg shadow-(--overlay-shadow) [&:popover-open]:flex">
-          <GlassLayer blur={12} tint={0.86} swell={false} optics={LIST_OPTICS} />
           <div className={showSearch ? 'relative -mx-1.5 -mt-1.5 mb-1 shrink-0 border-b border-line' : 'sr-only'}>
             <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-4" />
             <input ref={search} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
@@ -147,7 +142,7 @@ export function SearchableDropdown({
             {matches.map((option, index) => (
               <div key={option.value} id={listId + '-' + index} role="option" aria-selected={option.value === value}
                 onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => select(option)}
-                className={'flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[13px] ' + (active === index ? 'bg-current/8' : '')}>
+                className={'flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[13px] ' + (active === index ? 'bg-surface-3' : '')}>
                 <span className="min-w-0">
                   <span className="block leading-snug">{option.label}</span>
                   {option.detail && <span className="text-xs text-fg-3 dark:text-fg-3">{option.detail}</span>}

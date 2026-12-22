@@ -3,31 +3,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, AlertCircle, CheckCircle2, Clock, RotateCcw, FileText, Maximize2, Minimize2, Search } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
-import { useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
+import { GlassCard } from '@/components/liquid-glass/glass-card';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
-import { GlassLens } from '@/components/liquid-glass/glass-lens';
 import { SecondaryButton } from '@/components/ui/Glass';
 
-export function Card({
-  children,
-  className,
-  interactive = false,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  interactive?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'rounded-xl border border-edge bg-surface shadow-(--erp-card-shadow)',
-        interactive && 'transition-[border-color,box-shadow,translate] duration-200 ease-(--ease-out-quint) hover:shadow-(--erp-card-shadow-hover)',
-        className
-      )}
-    >
-      {children}
-    </div>
-  );
+/** Every panel of the ERP: the kit's glass card, in the light `glass-card` material of app/globals.css. */
+export function Card({ className, interactive = false, ...rest }: React.ComponentProps<typeof GlassCard> & { interactive?: boolean }) {
+  return <GlassCard className={cn('glass-card rounded-2xl', interactive && 'glass-card-lift', className)} {...rest} />;
 }
 
 /**
@@ -94,7 +77,7 @@ export function StatusLabel({
   );
 }
 
-const badgeClass = 'inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-md pl-1.5 pr-2 text-xs font-medium';
+const badgeClass = 'glass-badge inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 text-xs font-medium';
 
 export function PageHeader({
   title,
@@ -129,11 +112,11 @@ export function RegisterToolbar({ children, label = 'Register filters' }: { chil
     className="flex min-w-0 flex-wrap items-center justify-between gap-3">{children}</div>;
 }
 
-export function RegisterSearch({ label, placeholder, value, onChange }: {
-  label: string; placeholder: string; value: string; onChange: (value: string) => void;
+export function RegisterSearch({ label, placeholder, value, onChange, className, autoFocus }: {
+  label: string; placeholder: string; value: string; onChange: (value: string) => void; className?: string; autoFocus?: boolean;
 }) {
-  return <div className="w-full min-w-0 sm:w-72">
-    <GlassInput size="sm" type="search" aria-label={label} placeholder={placeholder} value={value} onValueChange={onChange}
+  return <div className={cn('w-full min-w-0 sm:w-72', className)}>
+    <GlassInput size="sm" type="search" autoFocus={autoFocus} aria-label={label} placeholder={placeholder} value={value} onValueChange={onChange}
       clearLabel="Clear search" start={<Search aria-hidden="true" />} className="w-full" inputClassName="[&::-webkit-search-cancel-button]:hidden" />
   </div>;
 }
@@ -161,6 +144,7 @@ export function PageTabs({
 }) {
   const hasActive = tabs.some(tab => tab.id === active);
   const reduceMotion = useReducedMotion();
+  const groupId = React.useId();
   const strip = React.useRef<HTMLDivElement>(null);
   const track = React.useRef<HTMLDivElement>(null);
   const [edges, setEdges] = React.useState({ start: false, end: false });
@@ -195,7 +179,7 @@ export function PageTabs({
     : edges.end ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]'
     : edges.start ? '[mask-image:linear-gradient(to_right,transparent,#000_28px)]' : '';
   return (
-    // The strip scrolls and the track inside it does not, so the lens and its tabs always move together.
+    // The strip scrolls; the track inside it keeps its full width.
     <div ref={strip} onScroll={updateEdges}
       className={cn('erp-tabs-scroll inline-flex min-w-0 max-w-full rounded-lg', scrolls && 'overflow-x-auto overscroll-x-contain', fade)}>
     <div
@@ -217,11 +201,8 @@ export function PageTabs({
         event.preventDefault();
         options[next]?.focus();
       }}
-      data-glass-host=""
-      // The lens swells past the track, so only a strip that really scrolls clips it.
-      className={cn('relative isolate inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-surface-3 p-0.5', scrolls && 'overflow-x-clip')}
+      className="relative isolate inline-flex shrink-0 items-center glass-track gap-0.5 rounded-full bg-surface-3 p-0.5"
     >
-      <GlassLens value={hasActive ? active : null} orientation="horizontal" />
       {tabs.map((tab) => {
         const isActive = tab.id === active;
         return (
@@ -234,11 +215,11 @@ export function PageTabs({
             onClick={() => onChange(tab.id)}
             className={cn(
               'relative h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-left text-[13px] font-medium select-none sm:h-7 sm:px-2.5',
-              isActive ? 'text-fg [[data-glass-traveling]_&]:text-fg-3' : 'text-fg-3 hover:text-fg'
+              isActive ? 'text-fg' : 'text-fg-3 hover:text-fg'
             )}
           >
-            {isActive && <span aria-hidden="true" data-glass-highlight=""
-              className="absolute inset-0 rounded-md bg-surface shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)] [[data-glass-moving]_&]:opacity-0" />}
+            {isActive && <motion.span layoutId={groupId} aria-hidden="true" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 560, damping: 42, mass: 0.7 }}
+              className="glass-button absolute inset-0 rounded-full bg-surface" />}
             <span className="relative z-20">{tab.label}</span>
             {typeof tab.count === 'number' && (
               <span className={cn('relative z-20 ml-1.5 text-xs tabular-nums', isActive ? 'text-fg-3' : 'text-fg-4')}>
@@ -266,7 +247,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-4 grid size-10 place-items-center rounded-xl border border-line bg-surface-2 text-fg-3 shadow-(--erp-card-shadow)">
+      <div className="mb-4 grid size-10 place-items-center glass-card rounded-xl text-fg-3">
         <FileText className="size-5" aria-hidden="true" />
       </div>
       <h3 className="text-[13px] font-semibold text-fg">{title}</h3>

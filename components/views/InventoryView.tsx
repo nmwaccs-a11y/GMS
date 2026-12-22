@@ -249,7 +249,7 @@ export function InventoryView() {
         <InventoryTable columns={['Item code', 'Item', 'Default location', 'On hand', 'Available', 'On hold', 'Unit of measure', ...(valuation ? ['Average unit cost', 'Stock value'] : ['Reorder level', 'Status'])]}
           empty="No matching inventory items" rows={stock.map(item => ({ id: item.id, cells: [
             <strong key="code" className="whitespace-nowrap">{item.sku}</strong>,
-            <div key="item"><button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => navigate('master_data', 'items', { selectedId: item.id })}>{item.name}</button>
+            <div key="item"><button type="button" className="text-left font-medium underline-offset-4 hover:underline" onClick={() => navigate('master_data', 'items', { selectedId: item.id })}>{item.name}</button>
               <div className="text-xs text-fg-3 dark:text-fg-3">{ITEM_KINDS[itemKind(item)].label} · {item.profile?.specs.model || item.specNote || item.category}</div></div>,
             stockLocation(item),
             <span key="on-hand" className={cn((isLow(item) || (item.status === 'active' && item.onHand <= 0)) && 'font-semibold text-[var(--erp-danger)]')}>{formatQty(item.onHand)}</span>,
