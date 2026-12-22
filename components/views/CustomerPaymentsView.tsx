@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Banknote, FileText, Pencil, Plus, Receipt, Users } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { PeriodButton, PeriodNote, filterByPeriod, periodLabel, useListPeriod } from '@/components/ui/PeriodFilter';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -97,8 +98,8 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form={id} className={primaryBtnClass} disabled={!canSubmit}>{edit ? 'Update payment' : 'Record payment'}</button>
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        <PrimaryButton type="submit" form={id} disabled={!canSubmit}>{edit ? 'Update payment' : 'Record payment'}</PrimaryButton>
       </div>
     </>}>
     <form id={id} className={documentEntryLayout.form + ' text-sm'} onSubmit={submit}>
@@ -238,9 +239,9 @@ export function CustomerPaymentsView() {
 
   return <div className="space-y-5">
     <PageHeader title="Customer payments" subtitle="Record payments against sales invoices and review payments received."
-      actions={<button type="button" className={primaryBtnClass} onClick={() => setForm({})}>
+      actions={<PrimaryButton type="button" onClick={() => setForm({})}>
         <Plus className="size-4" aria-hidden="true" /> Record payment
-      </button>} />
+      </PrimaryButton>} />
     <section aria-label="Customer payment summary" className="grid gap-3 sm:grid-cols-3">
       {tiles.map(({ label, value, icon: Icon }) => <Card key={label} className="space-y-2 p-4">
         <p className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4" aria-hidden="true" />{label}</p>
@@ -309,7 +310,7 @@ function CustomerRefunds() {
         <label>Method<Select name="method" defaultValue="Bank Transfer" options={[{ value: 'Bank Transfer', label: 'Bank Transfer' }, { value: 'Cash', label: 'Cash' }]} /></label>
         <label>Reason<input className={inputClass} name="reason" required /></label>
       </div>
-      <button type="submit" className={primaryBtnClass}>Post refund</button>
+      <PrimaryButton type="submit">Post refund</PrimaryButton>
       {error && <p role="alert">{error}</p>}
     </form>}
     {refunds.map(refund => <p className="text-sm" key={refund.id}>{refund.number} · {refund.date} · {formatPKR(refund.amount)} · {refund.method} · {refund.reason}</p>)}

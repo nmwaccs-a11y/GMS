@@ -1,5 +1,10 @@
+'use client';
+
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { ArrowRight, Factory, Fan, Layers, Receipt } from '@/components/ui/icons';
+import { GlassActionButton, GlassBadge, GlassButton, GlassCard } from '@/components/liquid-glass';
 
 const workflows = [
   { name: 'Materials', detail: 'Purchase and receive copper wire and fan components.', icon: Layers },
@@ -7,36 +12,46 @@ const workflows = [
   { name: 'Sales and finance', detail: 'Follow shipments, stock costs, invoices, and payments.', icon: Receipt },
 ];
 
+/** Settles once the welcome page has gone, so the page turns behind the wave and not before it. */
+const welcomeGone = () => new Promise<void>(resolve => {
+  const end = Date.now() + 4000;
+  const check = () => document.getElementById('welcome') && Date.now() < end ? window.setTimeout(check, 16) : resolve();
+  check();
+});
+
 export default function WelcomePage() {
-  return <div className="min-h-dvh bg-surface-2 text-fg">
+  const router = useRouter();
+  useEffect(() => { router.prefetch('/'); }, [router]);
+  const open = () => { router.push('/'); return welcomeGone(); };
+
+  return <div id="welcome" className="relative isolate min-h-dvh overflow-hidden bg-surface-2 text-fg">
+    <div aria-hidden="true" className="absolute inset-y-0 inset-x-0 -z-10 bg-[linear-gradient(120deg,transparent_52%,#c9c9fb_52%_64%,#8f8ff0_64%_76%,#5b5bd6_76%_88%,#3a3aa8_88%)] opacity-40 md:opacity-100" />
     <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-6 lg:px-12">
       <span className="flex items-center gap-3 text-lg font-semibold tracking-tight">
         <span className="grid size-10 place-items-center rounded-xl bg-accent text-white"><Fan className="size-5" aria-hidden="true" /></span>
-        GMS Fans
+        GMS Fans <GlassBadge className="bg-accent">ERP</GlassBadge>
       </span>
-      <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong px-4 font-semibold hover:bg-accent-soft">
-        Open ERP <ArrowRight className="size-4" aria-hidden="true" />
-      </Link>
+      <GlassButton asChild icon={<ArrowRight aria-hidden="true" />}><Link href="/">Open ERP</Link></GlassButton>
     </header>
-    <main className="mx-auto max-w-7xl px-6 pb-16 lg:px-12">
-      <section className="grid items-center gap-10 border-y border-line py-12 md:grid-cols-2 lg:gap-20 lg:py-24">
-        <div>
-          <h1 className="text-5xl font-semibold leading-[.96] tracking-[-.06em] sm:text-6xl lg:text-7xl">From copper wire to finished fans.</h1>
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-fg-3">GMS Fans ERP brings purchasing, motor winding, assembly, sales, and accounts into one factory workspace.</p>
-          <Link href="/" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 font-semibold text-white hover:bg-accent-hover">
-            Open factory workspace <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+    <main className="mx-auto grid max-w-7xl items-center gap-10 px-6 pb-16 pt-10 md:grid-cols-2 lg:gap-20 lg:px-12 lg:pt-20">
+      <div>
+        <h1 className="text-5xl font-semibold leading-[.98] tracking-[-.04em] sm:text-6xl lg:text-7xl">From copper wire to finished fans.</h1>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-fg-2">GMS Fans ERP brings purchasing, motor winding, assembly, sales, and accounts into one factory workspace.</p>
+        <div className="mt-7">
+          <GlassActionButton material="tinted" size="lg" className="glass-button bg-accent text-white" onAction={() => router.prefetch('/')} sweep={{ from: 'left', change: open, colors: ['#3a3aa8', '#5b5bd6', '#a5a5f5', '#e4e4ff'] }}>
+            Open factory workspace
+          </GlassActionButton>
         </div>
-        <section aria-labelledby="workflow-title" className="rounded-[2rem] border border-line bg-surface-2 p-5 sm:p-8">
-          <h2 id="workflow-title" className="mb-3 text-lg font-semibold">Factory workflow</h2>
-          <ol className="divide-y divide-line">
-            {workflows.map(({ name, detail, icon: Icon }) => <li key={name} className="flex items-start gap-4 py-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-accent-ink"><Icon className="size-5" aria-hidden="true" /></span>
-              <div><h3 className="font-semibold">{name}</h3><p className="text-sm leading-relaxed text-fg-3">{detail}</p></div>
-            </li>)}
-          </ol>
-        </section>
-      </section>
+      </div>
+      <GlassCard role="group" aria-labelledby="workflow-title" className="p-6 sm:p-8">
+        <h2 id="workflow-title" className="mb-3 text-lg font-semibold">Factory workflow</h2>
+        <ol className="divide-y divide-current/10">
+          {workflows.map(({ name, detail, icon: Icon }) => <li key={name} className="flex items-start gap-4 py-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon className="size-5" aria-hidden="true" /></span>
+            <div><h3 className="font-semibold">{name}</h3><p className="text-sm leading-relaxed opacity-80">{detail}</p></div>
+          </li>)}
+        </ol>
+      </GlassCard>
     </main>
   </div>;
 }

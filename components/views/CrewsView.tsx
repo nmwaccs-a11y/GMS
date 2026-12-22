@@ -1,8 +1,9 @@
 'use client';
 
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { AlertTriangle, Factory, Pencil, Plus, Search, Trash2, Users, X } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { AlertTriangle, Factory, Pencil, Plus, Trash2, Users, X } from '@/components/ui/icons';
+import { Card, EmptyState, Modal, PageHeader, inputClass, RegisterSearch } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
 import { canAddEmployee } from '@/lib/employee-records';
@@ -35,9 +36,9 @@ export function CrewsView() {
     <PageHeader title="Crews" subtitle="Groups of piecework workers. Batches are recorded against a crew, and each person is paid for the units they make."
       actions={<div className="flex flex-wrap items-center gap-2">
         <PeriodButton period={period} onChange={setPeriod} label="Units and pay for" />
-        {canManage && <button type="button" className={primaryBtnClass} onClick={() => setEditing('new')}>
+        {canManage && <PrimaryButton type="button" onClick={() => setEditing('new')}>
           <Plus className="size-4" aria-hidden="true" /> New crew
-        </button>}
+        </PrimaryButton>}
       </div>} />
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -53,11 +54,11 @@ export function CrewsView() {
       </Card>)}
     </div>
 
-    {loose.length > 0 && <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 border-warning/30 bg-warning-soft/40 px-4 py-3 text-sm">
+    {loose.length > 0 && <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 border-warning/30! [background:var(--erp-warning-soft)]! px-4 py-3 text-sm">
       <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden="true" />
       <span className="min-w-0 flex-1"><strong className="font-semibold">{loose.length === 1 ? '1 piecework worker is' : loose.length + ' piecework workers are'} not in a crew:</strong>{' '}
         {loose.map(employee => employee.name).join(', ')}. Add them to a crew so their batches and pay are counted.</span>
-      {canManage && <button type="button" className={secondaryBtnClass} onClick={() => setEditing('new')}>Make a crew</button>}
+      {canManage && <SecondaryButton type="button" onClick={() => setEditing('new')}>Make a crew</SecondaryButton>}
     </Card>}
 
     {crews.length ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
@@ -180,10 +181,7 @@ function CrewDialog({ crew, onClose }: { crew?: CrewSummary; onClose: () => void
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-fg-3">Add piecework workers</span>
       </div>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="Find a worker" placeholder="Find by name, code or department" className={cn(inputClass, 'pl-9')} />
-      </div>
+      <RegisterSearch label="Find a worker" placeholder="Find by name, code or department" value={query} onChange={setQuery} className="sm:w-full" />
       <ul className="max-h-48 space-y-1 overflow-y-auto">
         {available.map(employee => <li key={employee.id}>
           <button type="button" onClick={() => { setRows(list => [...list, { employeeId: employee.id }]); setError(''); }}
@@ -207,11 +205,11 @@ function RemoveCrewDialog({ crew, onClose }: { crew: CrewSummary; onClose: () =>
   const [error, setError] = useState('');
   return <Modal open compact title="Remove crew" subtitle={crew.name} onClose={onClose}
     footer={<div className="flex justify-end gap-2">
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="button" className={cn(primaryBtnClass, 'bg-danger hover:bg-danger/90')} onClick={() => {
+      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+      <PrimaryButton type="button" className="bg-danger hover:bg-danger/90" onClick={() => {
         const result = removeCrew(crew.id);
         if (result) setError(result.error); else onClose();
-      }}>Remove crew</button>
+      }}>Remove crew</PrimaryButton>
     </div>}>
     <p className="text-sm">{crew.members.map(member => member.employee.name).join(', ')} will no longer be in a crew. Their employee records stay as they are.</p>
     <p className="mt-2 text-sm text-fg-3">Batches already posted keep this crew’s name in their history.</p>

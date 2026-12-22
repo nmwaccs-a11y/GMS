@@ -15,7 +15,8 @@ import type { CatalogItem, MovementSource, StockMovement } from '@/lib/erp-types
 import { ITEM_KINDS, UNIT_LABELS, availableStock, itemKind } from '@/lib/item-master';
 import { itemCategory, productCategories } from '@/lib/product-categories';
 import { ListTools, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
-import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { cn } from '@/lib/utils';
 import { StockAdjustmentsView } from './StockAdjustmentsView';
@@ -161,8 +162,8 @@ export function InventoryView() {
   return <div className="space-y-5">
     <PageHeader title={route.subpage === 'stock_movements' ? 'Stock movements' : 'Stock on hand'} subtitle="Check stock on hand, valuation, and movements across the factory."
       actions={<>
-        <button type="button" className={secondaryBtnClass} onClick={() => selectMovements('party')}><ArrowLeftRight className="size-4" aria-hidden="true" /> Supplier and customer movements</button>
-        <button type="button" className={primaryBtnClass} onClick={() => navigate('inventory', 'scrap_adjustments', { selectedId: route.subpage, filter: route.filter })}><SlidersHorizontal className="size-4" aria-hidden="true" /> Stock adjustments</button>
+        <SecondaryButton type="button" onClick={() => selectMovements('party')}><ArrowLeftRight className="size-4" aria-hidden="true" /> Supplier and customer movements</SecondaryButton>
+        <PrimaryButton type="button" onClick={() => navigate('inventory', 'scrap_adjustments', { selectedId: route.subpage, filter: route.filter })}><SlidersHorizontal className="size-4" aria-hidden="true" /> Stock adjustments</PrimaryButton>
       </>} />
     <section aria-label="Inventory summary" className={cn('grid grid-cols-2 gap-3', canViewCost ? 'xl:grid-cols-4' : 'xl:grid-cols-3')}>
       {metrics.map(({ label, value, icon: Icon, detail, action, critical }) => <Card key={label} interactive>
@@ -195,7 +196,7 @@ export function InventoryView() {
           <h2 className="text-base font-semibold">{lowOnly ? 'Low stock' : activeOnly ? 'Active items' : section.label}</h2>
           <p className={muted}>{lowOnly ? 'Items at or below their reorder level.' : activeOnly ? 'Items marked active in the catalog.' : section.description}</p>
         </div>
-        {(lowOnly || activeOnly) && <button type="button" className={secondaryBtnClass} onClick={() => selectStock()}>Show all stock</button>}
+        {(lowOnly || activeOnly) && <SecondaryButton type="button" onClick={() => selectStock()}>Show all stock</SecondaryButton>}
         {movementTab && <SearchableDropdown aria-label="Movement type" className="w-full sm:w-60" value={source} options={movementOptions}
           onChange={value => selectMovements(value)} />}
         {!movementTab && <div className="flex flex-wrap gap-2">
@@ -248,7 +249,7 @@ export function InventoryView() {
         <InventoryTable columns={['Item code', 'Item', 'Default location', 'On hand', 'Available', 'On hold', 'Unit of measure', ...(valuation ? ['Average unit cost', 'Stock value'] : ['Reorder level', 'Status'])]}
           empty="No matching inventory items" rows={stock.map(item => ({ id: item.id, cells: [
             <strong key="code" className="whitespace-nowrap">{item.sku}</strong>,
-            <div key="item"><button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => navigate('master_data', 'items', { selectedId: item.id })}>{item.name}</button>
+            <div key="item"><button type="button" className="text-left font-medium underline-offset-4 hover:underline" onClick={() => navigate('master_data', 'items', { selectedId: item.id })}>{item.name}</button>
               <div className="text-xs text-fg-3 dark:text-fg-3">{ITEM_KINDS[itemKind(item)].label} · {item.profile?.specs.model || item.specNote || item.category}</div></div>,
             stockLocation(item),
             <span key="on-hand" className={cn((isLow(item) || (item.status === 'active' && item.onHand <= 0)) && 'font-semibold text-[var(--erp-danger)]')}>{formatQty(item.onHand)}</span>,

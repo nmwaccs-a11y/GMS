@@ -27,9 +27,9 @@ import {
   PageTabs,
   StatusLabel,
   inputClass,
-  primaryBtnClass,
-  secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { cn } from '@/lib/utils';
 
 export function FinanceView() {
@@ -78,12 +78,12 @@ export function FinanceView() {
           title="Supplier & payroll payments"
           subtitle="Money paid to suppliers and Thursday piecework crews, and whether each payment is reconciled."
           actions={<>
-            <button type="button" onClick={() => navigate('hr_payroll', 'thursday_theka')} className={secondaryBtnClass}>
+            <SecondaryButton type="button" onClick={() => navigate('hr_payroll', 'thursday_theka')}>
               Open Thursday Theka Desk
-            </button>
-            {perms.canViewAccountsCogs && <button type="button" onClick={() => setPaying(true)} className={primaryBtnClass}>
+            </SecondaryButton>
+            {perms.canViewAccountsCogs && <PrimaryButton type="button" onClick={() => setPaying(true)}>
               <Plus className="size-4" aria-hidden="true" /> Record supplier payment
-            </button>}
+            </PrimaryButton>}
           </>}
         />
 
@@ -325,13 +325,12 @@ export function FinanceView() {
           actions={
             <>
             {periodButton}
-            <button
+            <SecondaryButton
               type="button"
               onClick={() => navigate('reports', 'profit_loss')}
-              className={secondaryBtnClass}
             >
               View profit &amp; loss
-            </button>
+            </SecondaryButton>
             </>
           }
         />
@@ -401,7 +400,7 @@ export function FinanceView() {
     const statement = statementId ? partyStatement(activity.get(statementId) ?? [], reportRange.start <= asOf ? reportRange.start : asOf, asOf) : undefined;
     return <div className="space-y-5">
       <PageHeader title="Customer & supplier aging" subtitle={'Balances as of ' + asOf} actions={<>
-        <label className="flex items-center gap-2"><span className="shrink-0">As of</span><input type="date" className={inputClass}
+        <label className="flex items-center gap-2"><span className="shrink-0">As of</span><DateField className={inputClass}
           value={asOf} onChange={event => setAgingDate(event.target.value)} /></label>
         <PeriodButton period={period} onChange={value => { setPeriod(value); setAgingDate(''); }} label="Report dates" className="[&>button]:h-9 [&>button]:min-h-9" />
       </>} />
@@ -541,17 +540,16 @@ export function FinanceView() {
         actions={
           <>
             {periodButton}
-            <button
+            <SecondaryButton
               type="button"
               onClick={() => {
                 markPnlReviewed();
                 navigate('reports', 'cogs');
               }}
-              className={secondaryBtnClass}
             >
               <span>View costs by invoice</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </SecondaryButton>
           </>
         }
       />
@@ -655,13 +653,13 @@ export function FinanceView() {
                   </div>
                 </div>
               ))}
-              <button
+              <SecondaryButton
                 type="button"
                 onClick={() => navigate('finance', 'general_ledger')}
-                className={cn(secondaryBtnClass, 'w-full')}
+                className="w-full"
               >
                 Open Full General Ledger
-              </button>
+              </SecondaryButton>
             </div>
         </Card>}
       </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { Search } from '@/components/ui/icons';
-import { inputClass } from '@/components/ui/Primitives';
+import { RegisterSearch } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { departmentList } from '@/lib/work-lists';
@@ -23,11 +23,7 @@ export function EmployeeDirectoryFilters({ query, department, setQuery, setDepar
   const { data } = useErp();
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <label className="relative min-w-48 flex-1">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--erp-chart-caption)]" />
-        <input type="search" aria-label="Search employees" placeholder="Search by name or job title"
-          className={inputClass + ' pl-9'} value={query} onChange={event => setQuery(event.target.value)} />
-      </label>
+      <RegisterSearch label="Search employees" placeholder="Search by name or job title" value={query} onChange={setQuery} className="min-w-48 flex-1 sm:w-auto" />
       <SearchableDropdown aria-label="Filter by department" className="w-full sm:w-52" value={department} onChange={setDepartment}
         options={[{ value: '', label: 'All departments' }, ...departmentList(data).map(entry => ({ value: entry.name, label: entry.name }))]} />
       {children}

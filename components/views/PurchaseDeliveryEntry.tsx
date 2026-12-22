@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { isPurchasable, itemKind, quantityStep, validQuantity } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
@@ -142,9 +143,9 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
       : 'Pull an open purchase order or enter the supplier’s delivery details manually.')}
     maxWidth={documentEntryLayout.width} bodyClassName={documentEntryLayout.body} onClose={onClose} footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
-      <div className="flex justify-end gap-2"><button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
-        <button type="submit" form={id} disabled={edit ? !update.reason.trim() : !supplierId || !lines.length} className={primaryBtnClass}>
-          {edit ? invoicing ? 'Update invoice' : 'Update receipt' : invoicing ? 'Post purchase invoice' : 'Post receipt'}</button></div>
+      <div className="flex justify-end gap-2"><SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        <PrimaryButton type="submit" form={id} disabled={edit ? !update.reason.trim() : !supplierId || !lines.length}>
+          {edit ? invoicing ? 'Update invoice' : 'Update receipt' : invoicing ? 'Post purchase invoice' : 'Post receipt'}</PrimaryButton></div>
     </>}>
     <form id={id} onSubmit={submit} className={documentEntryLayout.form}>
       <section aria-label="Delivery details" className={documentEntryLayout.fields}>
@@ -193,7 +194,7 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
             <label className="block space-y-1">Supplier lot / spool reference<input className={inputClass} value={supplierLot} onChange={event => setSupplierLot(event.target.value)} /></label>
             {itemKind(item) === 'wire' && <label className="block space-y-1">Spool count<input className={inputClass} min="1" step="1" type="number" value={spoolCount} onChange={event => setSpoolCount(event.target.value)} /></label>}
           </div>}
-          {!edit && <button type="button" className={documentEntryLayout.addLine} onClick={addLine} disabled={!validLine}><Plus className="size-4" aria-hidden="true" /> Add item</button>}
+          {!edit && <PrimaryButton type="button" onClick={addLine} disabled={!validLine}><Plus className="size-4" aria-hidden="true" /> Add item</PrimaryButton>}
         </section>}
         <label className="block space-y-1">Notes<textarea className={inputClass} name="notes" rows={2} defaultValue={edit?.notes} /></label>
         {edit && <EntryUpdateReason value={update.reason} onChange={update.setReason} limitation={editor?.limitation} />}

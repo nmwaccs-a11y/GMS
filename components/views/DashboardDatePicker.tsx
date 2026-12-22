@@ -2,7 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal } from '@/components/ui/Primitives';
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupText } from '@/components/liquid-glass';
+import { PrimaryButton, SecondaryButton, selectedButtonClass } from '@/components/ui/Glass';
 import { dashboardRangeLabel, monthRange, type DashboardRange } from '@/lib/dashboard-data';
 import { shiftDate } from '@/lib/procurement';
 import { cn } from '@/lib/utils';
@@ -18,7 +20,6 @@ const months = Array.from({ length: 12 }, (_, index) => {
 });
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const fullDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'UTC' });
-const iconButton = cn(secondaryBtnClass, 'size-9 px-0 py-0');
 type Selection = { range: DashboardRange; pickingEnd: boolean };
 
 function yearRange(year: string): DashboardRange {
@@ -30,10 +31,9 @@ export function DashboardDatePicker({ range, onChange, label = 'Dashboard date r
 }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" aria-haspopup="dialog" aria-label={label + ', ' + dashboardRangeLabel(range)}
-      className={secondaryBtnClass} onClick={() => setOpen(true)}>
+    <SecondaryButton type="button" aria-haspopup="dialog" aria-label={label + ', ' + dashboardRangeLabel(range)} onClick={() => setOpen(true)}>
       <CalendarDays className="size-4" aria-hidden="true" /> {dashboardRangeLabel(range)}
-    </button>
+    </SecondaryButton>
     {open && <RangeDialog initial={range} onClose={() => setOpen(false)} onApply={value => { onChange(value); setOpen(false); }} />}
   </>;
 }
@@ -97,13 +97,13 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
         <p className="text-sm font-semibold">{dashboardRangeLabel(selection.range)}</p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-2">
-        {onAll ? <button type="button" className={secondaryBtnClass} onClick={onAll}>All dates</button>
-          : <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>}
-        <button type="button" className={primaryBtnClass} onClick={() => onApply(selection.range)}>Apply dates</button>
+        {onAll ? <SecondaryButton type="button" onClick={onAll}>All dates</SecondaryButton>
+          : <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>}
+        <PrimaryButton type="button" onClick={() => onApply(selection.range)}>Apply dates</PrimaryButton>
       </div>
     </div>}>
     <div className="space-y-4">
-      <div className="flex touch-pan-y items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 p-2 dark:border-line dark:bg-surface-2"
+      <div className="flex touch-pan-y items-center justify-between gap-3 "
         onTouchStart={event => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
         onTouchCancel={() => { touchStart.current = null; }}
         onTouchEnd={event => {
@@ -115,19 +115,20 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
             changeYear(touch.clientX < start.x ? 1 : -1);
           }
         }}>
-        <button type="button" className={iconButton} aria-label="Previous year" disabled={year === '0001'} onClick={() => changeYear(-1)}><ChevronLeft className="size-4" aria-hidden="true" /></button>
-        <button type="button" className="rounded-md px-3 py-1 text-lg font-semibold tabular-nums hover:bg-surface-3 dark:hover:bg-[#29292E]"
-          aria-label={'Select whole year ' + year} onClick={() => chooseYear(year)}>{year}</button>
-        <button type="button" className={iconButton} aria-label="Next year" disabled={year === '9999'} onClick={() => changeYear(1)}><ChevronRight className="size-4" aria-hidden="true" /></button>
+        <GlassButtonGroup aria-label="Year" className="glass-button w-full bg-surface [&>*]:flex-1">
+          <GlassButtonGroupItem aria-label="Previous year" disabled={year === '0001'} onClick={() => changeYear(-1)}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
+          <GlassButtonGroupItem className="text-base tabular-nums" aria-label={'Select whole year ' + year} onClick={() => chooseYear(year)}>{year}</GlassButtonGroupItem>
+          <GlassButtonGroupItem aria-label="Next year" disabled={year === '9999'} onClick={() => changeYear(1)}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>
+        </GlassButtonGroup>
       </div>
       {showDays ? <>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setShowDays(false)}>Choose month</button>
-          <div className="flex items-center gap-2">
-            <button type="button" className={iconButton} aria-label="Previous month" disabled={month === '0001-01'} onClick={() => changeMonth(-1)}><ChevronLeft className="size-4" aria-hidden="true" /></button>
-            <h3 className="min-w-27 text-center text-sm font-semibold" aria-live="polite">{monthLabel}</h3>
-            <button type="button" className={iconButton} aria-label="Next month" disabled={month === '9999-12'} onClick={() => changeMonth(1)}><ChevronRight className="size-4" aria-hidden="true" /></button>
-          </div>
+          <SecondaryButton type="button" onClick={() => setShowDays(false)}>Choose month</SecondaryButton>
+          <GlassButtonGroup aria-label="Month" size="sm" className="glass-button bg-surface">
+            <GlassButtonGroupItem aria-label="Previous month" disabled={month === '0001-01'} onClick={() => changeMonth(-1)}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
+            <GlassButtonGroupText className="min-w-27 justify-center" aria-live="polite">{monthLabel}</GlassButtonGroupText>
+            <GlassButtonGroupItem aria-label="Next month" disabled={month === '9999-12'} onClick={() => changeMonth(1)}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>
+          </GlassButtonGroup>
         </div>
         <DayCalendar key={month} month={month} label={monthLabel} selection={selection} onChange={chooseDay} />
         <p className="text-xs text-fg-3 dark:text-fg-3">{selection.pickingEnd
@@ -136,16 +137,16 @@ export function RangeDialog({ initial, onClose, onApply, title = 'Dashboard date
       </> : <>
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Months</h3>
-          <button type="button" className={fullYearSelected ? primaryBtnClass : secondaryBtnClass}
-            aria-pressed={fullYearSelected} onClick={() => chooseYear(year)}>Whole year</button>
+          <SecondaryButton type="button" className={fullYearSelected ? selectedButtonClass : undefined}
+            aria-pressed={fullYearSelected} onClick={() => chooseYear(year)}>Whole year</SecondaryButton>
         </div>
         <div key={year} className={cn('grid grid-cols-3 gap-2 sm:grid-cols-4', styles.pickerEnter)}>
           {months.map(({ id, short, name }) => {
             const value = year + '-' + id;
             const candidate = monthRange(value);
             const selected = selection.range.start === candidate.start && selection.range.end === candidate.end;
-            return <button key={id} type="button" aria-label={name + ' ' + year} aria-pressed={selected}
-              className={cn(selected ? primaryBtnClass : secondaryBtnClass, 'min-h-10 px-2')} onClick={() => chooseMonth(value)}>{short}</button>;
+            return <SecondaryButton key={id} type="button" aria-label={name + ' ' + year} aria-pressed={selected}
+              className={cn('min-h-10 px-2', selected && selectedButtonClass)} onClick={() => chooseMonth(value)}>{short}</SecondaryButton>;
           })}
         </div>
         {selection.pickingEnd && <p className="text-xs text-fg-3 dark:text-fg-3">Choose a month for the end date, or apply for the selected day.</p>}

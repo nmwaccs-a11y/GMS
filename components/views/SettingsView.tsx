@@ -14,9 +14,12 @@ import {
   PageHeader,
   StatusLabel,
   inputClass,
-  primaryBtnClass,
-  secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { GlassActionButton, GlassSlideToConfirm } from '@/components/liquid-glass';
+import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel';
+import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog';
+import { factoryDate, shiftDate } from '@/lib/procurement';
 
 export function SettingsView() {
   const { data, route, role, setRole, resetDemoData, saveFactoryDetails, closeAccountingThrough,
@@ -28,7 +31,6 @@ export function SettingsView() {
   const [plantName, setPlantName] = useState(details.name);
   const [plantAddress, setPlantAddress] = useState(details.address);
   const [copperTol, setCopperTol] = useState(details.copperTolerance);
-  const [savedNotice, setSavedNotice] = useState(false);
   const [closeError, setCloseError] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -193,14 +195,22 @@ export function SettingsView() {
         const values = new FormData(event.currentTarget);
         setCloseError(closeAccountingThrough(String(values.get('date')), String(values.get('reason'))) ?? '');
       }}>
-        <label className="block">Close through <input type="date" name="date" className={inputClass} required /></label>
+        <div className="space-y-2"><span id="close-through" className="block">Close through</span>
+          <GlassDateReel mode="date" intro={false} name="date" aria-labelledby="close-through" locale="en-GB" required
+            defaultValue={shiftDate(factoryDate().slice(0, 8) + '01', -1)} max={shiftDate(factoryDate(), -1)} /></div>
         <label className="block">Reason <textarea name="reason" className={inputClass} required /></label>
-        <button type="submit" className={primaryBtnClass}>Close accounting</button>
+        <PrimaryButton type="submit">Close accounting</PrimaryButton>
         {closeError && <p role="alert">{closeError}</p>}
       </form></Card>}
       {(data.accountingCloses ?? []).map(entry => <Card key={entry.at} className="p-4"><strong>{entry.date}</strong> · {entry.reason}</Card>)}
     </div>;
 
+  }
+
+  function showDefaults() {
+    setPlantName(DEFAULT_FACTORY_DETAILS.name);
+    setPlantAddress(DEFAULT_FACTORY_DETAILS.address);
+    setCopperTol(DEFAULT_FACTORY_DETAILS.copperTolerance);
   }
 
   return (
@@ -209,36 +219,30 @@ export function SettingsView() {
         title="Factory setup"
         subtitle={sharedLedger ? 'Review factory details and Thursday payroll settings.' : 'Review factory details, Thursday payroll settings, and sample data.'}
         actions={sharedLedger ? undefined :
-          <button type="button" onClick={() => setResetOpen(true)} className={secondaryBtnClass}>
+          <SecondaryButton type="button" onClick={() => setResetOpen(true)}>
             <RotateCcw className="w-4 h-4" />
             <span>Reset demo data</span>
-          </button>
+          </SecondaryButton>
         }
       />
 
       {role === 'owner_admin' && <Card className="p-4 space-y-2">
         <h2 className="font-semibold">Ledger data</h2>
         {hasClearedLedgerBackup
-          ? <button type="button" className={secondaryBtnClass} onClick={() => setLedgerError(restoreClearedLedger() ?? '')}>Restore previous ledger</button>
-          : <button type="button" className={secondaryBtnClass} onClick={() => { setLedgerError(''); setClearOpen(true); }}>Start with an empty ledger</button>}
+          ? <SecondaryButton type="button" onClick={() => setLedgerError(restoreClearedLedger() ?? '')}>Restore previous ledger</SecondaryButton>
+          : <SecondaryButton type="button" onClick={() => { setLedgerError(''); setClearOpen(true); }}>Start with an empty ledger</SecondaryButton>}
         {sharedLedger && browserLedgerAvailable && <div className="border-t border-line pt-3">
           <p className="mb-2 text-[13px] text-fg-3">This browser still has records saved before sign-in was set up. Copy them into the shared ledger to keep them.</p>
-          <button type="button" className={secondaryBtnClass} onClick={() => { setLedgerError(''); setImportOpen(true); }}>Import records from this browser</button>
+          <SecondaryButton type="button" onClick={() => { setLedgerError(''); setImportOpen(true); }}>Import records from this browser</SecondaryButton>
         </div>}
         {!clearOpen && !importOpen && ledgerError && <p role="alert">{ledgerError}</p>}
       </Card>}
-      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import this browser's records?"
-        subtitle="The shared ledger is replaced by the records saved in this browser. Everyone on the team will see them, and every change is kept in the change history.">
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setImportOpen(false)}>Cancel</button>
-          <button type="button" className={primaryBtnClass} onClick={() => {
-            const error = importBrowserLedger();
-            if (error) { setLedgerError(error); return; }
-            setImportOpen(false);
-          }}>Import records</button>
-        </div>
-        {ledgerError && <p role="alert" className="mt-2 text-[13px] text-danger">{ledgerError}</p>}
-      </Modal>
+      <ConfirmLedger open={importOpen} onOpenChange={setImportOpen} title="Import this browser's records?" cancel="Cancel" error={ledgerError}
+        description="The shared ledger is replaced by the records saved in this browser. Everyone on the team will see them, and every change is kept in the change history."
+        slide="Slide to import records" onConfirm={() => {
+          const error = importBrowserLedger();
+          if (error) { setLedgerError(error); throw new Error(error); }
+        }} />
 
       <Card className="p-6 max-w-2xl space-y-4">
         <div>
@@ -251,7 +255,6 @@ export function SettingsView() {
             value={plantName}
             onChange={(e) => {
               setPlantName(e.target.value);
-              setSavedNotice(false);
             }}
             className={inputClass}
           />
@@ -266,7 +269,6 @@ export function SettingsView() {
             value={plantAddress}
             onChange={(e) => {
               setPlantAddress(e.target.value);
-              setSavedNotice(false);
             }}
             className={inputClass}
           />
@@ -295,62 +297,46 @@ export function SettingsView() {
               value={copperTol}
               onChange={(e) => {
                 setCopperTol(e.target.value);
-                setSavedNotice(false);
               }}
               className={inputClass}
             />
           </div>
         </div>
         <div className="flex items-center justify-between pt-2">
-          {savedNotice ? (
-            <span role="status" className="text-sm text-[var(--erp-success)] flex items-center gap-1 font-medium">
-              <CheckCircle2 className="w-4 h-4" /> {sharedLedger ? 'Saved' : 'Saved on this browser'}
-            </span>
-          ) : (
-            <span />
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              saveFactoryDetails({ name: plantName.trim(), address: plantAddress.trim(), copperTolerance: copperTol });
-              setSavedNotice(true);
-            }}
-            disabled={!plantName.trim()}
-            className={primaryBtnClass}
-          >
+          <span />
+          <GlassActionButton material="tinted" className="glass-button bg-accent text-white" disabled={!plantName.trim()} resetAfter={2000}
+            successLabel={sharedLedger ? 'Saved' : 'Saved on this browser'}
+            onAction={() => saveFactoryDetails({ name: plantName.trim(), address: plantAddress.trim(), copperTolerance: copperTol })}>
             Save factory details
-          </button>
+          </GlassActionButton>
         </div>
       </Card>
-      <Modal open={clearOpen} onClose={() => setClearOpen(false)} title="Start with an empty ledger?"
-        subtitle="Clear transactions, items, recipes, parties, and personnel from the active ledger. Keep a restorable copy in this browser.">
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setClearOpen(false)}>Cancel</button>
-          <button type="button" className={primaryBtnClass} onClick={() => {
-            const error = clearLedger();
-            if (error) { setLedgerError(error); return; }
-            setPlantName(DEFAULT_FACTORY_DETAILS.name);
-            setPlantAddress(DEFAULT_FACTORY_DETAILS.address);
-            setCopperTol(DEFAULT_FACTORY_DETAILS.copperTolerance);
-            setSavedNotice(false);
-            setClearOpen(false);
-          }}>Clear active ledger</button>
-        </div>
-        {ledgerError && <p role="alert">{ledgerError}</p>}
-      </Modal>
-      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="Reset demo data?" subtitle="This restores the original sample data and removes changes saved in this browser.">
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={secondaryBtnClass} onClick={() => setResetOpen(false)}>Keep my changes</button>
-          <button type="button" className={primaryBtnClass} onClick={() => {
-            resetDemoData();
-            setPlantName(DEFAULT_FACTORY_DETAILS.name);
-            setPlantAddress(DEFAULT_FACTORY_DETAILS.address);
-            setCopperTol(DEFAULT_FACTORY_DETAILS.copperTolerance);
-            setSavedNotice(false);
-            setResetOpen(false);
-          }}>Reset demo data</button>
-        </div>
-      </Modal>
+      <ConfirmLedger open={clearOpen} onOpenChange={setClearOpen} title="Start with an empty ledger?" cancel="Cancel" error={ledgerError}
+        description="Clear transactions, items, recipes, parties, and personnel from the active ledger. Keep a restorable copy in this browser."
+        slide="Slide to clear the ledger" onConfirm={() => {
+          const error = clearLedger();
+          if (error) { setLedgerError(error); throw new Error(error); }
+          showDefaults();
+        }} />
+      <ConfirmLedger open={resetOpen} onOpenChange={setResetOpen} title="Reset demo data?" cancel="Keep my changes"
+        description="This restores the original sample data and removes changes saved in this browser."
+        slide="Slide to reset demo data" onConfirm={() => { resetDemoData(); showDefaults(); }} />
     </div>
   );
+}
+
+/** A decision about the whole ledger: read it, then slide to go ahead. */
+function ConfirmLedger({ open, onOpenChange, title, description, cancel, slide, error, onConfirm }: {
+  open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; cancel: string; slide: string; error?: string; onConfirm: () => void;
+}) {
+  return <GlassDialog alert open={open} onOpenChange={onOpenChange}>
+    <GlassDialogContent className="w-[min(25rem,calc(100vw-2rem))]!">
+      <GlassDialogTitle>{title}</GlassDialogTitle>
+      <GlassDialogDescription>{description}</GlassDialogDescription>
+      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+      <GlassSlideToConfirm size="md" fillClassName="bg-danger text-white" successLabel="Done" errorLabel="Not done, slide to retry"
+        onConfirm={() => { onConfirm(); window.setTimeout(() => onOpenChange(false), 700); }}>{slide}</GlassSlideToConfirm>
+      <GlassDialogFooter><GlassDialogClose>{cancel}</GlassDialogClose></GlassDialogFooter>
+    </GlassDialogContent>
+  </GlassDialog>;
 }
