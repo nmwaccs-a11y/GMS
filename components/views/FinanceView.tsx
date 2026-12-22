@@ -27,9 +27,9 @@ import {
   PageTabs,
   StatusLabel,
   inputClass,
-  primaryBtnClass,
-  secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { cn } from '@/lib/utils';
 
 export function FinanceView() {
@@ -78,12 +78,12 @@ export function FinanceView() {
           title="Supplier & payroll payments"
           subtitle="Money paid to suppliers and Thursday piecework crews, and whether each payment is reconciled."
           actions={<>
-            <button type="button" onClick={() => navigate('hr_payroll', 'thursday_theka')} className={secondaryBtnClass}>
+            <SecondaryButton type="button" onClick={() => navigate('hr_payroll', 'thursday_theka')}>
               Open Thursday Theka Desk
-            </button>
-            {perms.canViewAccountsCogs && <button type="button" onClick={() => setPaying(true)} className={primaryBtnClass}>
+            </SecondaryButton>
+            {perms.canViewAccountsCogs && <PrimaryButton type="button" onClick={() => setPaying(true)}>
               <Plus className="size-4" aria-hidden="true" /> Record supplier payment
-            </button>}
+            </PrimaryButton>}
           </>}
         />
 
@@ -164,8 +164,7 @@ export function FinanceView() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-0.5">
-                          {canEditVouchers && <IconAction icon={Pencil} label={'Edit ' + pv.voucherNo} hint="Edit voucher"
-                            className="text-fg-3 hover:bg-surface-3 hover:text-fg" iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
+                          {canEditVouchers && <IconAction icon={Pencil} label={'Edit ' + pv.voucherNo} hint="Edit voucher" iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
                             onClick={() => setEditingVoucher(pv.id)} />}
                           {canReverse && <ReversePostingButton kind="supplier_payment" reference={pv.voucherNo} iconOnly />}
                         </div>
@@ -201,19 +200,19 @@ export function FinanceView() {
           {!ledgerEntries.length && <Card className="p-8 text-center text-[13px] text-fg-3">No journal entries in {periodLabel(ledgerPeriod)}.</Card>}
           {ledgerEntries.map((je) => (
             <Card key={je.id} className="overflow-hidden">
-              <div className="px-5 py-3 bg-surface-2 dark:bg-surface border-b border-line dark:border-line flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="px-5 py-3 bg-surface-2 dark:bg-surface border-b border-line flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2.5">
                   <span className="font-mono font-semibold text-fg dark:text-white">
                     {je.entryNo}
                   </span>
                   <span className="font-mono text-[var(--accent-ink)]">{je.sourceRef}</span>
-                  <span className="text-fg-2 dark:text-fg-3">{je.description}</span>
+                  <span className="text-fg-2">{je.description}</span>
                 </div>
                 <span className="font-mono text-fg-4">{je.date}</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs tabular-nums">
-                  <tbody className="divide-y divide-[#F4F4F8] dark:divide-line">
+                  <tbody className="divide-y divide-line">
                     {je.lines.map((l, idx) => (
                       <tr key={idx}>
                         <td className="py-2 px-5 font-mono text-fg-4 w-24">{l.accountCode}</td>
@@ -223,7 +222,7 @@ export function FinanceView() {
                         <td className="py-2 px-4 text-right w-36 whitespace-nowrap tabular-nums">
                           {l.debit > 0 ? formatPKR(l.debit) : '—'}
                         </td>
-                        <td className="py-2 px-5 text-right w-36 text-fg-2 dark:text-fg-3 whitespace-nowrap tabular-nums">
+                        <td className="py-2 px-5 text-right w-36 text-fg-2  whitespace-nowrap tabular-nums">
                           {l.credit > 0 ? formatPKR(l.credit) : '—'}
                         </td>
                       </tr>
@@ -293,10 +292,10 @@ export function FinanceView() {
                 <div className="text-2xl font-semibold text-fg dark:text-white mt-2 tabular-nums">
                   {formatPKR(sum)}
                 </div>
-                <div className="mt-3 space-y-1.5 border-t border-line dark:border-line pt-3 text-xs">
+                <div className="mt-3 space-y-1.5 border-t border-line pt-3 text-xs">
                   {list.map((it) => (
                     <div key={it.id} className="flex justify-between">
-                      <span className="text-fg-2 dark:text-fg-3 truncate pr-3">
+                      <span className="text-fg-2  truncate pr-3">
                         {it.sku} · {formatQty(reconciliation.rows.get(it.id)?.quantity ?? 0, it.baseUnit)}
                       </span>
                       <span className="font-medium tabular-nums">
@@ -325,13 +324,12 @@ export function FinanceView() {
           actions={
             <>
             {periodButton}
-            <button
+            <SecondaryButton
               type="button"
               onClick={() => navigate('reports', 'profit_loss')}
-              className={secondaryBtnClass}
             >
               View profit &amp; loss
-            </button>
+            </SecondaryButton>
             </>
           }
         />
@@ -352,12 +350,12 @@ export function FinanceView() {
 
         {/* Per-Invoice COGS Table */}
         <Card className="overflow-hidden">
-          <div className="px-5 py-4 border-b border-line dark:border-line">
+          <div className="px-5 py-4 border-b border-line">
             <h2 className="text-sm font-semibold">Posted sales and cost entries</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px] tabular-nums">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Posting reference</th>
                   <th className="py-3 px-4 font-medium text-right">Net Sales</th>
@@ -401,7 +399,7 @@ export function FinanceView() {
     const statement = statementId ? partyStatement(activity.get(statementId) ?? [], reportRange.start <= asOf ? reportRange.start : asOf, asOf) : undefined;
     return <div className="space-y-5">
       <PageHeader title="Customer & supplier aging" subtitle={'Balances as of ' + asOf} actions={<>
-        <label className="flex items-center gap-2"><span className="shrink-0">As of</span><input type="date" className={inputClass}
+        <label className="flex items-center gap-2"><span className="shrink-0">As of</span><DateField className={inputClass}
           value={asOf} onChange={event => setAgingDate(event.target.value)} /></label>
         <PeriodButton period={period} onChange={value => { setPeriod(value); setAgingDate(''); }} label="Report dates" className="[&>button]:h-9 [&>button]:min-h-9" />
       </>} />
@@ -541,24 +539,23 @@ export function FinanceView() {
         actions={
           <>
             {periodButton}
-            <button
+            <SecondaryButton
               type="button"
               onClick={() => {
                 markPnlReviewed();
                 navigate('reports', 'cogs');
               }}
-              className={secondaryBtnClass}
             >
               <span>View costs by invoice</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </SecondaryButton>
           </>
         }
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <Card className={cn('overflow-hidden', drillCategory ? 'xl:col-span-8' : 'xl:col-span-12')}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-4 dark:border-line sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-4 sm:px-5">
             <h2 className="text-[15px] font-semibold text-fg dark:text-white">
               Profit breakdown (PKR)
             </h2>
@@ -636,14 +633,14 @@ export function FinanceView() {
               {drilledJournals.map((je) => (
                 <div
                   key={je.id}
-                  className="p-3 rounded-xl border border-line dark:border-line bg-surface-2 dark:bg-surface text-xs space-y-1.5"
+                  className="p-3 rounded-xl border border-line bg-surface-2 dark:bg-surface text-xs space-y-1.5"
                 >
                   <div className="flex justify-between font-mono font-semibold">
                     <span>{je.entryNo}</span>
                     <span className="text-[var(--accent-ink)]">{je.sourceRef}</span>
                   </div>
-                  <div className="text-fg-2 dark:text-fg-3">{je.description}</div>
-                  <div className="pt-1 border-t border-line dark:border-line space-y-0.5 tabular-nums">
+                  <div className="text-fg-2">{je.description}</div>
+                  <div className="pt-1 border-t border-line space-y-0.5 tabular-nums">
                     {je.lines.map((l, idx) => (
                       <div key={idx} className="flex justify-between items-center gap-2 text-[11px]">
                         <span className="truncate text-fg-3">{l.accountName}</span>
@@ -655,13 +652,13 @@ export function FinanceView() {
                   </div>
                 </div>
               ))}
-              <button
+              <SecondaryButton
                 type="button"
                 onClick={() => navigate('finance', 'general_ledger')}
-                className={cn(secondaryBtnClass, 'w-full')}
+                className="w-full"
               >
                 Open Full General Ledger
-              </button>
+              </SecondaryButton>
             </div>
         </Card>}
       </div>

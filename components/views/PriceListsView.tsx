@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Spinner } from '@/components/ui/Loading';
 import { ArrowLeft, ChevronDown, ChevronUp, Copy, Download, FileText, Pencil, Plus, Printer, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass } from '@/components/ui/Primitives';
+import { useGlassConfirm } from '@/components/ui/GlassConfirm';
+import { GlassActionButton, GlassTabs } from '@/components/liquid-glass';
+import { PrimaryButton, SecondaryButton, iconButtonClass, dangerIconButtonClass } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import { factoryDate } from '@/lib/procurement';
@@ -22,8 +26,6 @@ const formatDate = (value: string) => {
 };
 const savedAt = (value: string) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const rupees = (value: number) => 'Rs ' + value.toLocaleString('en-US');
-const iconBtn = 'grid size-8 shrink-0 place-items-center rounded-md text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg disabled:pointer-events-none disabled:opacity-30';
-const dangerIconBtn = cn(iconBtn, 'hover:text-[var(--erp-danger)]');
 
 function move<T>(list: T[], index: number, step: -1 | 1) {
   const target = index + step;
@@ -49,9 +51,9 @@ function Field({ label, hint, children, className }: { label: string; hint?: str
 function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string; error: string; onClose: () => void; saveLabel: string; extra?: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-end gap-2">
     {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
-    <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
+    <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
     {extra}
-    <button type="submit" form={form} className={primaryBtnClass}>{saveLabel}</button>
+    <PrimaryButton type="submit" form={form}>{saveLabel}</PrimaryButton>
   </div>;
 }
 
@@ -126,8 +128,9 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
       setFeedback('Downloaded ' + file.name + '. Send it on WhatsApp or print it.');
-    } catch {
+    } catch (error) {
       setFeedback('The PDF could not be made. Try again, or use Print and choose Save as PDF.');
+      throw error;
     } finally {
       setBusy(false);
     }
@@ -135,19 +138,15 @@ function PriceListPreview({ list, onClose }: { list: PrintablePriceList; onClose
 
   return <Modal open compact maxWidth="max-w-6xl" bodyClassName="p-3 sm:p-4" title={list.name} subtitle={(list.number ? list.number + ' · ' : '') + list.dateLabel + ' · ' + pages + ' pages, A4 landscape'} onClose={onClose}
     headerActions={<>
-      <div role="radiogroup" aria-label="PDF language" className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
-        {([['en', 'English'], ['ur', 'اردو Urdu']] as const).map(([value, label]) =>
-          <button key={value} type="button" role="radio" aria-checked={lang === value} onClick={() => { if (lang !== value) { setReady(false); setLang(value); setFeedback(''); } }}
-            className={cn('h-8 rounded-md px-3 text-[13px] font-medium transition-colors', lang === value ? 'bg-surface text-fg shadow-sm' : 'text-fg-3 hover:text-fg')}>{label}</button>)}
-      </div>
-      <button type="button" onClick={download} disabled={busy || !ready} className={secondaryBtnClass}>
-        {busy ? <Spinner label="Making the PDF" /> : <Download className="size-4" aria-hidden="true" />} Download PDF
-      </button>
-      <button type="button" onClick={print} disabled={!ready} className={primaryBtnClass}>
+      <GlassTabs aria-label="PDF language" value={lang} onValueChange={value => { setReady(false); setLang(value); setFeedback(''); }}
+        options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو Urdu' }]} />
+      <GlassActionButton size="sm" onAction={download} disabled={!ready} pendingLabel="Making the PDF" successLabel="PDF ready" errorLabel="Try again" resetAfter={2500}
+        icon={<Download aria-hidden="true" />}>Download PDF</GlassActionButton>
+      <PrimaryButton type="button" onClick={print} disabled={!ready}>
         <Printer className="size-4" aria-hidden="true" /> Print
-      </button>
+      </PrimaryButton>
     </>}>
-    {lang === 'ur' && untranslated > 0 && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+    {lang === 'ur' && untranslated > 0 && <p className="mb-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
       {untranslated} {untranslated === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu yet and {untranslated === 1 ? 'prints' : 'print'} in English. Use Edit on the list to type the Urdu.
     </p>}
     {feedback && <p role="status" className="mb-3 text-sm text-fg-2">{feedback}</p>}
@@ -203,7 +202,7 @@ function RowDialog({ section, row, commit, onClose }: { section: PriceListSectio
 
   return <Modal open onClose={onClose} title={row ? 'Edit product' : 'Add product'} subtitle={(section.title || 'Section') + (added ? ` · ${added} added` : '')} maxWidth="max-w-2xl"
     footer={<DialogFooter form="price-row" error={error} onClose={onClose} saveLabel={row ? 'Save product' : 'Add product'}
-      extra={!row && <button type="submit" form="price-row" data-another="true" className={secondaryBtnClass}>Add and add another</button>} />}>
+      extra={!row && <SecondaryButton type="submit" form="price-row" data-another="true">Add and add another</SecondaryButton>} />}>
     <form id="price-row" onSubmit={submit} noValidate className="grid gap-3.5 sm:grid-cols-2">
       {items.length > 0 && <Field label="Fill from an ERP item" hint="Optional. Copies the item's name and code; you can change them." className="sm:col-span-2">
         <Select aria-label="Fill from an ERP item" placeholder="Choose a finished product" searchPlaceholder="Search products" value={itemId ?? ''} options={items} onChange={id => {
@@ -277,7 +276,7 @@ function PricesDialog({ section, commit, onClose }: { section: PriceListSection;
             <td className="py-1.5 pr-3"><span className="font-medium text-fg">{row.description || row.model}</span>{row.description && row.model && <span className="block text-xs text-fg-3">{row.model}</span>}</td>
             <td className="py-1.5 pr-3 text-fg-3">{row.size || '—'}</td>
             <td className="py-1.5"><input autoFocus={index === 0} aria-label={'Price of ' + (row.description || row.model) + ' ' + row.model} inputMode="numeric"
-              className={cn(inputClass, 'text-right tabular-nums', !prices[row.id] && 'border-amber-300 dark:border-amber-700')} value={prices[row.id]}
+              className={cn(inputClass, 'text-right tabular-nums', !prices[row.id] && 'border-warning/50')} value={prices[row.id]}
               onChange={event => setPrices({ ...prices, [row.id]: event.target.value.replace(/[^\d]/g, '').slice(0, 7) })} /></td>
           </tr>)}
         </tbody>
@@ -325,7 +324,7 @@ function DetailsDialog({ list, commit, onClose }: { list: PriceList; commit: Com
         <input autoFocus className={inputClass} maxLength={80} value={form.name} onChange={event => set({ name: event.target.value })} />
       </Field>
       <Field label="Prices start on">
-        <input type="date" className={inputClass} value={form.effectiveDate} onChange={event => {
+        <DateField className={inputClass} value={form.effectiveDate} onChange={event => {
           const label = priceListDateLabel(event.target.value);
           set({ effectiveDate: event.target.value, ...(label && form.dateLabel === priceListDateLabel(form.effectiveDate) ? { dateLabel: label } : {}) });
         }} />
@@ -366,7 +365,7 @@ type Tab = 'overview' | 'products' | 'terms' | 'details';
 function Stat({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: 'warn' }) {
   return <Card className="p-4">
     <p className="text-xs font-medium text-fg-3">{label}</p>
-    <p className={cn('mt-1 text-[22px] font-semibold tracking-[-0.02em] tabular-nums', tone === 'warn' ? 'text-amber-700 dark:text-amber-400' : 'text-fg')}>{value}</p>
+    <p className={cn('mt-1 text-[22px] font-semibold tracking-[-0.02em] tabular-nums', tone === 'warn' ? 'text-warning' : 'text-fg')}>{value}</p>
     {detail && <p className="mt-0.5 text-xs text-fg-3">{detail}</p>}
   </Card>;
 }
@@ -382,6 +381,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
   const [tab, setTab] = useState<Tab>('overview');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [preview, setPreview] = useState(false);
+  const { ask, dialog: confirmDialog } = useGlassConfirm();
   const [message, setMessage] = useState('');
   const rows = priceListRows(list);
   const missing = priceListMissingPrices(list);
@@ -418,16 +418,17 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
       subtitle={`${list.number} · Prices from ${formatDate(list.effectiveDate)} · Printed as ${list.dateLabel} · Last saved ${savedAt(list.updatedAt)}`}
       actions={<>
         {canEdit && <>
-          <button type="button" className={secondaryBtnClass} onClick={copy}><Copy className="size-4" aria-hidden="true" /> Copy as new list</button>
-          <button type="button" className={cn(secondaryBtnClass, 'text-[var(--erp-danger)]')} onClick={() => {
-            if (!window.confirm('Delete ' + list.number + ' ' + list.name + '? This cannot be undone.')) return;
+          <SecondaryButton type="button" onClick={copy}><Copy className="size-4" aria-hidden="true" /> Copy as new list</SecondaryButton>
+          <SecondaryButton type="button" className="text-[var(--erp-danger)]" onClick={() => {
+            ask({ title: 'Delete ' + list.number + ' ' + list.name + '?', description: 'This cannot be undone.', action: 'Delete', onConfirm: () => {
             const error = deletePriceList(list.id);
             if (error) setMessage(error); else onBack();
-          }}><Trash2 className="size-4" aria-hidden="true" /> Delete</button>
+            } });
+          }}><Trash2 className="size-4" aria-hidden="true" /> Delete</SecondaryButton>
         </>}
-        <button type="button" className={primaryBtnClass} onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</button>
+        <PrimaryButton type="button" onClick={() => setPreview(true)}><FileText className="size-4" aria-hidden="true" /> Preview and PDF</PrimaryButton>
       </>} />
-    {message && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-[var(--erp-danger)] dark:border-red-900 dark:bg-red-950/40">{message}</p>}
+    {message && <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{message}</p>}
     <PageTabs label="Price list views" tabs={tabs} active={tab} onChange={id => setTab(id as Tab)} />
 
     {tab === 'overview' && <div className="space-y-5">
@@ -440,9 +441,9 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
       {missingUrdu(list) > 0 && <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-fg-2">
         {missingUrdu(list)} {missingUrdu(list) === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu typed yet, so the Urdu PDF prints {missingUrdu(list) === 1 ? 'it' : 'them'} in English.{canEdit && ' Use Edit on the Products and Terms tabs to add the Urdu.'}
       </p>}
-      {missing > 0 && canEdit && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      {missing > 0 && canEdit && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
         <span className="mr-auto">{missing} {missing === 1 ? 'product has' : 'products have'} no price yet. Use Update prices on each section to fill them in.</span>
-        <button type="button" className={secondaryBtnClass} onClick={() => setTab('products')}>Go to products</button>
+        <SecondaryButton type="button" onClick={() => setTab('products')}>Go to products</SecondaryButton>
       </div>}
       <Card className="overflow-hidden">
         <div className="border-b border-line px-5 py-3.5"><h2 className="text-[13px] font-semibold text-fg">Sections</h2></div>
@@ -460,7 +461,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
                   <td className="px-5 py-2.5"><button type="button" className="text-left font-medium text-fg hover:underline" onClick={() => setTab('products')}>{section.title}</button></td>
                   <td className="px-4 py-2.5 text-fg-3">{section.subtitle || '—'}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{section.rows.length}</td>
-                  <td className={cn('px-4 py-2.5 text-right tabular-nums', sectionMissing ? 'text-amber-700 dark:text-amber-400' : 'text-fg-3')}>{sectionMissing || '—'}</td>
+                  <td className={cn('px-4 py-2.5 text-right tabular-nums', sectionMissing ? 'text-warning' : 'text-fg-3')}>{sectionMissing || '—'}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{sectionRange ? (sectionRange.low === sectionRange.high ? rupees(sectionRange.low) : rupees(sectionRange.low) + ' – ' + sectionRange.high.toLocaleString('en-US')) : '—'}</td>
                 </tr>;
               })}
@@ -470,7 +471,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
     </div>}
 
     {tab === 'products' && <div className="space-y-4">
-      {canEdit && <div className="flex justify-end"><button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'section' })}><Plus className="size-4" aria-hidden="true" /> Add section</button></div>}
+      {canEdit && <div className="flex justify-end"><SecondaryButton type="button" onClick={() => setDialog({ kind: 'section' })}><Plus className="size-4" aria-hidden="true" /> Add section</SecondaryButton></div>}
       {list.sections.length === 0 && <Card><EmptyState title="No sections yet" description="Sections group your products, for example GMS Ceiling Fan or GMS Exhaust Fan."
         actionLabel={canEdit ? 'Add section' : undefined} onAction={canEdit ? () => setDialog({ kind: 'section' }) : undefined} /></Card>}
       {list.sections.map((section, index) => {
@@ -486,14 +487,15 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
               <p className="text-xs text-fg-3">{section.rows.length} {section.rows.length === 1 ? 'product' : 'products'}{sectionMissing ? ` · ${sectionMissing} without a price` : ''}</p>
             </div>
             {canEdit && <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'row', section })}><Plus className="size-4" aria-hidden="true" /> Add product</button>
-              {section.rows.length > 0 && <button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'prices', section })}>Update prices</button>}
-              <button type="button" className={iconBtn} aria-label={'Edit section ' + section.title} title="Edit section" onClick={() => setDialog({ kind: 'section', section })}><Pencil className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={iconBtn} aria-label={'Move ' + section.title + ' up'} disabled={index === 0} onClick={() => mapSections(sections => move(sections, index, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={iconBtn} aria-label={'Move ' + section.title + ' down'} disabled={index === list.sections.length - 1} onClick={() => mapSections(sections => move(sections, index, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
-              <button type="button" className={dangerIconBtn} aria-label={'Delete section ' + section.title} onClick={() => {
-                if (!window.confirm('Delete ' + section.title + (section.rows.length ? ' and its ' + section.rows.length + ' products' : '') + '?')) return;
+              <SecondaryButton type="button" onClick={() => setDialog({ kind: 'row', section })}><Plus className="size-4" aria-hidden="true" /> Add product</SecondaryButton>
+              {section.rows.length > 0 && <SecondaryButton type="button" onClick={() => setDialog({ kind: 'prices', section })}>Update prices</SecondaryButton>}
+              <button type="button" className={iconButtonClass} aria-label={'Edit section ' + section.title} title="Edit section" onClick={() => setDialog({ kind: 'section', section })}><Pencil className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={iconButtonClass} aria-label={'Move ' + section.title + ' up'} disabled={index === 0} onClick={() => mapSections(sections => move(sections, index, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={iconButtonClass} aria-label={'Move ' + section.title + ' down'} disabled={index === list.sections.length - 1} onClick={() => mapSections(sections => move(sections, index, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+              <button type="button" className={dangerIconButtonClass} aria-label={'Delete section ' + section.title} onClick={() => {
+                ask({ title: 'Delete ' + section.title + '?', description: section.rows.length ? 'Its ' + section.rows.length + ' products go with it.' : undefined, action: 'Delete', onConfirm: () => {
                 mapSections(sections => sections.filter(entry => entry.id !== section.id));
+                } });
               }}><Trash2 className="size-4" aria-hidden="true" /></button>
             </div>}
           </div>
@@ -508,14 +510,15 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
                   <td className="px-3 py-2"><span className="text-fg">{row.description || (row.descriptionUr ? '' : '—')}</span><UrduText text={row.descriptionUr} className="text-left" /></td>
                   <td className="whitespace-nowrap px-3 py-2 font-medium">{row.model || '—'}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-fg-2">{row.size || '—'}</td>
-                  <td className={cn('whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums', row.price === null && 'font-normal text-amber-700 dark:text-amber-400')}>{row.price === null ? 'No price' : rupees(row.price)}</td>
+                  <td className={cn('whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums', row.price === null && 'font-normal text-warning')}>{row.price === null ? 'No price' : rupees(row.price)}</td>
                   {canEdit && <td className="py-1.5 pr-4"><div className="flex justify-end gap-0.5">
-                    <button type="button" className={iconBtn} aria-label={'Edit ' + (row.description || row.model) + ' ' + row.model} title="Edit" onClick={() => setDialog({ kind: 'row', section, row })}><Pencil className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className={iconBtn} aria-label={'Move row ' + (rowIndex + 1) + ' up'} disabled={rowIndex === 0} onClick={() => mapRows(section.id, list => move(list, rowIndex, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className={iconBtn} aria-label={'Move row ' + (rowIndex + 1) + ' down'} disabled={rowIndex === section.rows.length - 1} onClick={() => mapRows(section.id, list => move(list, rowIndex, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className={dangerIconBtn} aria-label={'Delete ' + (row.description || row.model) + ' ' + row.model} onClick={() => {
-                      if (!window.confirm('Delete ' + [row.description, row.model].filter(Boolean).join(' ') + ' from this list?')) return;
+                    <button type="button" className={iconButtonClass} aria-label={'Edit ' + (row.description || row.model) + ' ' + row.model} title="Edit" onClick={() => setDialog({ kind: 'row', section, row })}><Pencil className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={iconButtonClass} aria-label={'Move row ' + (rowIndex + 1) + ' up'} disabled={rowIndex === 0} onClick={() => mapRows(section.id, list => move(list, rowIndex, -1))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={iconButtonClass} aria-label={'Move row ' + (rowIndex + 1) + ' down'} disabled={rowIndex === section.rows.length - 1} onClick={() => mapRows(section.id, list => move(list, rowIndex, 1))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className={dangerIconButtonClass} aria-label={'Delete ' + (row.description || row.model) + ' ' + row.model} onClick={() => {
+                      ask({ title: 'Delete ' + [row.description, row.model].filter(Boolean).join(' ') + '?', description: 'It is removed from this list only.', action: 'Delete', onConfirm: () => {
                       mapRows(section.id, list => list.filter(entry => entry.id !== row.id));
+                      } });
                     }}><Trash2 className="size-4" aria-hidden="true" /></button>
                   </div></td>}
                 </tr>)}
@@ -535,11 +538,12 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
         <div><h2 className="text-[14px] font-semibold text-fg">Terms and conditions</h2>
           <p className="text-xs text-fg-3">{list.terms.length} of {PRICE_LIST_LIMITS.terms}. Printed on the back page.</p></div>
         {canEdit && <div className="flex flex-wrap gap-1.5">
-          <button type="button" className={secondaryBtnClass} onClick={() => {
-            if (list.terms.length && !window.confirm('Replace these terms with the 12 standard terms?')) return;
-            quick(input => ({ ...input, terms: defaultPriceListTerms() }));
-          }}>Use the standard terms</button>
-          <button type="button" className={primaryBtnClass} disabled={list.terms.length >= PRICE_LIST_LIMITS.terms} onClick={() => setDialog({ kind: 'term' })}><Plus className="size-4" aria-hidden="true" /> Add term</button>
+          <SecondaryButton type="button" onClick={() => {
+            const replace = () => { quick(input => ({ ...input, terms: defaultPriceListTerms() })); };
+            if (!list.terms.length) replace();
+            else ask({ title: 'Use the standard terms?', description: 'The 12 standard terms replace the ones in this list.', action: 'Replace', onConfirm: replace });
+          }}>Use the standard terms</SecondaryButton>
+          <PrimaryButton type="button" disabled={list.terms.length >= PRICE_LIST_LIMITS.terms} onClick={() => setDialog({ kind: 'term' })}><Plus className="size-4" aria-hidden="true" /> Add term</PrimaryButton>
         </div>}
       </div>
       {list.terms.length === 0 ? <EmptyState title="No terms" description="The back page prints without a terms box." />
@@ -547,19 +551,20 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
           {list.terms.map((term, index) => {
             const urdu = Boolean(term.textUr);
             return <li key={term.id} className="flex items-start gap-3 px-5 py-3">
-              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-xs font-semibold tabular-nums text-red-700 dark:bg-red-950/50 dark:text-red-300">{index + 1}</span>
+              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-danger-soft text-xs font-semibold tabular-nums text-danger">{index + 1}</span>
               <div className="min-w-0 flex-1 text-[13px]">
                 {term.text && <p className="text-fg">{term.text}</p>}
                 <UrduText text={term.textUr} className="text-[14px] leading-8 text-fg-2" />
-                {!urdu && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">No Urdu yet, so the Urdu PDF prints it in English. Use Edit to add the Urdu.</p>}
+                {!urdu && <p className="mt-0.5 text-xs text-warning">No Urdu yet, so the Urdu PDF prints it in English. Use Edit to add the Urdu.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">
-                <button type="button" className={iconBtn} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
-                <button type="button" className={iconBtn} aria-label={'Move term ' + (index + 1) + ' up'} disabled={index === 0} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, -1) }))}><ChevronUp className="size-4" aria-hidden="true" /></button>
-                <button type="button" className={iconBtn} aria-label={'Move term ' + (index + 1) + ' down'} disabled={index === list.terms.length - 1} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, 1) }))}><ChevronDown className="size-4" aria-hidden="true" /></button>
-                <button type="button" className={dangerIconBtn} aria-label={'Delete term ' + (index + 1)} onClick={() => {
-                  if (!window.confirm('Delete term ' + (index + 1) + '?')) return;
+                <button type="button" className={iconButtonClass} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={iconButtonClass} aria-label={'Move term ' + (index + 1) + ' up'} disabled={index === 0} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, -1) }))}><ChevronUp className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={iconButtonClass} aria-label={'Move term ' + (index + 1) + ' down'} disabled={index === list.terms.length - 1} onClick={() => quick(input => ({ ...input, terms: move(input.terms, index, 1) }))}><ChevronDown className="size-4" aria-hidden="true" /></button>
+                <button type="button" className={dangerIconButtonClass} aria-label={'Delete term ' + (index + 1)} onClick={() => {
+                  ask({ title: 'Delete term ' + (index + 1) + '?', action: 'Delete', onConfirm: () => {
                   quick(input => ({ ...input, terms: input.terms.filter(entry => entry.id !== term.id) }));
+                  } });
                 }}><Trash2 className="size-4" aria-hidden="true" /></button>
               </div>}
             </li>;
@@ -570,7 +575,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
     {tab === 'details' && <Card className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
         <div><h2 className="text-[14px] font-semibold text-fg">Company and list details</h2><p className="text-xs text-fg-3">Printed in the page header and on the back page.</p></div>
-        {canEdit && <button type="button" className={secondaryBtnClass} onClick={() => setDialog({ kind: 'details' })}><Pencil className="size-4" aria-hidden="true" /> Edit details</button>}
+        {canEdit && <SecondaryButton type="button" onClick={() => setDialog({ kind: 'details' })}><Pencil className="size-4" aria-hidden="true" /> Edit details</SecondaryButton>}
       </div>
       <dl className="grid gap-x-8 gap-y-4 px-5 py-5 text-[13px] sm:grid-cols-2">
         {([
@@ -589,6 +594,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
     {dialog?.kind === 'prices' && <PricesDialog section={dialog.section} commit={commit} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'term' && <TermDialog term={dialog.term} commit={commit} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'details' && <DetailsDialog list={list} commit={commit} onClose={() => setDialog(null)} />}
+    {confirmDialog}
     {preview && <PriceListPreview list={list} onClose={() => setPreview(false)} />}
   </div>;
 }
@@ -621,7 +627,7 @@ export function PriceListsView() {
   return <div className="space-y-5">
     <PageHeader title="Price lists"
       subtitle="Dealer and retail price lists with terms and conditions. Open a list to review or change it, then print it or download a PDF in English or Urdu."
-      actions={canEdit && <button type="button" className={primaryBtnClass} onClick={create}><Plus className="size-4" aria-hidden="true" /> New price list</button>} />
+      actions={canEdit && <PrimaryButton type="button" onClick={create}><Plus className="size-4" aria-hidden="true" /> New price list</PrimaryButton>} />
     {message && <p role="alert" className="text-sm text-[var(--erp-danger)]">{message}</p>}
     <Card className="overflow-hidden">
       {lists.length === 0 ? <EmptyState title="No price lists yet"
@@ -639,12 +645,12 @@ export function PriceListsView() {
                 </span>
                 <span className="mt-0.5 block text-xs text-fg-3">
                   From {formatDate(list.effectiveDate)} · {list.sections.length} sections · {priceListRows(list)} products
-                  {missing > 0 && <span className="text-amber-700 dark:text-amber-400"> · {missing} without a price</span>}
+                  {missing > 0 && <span className="text-warning"> · {missing} without a price</span>}
                 </span>
               </button>
               <div className="mt-2.5 flex gap-1.5">
-                <button type="button" className={secondaryBtnClass} onClick={() => setOpenId(list.id)}>Open</button>
-                <button type="button" className={secondaryBtnClass} onClick={() => setPreview(list)}><FileText className="size-4" aria-hidden="true" /> PDF</button>
+                <SecondaryButton type="button" onClick={() => setOpenId(list.id)}>Open</SecondaryButton>
+                <SecondaryButton type="button" onClick={() => setPreview(list)}><FileText className="size-4" aria-hidden="true" /> PDF</SecondaryButton>
               </div>
             </li>;
           })}
@@ -663,11 +669,11 @@ export function PriceListsView() {
                   <span className="block text-xs text-fg-3">{list.dateLabel}</span></td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDate(list.effectiveDate)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{list.sections.length}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{priceListRows(list)}{missing > 0 && <span className="block text-xs text-amber-700 dark:text-amber-400">{missing} without a price</span>}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{priceListRows(list)}{missing > 0 && <span className="block text-xs text-warning">{missing} without a price</span>}</td>
                 <td className="px-4 py-3 text-fg-3">{savedAt(list.updatedAt)}</td>
                 <td className="px-5 py-3"><div className="flex justify-end gap-1.5">
-                  <button type="button" className={secondaryBtnClass} onClick={event => { event.stopPropagation(); setPreview(list); }}><FileText className="size-4" aria-hidden="true" /> PDF</button>
-                  <button type="button" className={secondaryBtnClass} onClick={event => { event.stopPropagation(); setOpenId(list.id); }}>Open</button>
+                  <SecondaryButton type="button" onClick={event => { event.stopPropagation(); setPreview(list); }}><FileText className="size-4" aria-hidden="true" /> PDF</SecondaryButton>
+                  <SecondaryButton type="button" onClick={event => { event.stopPropagation(); setOpenId(list.id); }}>Open</SecondaryButton>
                 </div></td>
               </tr>;
             })}

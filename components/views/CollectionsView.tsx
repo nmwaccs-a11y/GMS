@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Banknote, ChevronRight, Users, WhatsApp } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { ListTools, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
 import { CollectionDetail } from './CollectionDetail';
@@ -66,7 +67,7 @@ export function CollectionsView() {
 
   return <div className="space-y-5">
     <PageHeader title="Payment collections" subtitle="What customers still owe on sales invoices, by due date. Each invoice is due after the customer's collection period."
-      actions={<button type="button" className={primaryBtnClass} onClick={() => setPayment('new')}><Banknote aria-hidden="true" /> Record payment</button>} />
+      actions={<PrimaryButton type="button" onClick={() => setPayment('new')}><Banknote aria-hidden="true" /> Record payment</PrimaryButton>} />
 
     <Card className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="border-b border-line p-5 lg:border-b-0 lg:border-r">
@@ -158,11 +159,11 @@ export function CollectionsView() {
                   <p className={cn('text-[15px] font-semibold', row.status === 'overdue' && 'text-danger')}>{money(row.balance)}</p>
                 </div>
                 <div className="col-span-2 flex items-center justify-end gap-2 xl:col-span-1">
-                  <button type="button" onClick={() => setDetail({ id: row.id, whatsapp: true })} aria-label={'Send a WhatsApp reminder for ' + row.reference}
-                    className={cn(secondaryBtnClass, 'h-8 px-2.5 [&_svg]:text-[#25a35a]')}><WhatsApp aria-hidden="true" /> Remind</button>
-                  <button type="button" className={cn(secondaryBtnClass, 'h-8 px-2.5')}
+                  <SecondaryButton type="button" onClick={() => setDetail({ id: row.id, whatsapp: true })} aria-label={'Send a WhatsApp reminder for ' + row.reference}
+                    className="h-8 px-2.5 [&_svg]:text-[#25a35a]"><WhatsApp aria-hidden="true" /> Remind</SecondaryButton>
+                  <SecondaryButton type="button" className="h-8 px-2.5"
                     onClick={() => setPayment(row.kind === 'invoice' ? { customerId: row.customerId, invoiceNumber: row.reference, amount: row.balance } : { customerId: row.customerId, invoiceNumber: '' })}>
-                    <Banknote aria-hidden="true" /> Record payment</button>
+                    <Banknote aria-hidden="true" /> Record payment</SecondaryButton>
                 </div>
               </li>;
             })}

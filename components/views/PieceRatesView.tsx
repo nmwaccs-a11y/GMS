@@ -2,7 +2,9 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, Layers3, Pencil, Plus } from '@/components/ui/icons';
-import { Card, PageHeader, StatusLabel, inputClass, primaryBtnClass } from '@/components/ui/Primitives';
+import { Card, PageHeader, StatusLabel, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -21,9 +23,9 @@ export function PieceRatesView() {
 
   return <div className="space-y-5">
     <PageHeader title="Piece rates" subtitle="Set the pay per accepted unit by operation, model, and effective date."
-      actions={canManage && <button type="button" className={primaryBtnClass} onClick={() => setForm({})}>
+      actions={canManage && <PrimaryButton type="button" onClick={() => setForm({})}>
         <Plus className="size-4" aria-hidden="true" /> Add piece rate
-      </button>} />
+      </PrimaryButton>} />
     <SearchableDropdown aria-label="Filter by operation" value={operation} onChange={setOperation} className="w-full sm:w-64"
       options={[{ value: '', label: 'All operations' }, ...operationList(data).map(entry => ({ value: entry.name, label: entry.name }))]} />
     <Card className="overflow-x-auto">
@@ -44,7 +46,7 @@ export function PieceRatesView() {
             <td className="whitespace-nowrap px-5 py-3"><StatusLabel status={rule.status === 'active' && rule.effectiveFrom > factoryDate() ? 'scheduled' : rule.status} /></td>
             {canManage && <td className="px-5 py-3"><div className="flex justify-end">
               <IconAction icon={Pencil} label={`Edit ${rule.operation} rate for ${rule.modelCode} from ${rule.effectiveFrom}`}
-                hint="Edit piece rate" className="text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" onClick={() => setForm({ rule })} />
+                hint="Edit piece rate" onClick={() => setForm({ rule })} />
             </div></td>}
           </tr>)}
           {!rules.length && <tr><td colSpan={canManage ? 6 : 5} className="p-6 text-center text-[var(--erp-chart-caption)]">No rates for this operation.</td></tr>}
@@ -95,7 +97,7 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
     subtitle={rule ? rule.operation + ' · ' + rule.modelName : 'Set a model’s pay rate per accepted unit.'}
     saveLabel="Save piece rate" error={error} onClose={onClose} onSubmit={save}
     preview={<PayrollPreview title="Rate preview">
-      <div className="rounded-lg border border-[var(--erp-card-border)] bg-white p-4 dark:bg-surface">
+      <div className="rounded-xl border border-line bg-surface p-4">
         <p className="text-xs text-[var(--erp-chart-caption)]">Pay per accepted unit</p>
         <p className="mt-1 break-words text-2xl font-semibold tabular-nums">{validRate ? formatPayRate(proposedRate) : '—'}</p>
         {comparisonRate && <p className="mt-1 text-xs text-[var(--erp-chart-caption)]">
@@ -135,7 +137,7 @@ function PieceRateDialog({ rule, onClose }: { rule?: PieceRateRule; onClose: () 
             value={rate} onChange={event => setRate(event.target.value)} required />
         </label>
         <label className="block space-y-1 text-sm font-medium">Effective from
-          <input type="date" name="date" className={inputClass}
+          <DateField name="date" className={inputClass}
             value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} required />
         </label>
       </div>

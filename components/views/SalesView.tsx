@@ -23,9 +23,8 @@ import {
   PageHeader,
   StatusLabel,
   inputClass,
-  primaryBtnClass,
-  secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton, selectedButtonClass } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 import { PeriodButton, PeriodNote, inPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
 
@@ -81,7 +80,7 @@ export function SalesView() {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">Dispatch number</th>
                   <th className="py-3 px-4 font-medium">Customer and invoice</th>
@@ -108,7 +107,7 @@ export function SalesView() {
                         <div className="text-[11px] font-mono text-[var(--accent-ink)]">
                           {dsp.invoiceNumber} · {dealer?.city}
                         </div>
-                        {dsp.driverName && <div className="text-xs text-fg-2 dark:text-fg-3">Driver: {dsp.driverName}</div>}
+                        {dsp.driverName && <div className="text-xs text-fg-2">Driver: {dsp.driverName}</div>}
                       </td>
                       <td className="py-3 px-3 text-right tabular-nums font-semibold text-xs">
                         {invoice?.lines.reduce((sum, line) => sum + line.qty, 0) ?? '—'}
@@ -129,23 +128,22 @@ export function SalesView() {
                       <td className="py-3 px-5 text-right">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                           {dsp.status === 'dispatched' && (
-                            <button
+                            <SecondaryButton
                               type="button"
                               onClick={() => advanceDispatchStatus(dsp.id, '', '')}
-                              className={secondaryBtnClass}
                             >
                               Confirm Delivered
-                            </button>
+                            </SecondaryButton>
                           )}
                           {invoice && (
-                            <button
+                            <SecondaryButton
                               type="button"
                               onClick={() => setOpenDispatchId(dsp.id)}
-                              className={dsp.status === 'ready_to_ship' ? primaryBtnClass : secondaryBtnClass}
+                              className={dsp.status === 'ready_to_ship' ? selectedButtonClass : undefined}
                             >
                               <Truck className="w-3.5 h-3.5" />
                               <span>{dsp.status === 'ready_to_ship' ? 'Dispatch' : 'Dispatch note'}</span>
-                            </button>
+                            </SecondaryButton>
                           )}
                         </div>
                       </td>
@@ -180,13 +178,12 @@ export function SalesView() {
                     className={cn(inputClass, 'w-52 font-mono')}
                   />
                 </div>
-                <button
+                <PrimaryButton
                   type="button"
-                  className={primaryBtnClass}
                   onClick={() => advanceDispatchStatus(openDispatch.id, openVehicle, openReceipt)}
                 >
                   <Truck className="w-3.5 h-3.5" /> Mark dispatched
-                </button>
+                </PrimaryButton>
               </div>
             ) : undefined}
           />

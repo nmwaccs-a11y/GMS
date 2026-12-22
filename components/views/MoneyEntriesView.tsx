@@ -2,7 +2,9 @@
 
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Banknote, Pencil, Receipt, Truck, Users, Wallet } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, RegisterSearch, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { PageTabs, Card, EmptyState, PageHeader, RegisterSearch, inputClass } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { DateField } from '@/components/ui/DateField';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -22,7 +24,7 @@ type OpenForm = { kind: 'cash'; mode: EntryMode; journal?: JournalEntry } | { ki
 
 const TYPE_LABEL: Record<MoneyEntryType, string> = { expense: 'Expense', receipt: 'Receipt', payment: 'Payment', transfer: 'Transfer' };
 const TYPE_TONE: Record<MoneyEntryType, string> = {
-  expense: 'bg-[var(--erp-danger)]', receipt: 'bg-[var(--erp-success)]', payment: 'bg-[var(--erp-warning,#d97706)]', transfer: 'bg-fg-4',
+  expense: 'bg-[var(--erp-danger)]', receipt: 'bg-[var(--erp-success)]', payment: 'bg-[var(--erp-warning)]', transfer: 'bg-fg-4',
 };
 const FILTERS: { value: '' | MoneyEntryType; label: string }[] = [
   { value: '', label: 'All' }, { value: 'expense', label: 'Expenses' }, { value: 'receipt', label: 'Receipts' }, { value: 'payment', label: 'Payments' },
@@ -70,15 +72,15 @@ export function MoneyEntriesView() {
 
     {canManage && <div className="grid gap-3 md:grid-cols-3">
       <ActionCard icon={ArrowUpRight} title="Expenses" text="Rent, utilities, fuel, repairs and other running costs.">
-        <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'cash', mode: 'expense' })}>Record expense</button>
+        <PrimaryButton type="button" onClick={() => setForm({ kind: 'cash', mode: 'expense' })}>Record expense</PrimaryButton>
       </ActionCard>
       <ActionCard icon={ArrowDownLeft} title="Receipts" text="Money received from customers, owners or lenders.">
-        <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'customer' })}><Users className="size-4" /> From a customer</button>
-        <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'cash', mode: 'receipt' })}>Other receipt</button>
+        <SecondaryButton type="button" onClick={() => setForm({ kind: 'customer' })}><Users className="size-4" /> From a customer</SecondaryButton>
+        <SecondaryButton type="button" onClick={() => setForm({ kind: 'cash', mode: 'receipt' })}>Other receipt</SecondaryButton>
       </ActionCard>
       <ActionCard icon={Banknote} title="Payments" text="Money paid against supplier bills, loans or the owner's account.">
-        <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'supplier' })}><Truck className="size-4" /> To a supplier</button>
-        <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'cash', mode: 'payment' })}>Other payment</button>
+        <SecondaryButton type="button" onClick={() => setForm({ kind: 'supplier' })}><Truck className="size-4" /> To a supplier</SecondaryButton>
+        <SecondaryButton type="button" onClick={() => setForm({ kind: 'cash', mode: 'payment' })}>Other payment</SecondaryButton>
       </ActionCard>
     </div>}
 
@@ -94,12 +96,8 @@ export function MoneyEntriesView() {
 
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--erp-card-border)] px-4 py-3">
-        <div role="group" aria-label="Entry type" className="flex h-9 rounded-lg border border-edge bg-surface-2 p-0.5">
-          {FILTERS.map(filter => <button key={filter.label} type="button" aria-pressed={type === filter.value} onClick={() => setType(filter.value)}
-            className={cn('rounded-md px-3 text-[13px] font-medium transition-colors', type === filter.value ? 'bg-surface text-fg shadow-(--erp-card-shadow)' : 'text-fg-3 hover:text-fg')}>
-            {filter.label}
-          </button>)}
-        </div>
+        <PageTabs label="Entry type" active={type || 'all'} onChange={id => setType(FILTERS.find(filter => (filter.value || 'all') === id)!.value)}
+          tabs={FILTERS.map(filter => ({ id: filter.value || 'all', label: filter.label }))} />
         <DashboardDatePicker range={range} onChange={setRange} label="Entry dates" />
         <SearchableDropdown className="w-full sm:w-56" aria-label="Cash or bank account" value={accountCode} onChange={setAccount}
           options={[{ value: '', label: 'All cash and bank accounts' }, ...funds.map(account => ({ value: account.code, label: account.name }))]} />
@@ -128,8 +126,7 @@ export function MoneyEntriesView() {
               </td>
               <td className="whitespace-nowrap px-4 py-2.5 text-right text-[var(--erp-success)]">{entry.moneyIn ? formatPKR(entry.moneyIn) : ''}</td>
               <td className="whitespace-nowrap px-4 py-2.5 text-right">{entry.moneyOut ? formatPKR(entry.moneyOut) : ''}</td>
-              <td className="w-12 px-2 py-1.5">{editable && <IconAction icon={Pencil} label={`Correct entry ${journal.sourceRef}`} hint="Correct entry"
-                className="hover:bg-[var(--accent-soft)]" onClick={() => setForm({ kind: 'cash', mode: editMode(journal), journal })} />}</td>
+              <td className="w-12 px-2 py-1.5">{editable && <IconAction icon={Pencil} label={`Correct entry ${journal.sourceRef}`} hint="Correct entry" onClick={() => setForm({ kind: 'cash', mode: editMode(journal), journal })} />}</td>
             </tr>;
           })}
         </tbody>
@@ -210,7 +207,7 @@ function CashEntryDialog({ mode, journal, close }: { mode: EntryMode; journal?: 
       icon={out ? ArrowUpRight : ArrowDownLeft}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-sm font-medium">Date
-          <input type="date" value={date} max={today} onChange={event => setDate(event.target.value)} className={inputClass} required />
+          <DateField value={date} max={today} onChange={event => setDate(event.target.value)} className={inputClass} required />
         </label>
         <label className="block space-y-1 text-sm font-medium">Amount (PKR)
           <input type="number" min="0.01" step="0.01" value={amount} onChange={event => setAmount(event.target.value)} className={inputClass} required />
@@ -292,7 +289,7 @@ export function SupplierPaymentDialog({ close }: { close: () => void }) {
     <PayrollFormSection title="Payment details" icon={Banknote}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-sm font-medium">Date
-          <input type="date" value={date} min={picked?.date} max={today} onChange={event => setDate(event.target.value)} className={inputClass} required />
+          <DateField value={date} min={picked?.date} max={today} onChange={event => setDate(event.target.value)} className={inputClass} required />
         </label>
         <label className="block space-y-1 text-sm font-medium">Amount (PKR)
           <input type="number" min="0.01" step="0.01" max={picked?.balance} value={amount} onChange={event => setAmount(event.target.value)} className={inputClass} required />

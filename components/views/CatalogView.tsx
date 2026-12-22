@@ -30,9 +30,8 @@ import {
   StatusLabel,
   RegisterSearch,
   RegisterToolbar,
-  primaryBtnClass,
-  secondaryBtnClass,
 } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { cn } from '@/lib/utils';
 
 export function CatalogView() {
@@ -102,14 +101,13 @@ export function CatalogView() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <button
+            <SecondaryButton
               type="button"
               onClick={() => navigate('master_data', 'items')}
-              className={secondaryBtnClass}
             >
               <ArrowLeft className="w-4 h-4" />
               <span>All Items</span>
-            </button>
+            </SecondaryButton>
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-[20px] font-semibold text-fg dark:text-white">
@@ -128,21 +126,19 @@ export function CatalogView() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <SecondaryButton
               type="button"
               onClick={() => navigate('master_data', 'boms')}
-              className={secondaryBtnClass}
             >
               <Layers className="w-4 h-4" />
               <span>Open product recipes</span>
-            </button>
-            <button
+            </SecondaryButton>
+            <PrimaryButton
               type="button"
               onClick={() => navigate('purchasing', 'goods_receipts')}
-              className={primaryBtnClass}
             >
               Receive Stock (GRN)
-            </button>
+            </PrimaryButton>
           </div>
         </div>
 
@@ -218,7 +214,7 @@ export function CatalogView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                     <tr>
                       <th className="py-2.5 px-5 font-medium">Date</th>
                       <th className="py-2.5 px-4 font-medium">Source Doc</th>
@@ -252,7 +248,7 @@ export function CatalogView() {
                         <td className="py-3 px-4 text-right tabular-nums text-xs whitespace-nowrap">
                           {perms.canViewUnitCosts ? formatPKR(mv.unitCost) : '—'}
                         </td>
-                        <td className="py-3 px-5 text-xs text-fg-2 dark:text-fg-3">
+                        <td className="py-3 px-5 text-xs text-fg-2">
                           {mv.notes}
                         </td>
                       </tr>
@@ -276,7 +272,7 @@ export function CatalogView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+                  <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                     <tr>
                       <th className="py-2.5 px-5 font-medium">Recipe code</th>
                       <th className="py-2.5 px-4 font-medium">Parent Product</th>
@@ -326,22 +322,20 @@ export function CatalogView() {
         subtitle="Materials, parts, sub-assemblies, finished products and scrap, each with its own item code."
         actions={
           <>
-            <button
+            <SecondaryButton
               type="button"
               onClick={() => navigate('master_data', 'boms')}
-              className={secondaryBtnClass}
             >
               <Layers className="size-4" aria-hidden="true" />
               <span>Product recipes</span>
-            </button>
-            <button
+            </SecondaryButton>
+            <PrimaryButton
               type="button"
               onClick={() => setCreateOpen(true)}
-              className={primaryBtnClass}
             >
               <Plus className="size-4" aria-hidden="true" />
               <span>Add item</span>
-            </button>
+            </PrimaryButton>
           </>
         }
       />
@@ -377,7 +371,7 @@ export function CatalogView() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line dark:border-line">
+              <thead className="bg-surface-2 dark:bg-surface text-[11.5px] text-fg-3 border-b border-line">
                 <tr>
                   <th className="py-3 px-5 font-medium">SKU</th>
                   <th className="py-3 px-4 font-medium">Item Name &amp; Role</th>
@@ -415,10 +409,10 @@ export function CatalogView() {
                         </button>
                         <div className="text-[11px] text-fg-4">{ITEM_KINDS[itemKind(item)].label}</div>
                       </td>
-                      <td className="py-3 px-4 text-xs text-fg-2 dark:text-fg-3">
+                      <td className="py-3 px-4 text-xs text-fg-2">
                         {item.category}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs text-fg-2 dark:text-fg-3">
+                      <td className="py-3 px-3 font-mono text-xs text-fg-2">
                         {item.baseUnit}
                       </td>
                       <td className="py-3 px-4 text-right tabular-nums text-xs">

@@ -2,7 +2,9 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Package, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal } from '@/components/ui/Primitives';
+import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
+import { PrimaryButton, SecondaryButton, dangerIconButtonClass } from '@/components/ui/Glass';
 import { IconAction } from '@/components/ui/IconAction';
 import { DocumentLineEditor, type DocumentLineValues } from './DocumentLineEditor';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -28,8 +30,8 @@ function Field({ name, label, children }: { name: string; label: string; childre
   return <div className="min-w-0 space-y-1"><label htmlFor={name} className={documentEntryLayout.label}>{label}</label>{children}</div>;
 }
 
-const panel = 'min-w-0 rounded-xl border border-line bg-surface-2 p-3 dark:border-line dark:bg-surface sm:p-4';
-const muted = 'text-sm text-fg-3 dark:text-fg-3';
+const panel = 'min-w-0 rounded-xl border border-line bg-surface-2 p-3 dark:bg-surface sm:p-4';
+const muted = 'text-sm text-fg-3 ';
 
 function TotalsRow({ label, value }: { label: string; value: ReactNode }) {
   return <div className="flex items-center justify-between gap-3"><span>{label}</span><strong className="tabular-nums">{value}</strong></div>;
@@ -78,11 +80,12 @@ const correctionDate = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', t
 
 function InvoiceCorrectionHistory({ invoice }: { invoice: SalesInvoice }) {
   const history = invoice.detailCorrections ?? [];
-  return history.length > 0 && <details className={panel + ' text-sm'}>
-        <summary className="cursor-pointer font-medium">Correction history ({history.length})</summary>
+  return history.length > 0 && <GlassAccordion variant="tiles" tint={1} bounce={false} className="w-full text-sm"><GlassAccordionItem value="history">
+        <GlassAccordionTrigger>Correction history ({history.length})</GlassAccordionTrigger>
+        <GlassAccordionContent>
         <ol className="mt-2 divide-y divide-line dark:divide-line">{history.map(entry => <li key={entry.id} className="space-y-1 py-2">
           <p className="font-medium">{entry.reason}</p>
-          <p className="text-xs text-fg-3 dark:text-fg-3">{correctionDate.format(new Date(entry.at))} · <span className="capitalize">{entry.role.replaceAll('_', ' ')}</span></p>
+          <p className="text-xs text-fg-3">{correctionDate.format(new Date(entry.at))} · <span className="capitalize">{entry.role.replaceAll('_', ' ')}</span></p>
           <dl>
             {correctionFields.filter(([field]) => entry.before[field] !== entry.after[field]).map(([field, label]) => <div key={field} className="my-1">
               <dt className="font-medium">{label}</dt>
@@ -90,7 +93,7 @@ function InvoiceCorrectionHistory({ invoice }: { invoice: SalesInvoice }) {
             </div>)}
           </dl>
         </li>)}</ol>
-      </details>;
+      </GlassAccordionContent></GlassAccordionItem></GlassAccordion>;
 }
 
 function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; onClose: () => void }) {
@@ -268,13 +271,14 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form={id} value={draft ? 'draft' : undefined} className={primaryBtnClass}
+        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        {/* First in the document so that Enter presses it; last on screen like every dialog's main button. */}
+        <PrimaryButton type="submit" className="order-last" form={id} value={draft ? 'draft' : undefined}
           disabled={!dealerId || !lines.length || (!!posted && !correctionReason.trim()) || linesOver}>
           {savedInvoice ? 'Update invoice' : invoice ? 'Post invoice' : editOrder ? 'Update order' : 'Save sales order'}
-        </button>
-        {invoice && !posted && <button type="submit" value={draft ? 'post' : 'draft'} form={id} className={secondaryBtnClass}
-          disabled={!dealerId || !lines.length || linesOver}>{draft ? 'Post invoice' : 'Save draft'}</button>}
+        </PrimaryButton>
+        {invoice && !posted && <SecondaryButton type="submit" value={draft ? 'post' : 'draft'} form={id}
+          disabled={!dealerId || !lines.length || linesOver}>{draft ? 'Post invoice' : 'Save draft'}</SecondaryButton>}
       </div>
     </>}>
     <form id={id} onSubmit={submit} className={invoice
@@ -307,7 +311,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           <p className="font-medium">{itemById.get(selectedLine.itemId)?.name ?? selectedLine.itemId}</p>
           <p className={muted}>{formatQty(selectedLine.quantity, 'units')} · {money(selectedLine.unitPrice)} per unit · {money(selectedLine.quantity * selectedLine.unitPrice)}</p>
         </div>}
-        {!posted && <div className={(invoice ? 'space-y-2 pt-2' : 'space-y-3 pt-3') + ' border-t border-line dark:border-line'} onKeyDown={event => {
+        {!posted && <div className={(invoice ? 'space-y-2 pt-2' : 'space-y-3 pt-3') + ' border-t border-line'} onKeyDown={event => {
           if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'number') {
             event.preventDefault();
             addLine();
@@ -328,8 +332,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={muted}>Line amount {money(lineAmount)}</span>
             <div className="flex gap-2">
-              {hasEntry && <button type="button" className={secondaryBtnClass} onClick={clearEntry}>Clear</button>}
-              <button type="button" className={documentEntryLayout.addLine} onClick={addLine} disabled={Boolean(entryOver)}><Plus className="size-4" aria-hidden="true" />Add line</button>
+              {hasEntry && <SecondaryButton type="button" onClick={clearEntry}>Clear</SecondaryButton>}
+              <PrimaryButton type="button" onClick={addLine} disabled={Boolean(entryOver)}><Plus className="size-4" aria-hidden="true" />Add line</PrimaryButton>
             </div>
           </div>
         </div>}
@@ -344,7 +348,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
         <h3 className={documentEntryLayout.heading + ' shrink-0'}>{invoice ? 'Invoice lines' : 'Order lines'}</h3>
         {lines.length ? <div className={invoice ? 'erp-split-lines min-w-0' : 'min-w-0'}>
           <table className="block w-full text-left lg:table">
-            <thead className="sr-only border-b border-line dark:border-line lg:not-sr-only lg:table-header-group"><tr>{['Product', 'Quantity', 'Unit price', 'Amount', ''].map((column, index) =>
+            <thead className="sr-only border-b border-line lg:not-sr-only lg:table-header-group"><tr>{['Product', 'Quantity', 'Unit price', 'Amount', ''].map((column, index) =>
               <th key={column} scope="col" className={'whitespace-nowrap px-3 py-2 font-medium ' + (index ? 'text-right' : '')}>{column || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
             <tbody className="block divide-y divide-line dark:divide-line lg:table-row-group">{lines.map((line, index) => {
               const item = itemById.get(line.itemId);
@@ -361,14 +365,14 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
                 <td className="wrap-break-word py-1 tabular-nums lg:px-3 lg:py-2 lg:text-right"><span className="block text-xs text-[var(--erp-chart-caption)] lg:hidden">Amount</span>{money(line.unitPrice * line.quantity)}</td>
                 <td className="py-1 lg:px-2 lg:py-2"><div className="flex justify-end gap-1">
                   <IconAction icon={Pencil} label={'Edit ' + (item?.name ?? line.itemId) + ' line ' + (index + 1)} hint="Edit line"
-                    className="text-indigo-700 hover:text-indigo-900 dark:text-indigo-300" onClick={() => openLine(index)} />
+                    onClick={() => openLine(index)} />
                   {!posted && <button type="button" aria-label={'Remove ' + (item?.name ?? line.itemId)}
                   onClick={() => setLines(previous => previous.filter(entry => keyFor(entry) !== key))}
-                  className="grid size-8 place-items-center rounded-lg text-[#9F1239] transition-colors hover:bg-[var(--erp-danger-soft)] dark:text-[var(--erp-danger)]"><Trash2 className="size-4" aria-hidden="true" /></button>}</div></td>
+                  className={dangerIconButtonClass}><Trash2 className="size-4" aria-hidden="true" /></button>}</div></td>
               </tr>;
             })}</tbody>
           </table>
-        </div> : <div className={'grid place-content-center gap-1.5 rounded-lg border border-dashed border-line-strong p-3 text-center dark:border-line-strong ' + (invoice ? 'erp-split-lines' : 'min-h-36')}>
+        </div> : <div className={'grid place-content-center gap-1.5 rounded-lg border border-dashed border-line-strong p-3 text-center-strong ' + (invoice ? 'erp-split-lines' : 'min-h-36')}>
           <Package className="mx-auto size-5 text-fg-3" aria-hidden="true" /><p className={muted}>Add a product to review it here.</p>
         </div>}
         <div className={invoice ? documentEntryLayout.totals : 'mt-auto space-y-2 text-sm'}>
@@ -390,10 +394,10 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
                 : totals.tax > 0 && <p className="mt-0.5 text-right text-xs text-fg-3">{taxRate}% on {money(totals.taxable)} after discount</p>} />
             {getRolePermissions(role).canViewAccountsCogs && <AmountRow label={posted ? 'Cost of goods sold' : 'Estimated cost of goods sold'}
               value={money(posted?.totalCogs ?? lines.reduce((sum, line) => sum + line.quantity * (itemById.get(line.itemId)?.weightedAvgCost ?? 0), 0))} />}
-            <div className="border-t border-line pt-2 dark:border-line"><AmountRow label="Total payable" strong value={money(Math.max(0, total))} /></div>
+            <div className="border-t border-line pt-2"><AmountRow label="Total payable" strong value={money(Math.max(0, total))} /></div>
           </> : <>
             <TotalsRow label="Subtotal" value={money(subtotal)} />
-            <div className="border-t border-line pt-2 dark:border-line"><TotalsRow label="Order total" value={money(Math.max(0, total))} /></div>
+            <div className="border-t border-line pt-2"><TotalsRow label="Order total" value={money(Math.max(0, total))} /></div>
           </>}
         </div>
       </section>
@@ -520,8 +524,8 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       {!edit && queued.length > 0 && pendingItem && <p className="mb-2 text-sm text-[var(--erp-chart-caption)]">Add the current item or clear its quantity and reason to post the credit note.</p>}
-      <div className="flex justify-end gap-2"><button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-        <button type="submit" form={id} className={primaryBtnClass} disabled={edit ? !update.reason.trim() : !queued.length || pendingItem}>{edit ? 'Update sales return' : 'Post credit note'}</button></div>
+      <div className="flex justify-end gap-2"><SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+        <PrimaryButton type="submit" form={id} disabled={edit ? !update.reason.trim() : !queued.length || pendingItem}>{edit ? 'Update sales return' : 'Post credit note'}</PrimaryButton></div>
     </>}>
     <form id={id} onSubmit={submit} className="mx-auto grid max-w-5xl gap-4 md:grid-cols-2">
       <section className="min-w-0 space-y-3">
@@ -573,7 +577,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
         {edit ? <EntryUpdateReason value={update.reason} onChange={update.setReason} limitation={activeFields?.limitation} /> :
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className={muted}>{money(Number.isFinite(amount) && validQuantity && amount > 0 ? amount : 0)} credit</span>
-          <button type="button" className={secondaryBtnClass} onClick={addItem} disabled={!canAdd}><Plus className="size-4" aria-hidden="true" /> Add item</button>
+          <SecondaryButton type="button" onClick={addItem} disabled={!canAdd}><Plus className="size-4" aria-hidden="true" /> Add item</SecondaryButton>
         </div>}
       </section>
       <ReturnNoteLines kind="credit" lines={edit ? edit.map(line => {

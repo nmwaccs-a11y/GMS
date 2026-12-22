@@ -2,7 +2,8 @@
 
 import type { FormEventHandler, ReactNode } from 'react';
 import type { LucideIcon } from '@/components/ui/icons';
-import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
+import { Modal } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 
 export function PayrollConfigDialog({ formId, title, subtitle, saveLabel, error, onClose, onSubmit, children, preview }: {
   formId: string;
@@ -18,8 +19,8 @@ export function PayrollConfigDialog({ formId, title, subtitle, saveLabel, error,
   return <Modal open compact maxWidth="max-w-4xl" title={title} subtitle={subtitle} onClose={onClose}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="basis-full text-sm text-[var(--erp-danger)] sm:basis-auto sm:flex-1">{error}</p>}
-      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
-      <button type="submit" form={formId} className={primaryBtnClass}>{saveLabel}</button>
+      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
+      <PrimaryButton type="submit" form={formId}>{saveLabel}</PrimaryButton>
     </div>}>
     <form id={formId} onSubmit={onSubmit} className="grid items-start gap-4 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <div className="min-w-0 space-y-4">{children}</div>
@@ -29,8 +30,8 @@ export function PayrollConfigDialog({ formId, title, subtitle, saveLabel, error,
 }
 
 export function PayrollFormSection({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
-  return <section className="min-w-0 rounded-xl border border-[var(--erp-card-border)] bg-white dark:bg-surface">
-    <h3 className="flex items-center gap-2 rounded-t-xl border-b border-[var(--erp-card-border)] bg-[var(--field-surface-muted)] px-4 py-3 text-sm font-semibold">
+  return <section className="min-w-0 glass-card rounded-2xl">
+    <h3 className="flex items-center gap-2 rounded-t-2xl border-b border-[var(--erp-card-border)] bg-[var(--field-surface-muted)] px-4 py-3 text-sm font-semibold">
       <Icon className="size-4 shrink-0 text-[var(--erp-chart-caption)]" aria-hidden="true" />{title}
     </h3>
     <div className="space-y-4 p-4">{children}</div>
