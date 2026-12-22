@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Card, Modal, PageHeader, inputClass } from '@/components/ui/Primitives';
-import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Card, Modal, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import type { CategoryFieldType, ProductCategory } from '@/lib/erp-types';
@@ -51,8 +50,8 @@ function CategoryDialog({ category, onClose }: { category?: ProductCategory; onC
     subtitle="Products in this category are created with these details and code prefix."
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {error && <p role="alert" className="mr-auto text-sm text-[var(--erp-danger)]">{error}</p>}
-      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-      <PrimaryButton type="submit" form="product-category">Save category</PrimaryButton>
+      <button type="button" onClick={onClose} className={secondaryBtnClass}>Cancel</button>
+      <button type="submit" form="product-category" className={primaryBtnClass}>Save category</button>
     </div>}>
     <form id="product-category" onSubmit={submit} noValidate className="space-y-5">
       <div className="grid gap-x-3 gap-y-3.5 sm:grid-cols-2">
@@ -74,7 +73,7 @@ function CategoryDialog({ category, onClose }: { category?: ProductCategory; onC
             options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive (no new products)' }]} />
         </Field>
         <label className="flex items-start gap-2 self-end pb-1 text-sm">
-          <GlassCheckbox name="needsMotor" checked={category?.needsMotor ?? false} />
+          <input type="checkbox" name="needsMotor" defaultChecked={category?.needsMotor ?? false} className="mt-0.5 size-4 accent-[var(--accent)]" />
           <span><span className="font-medium">Has a motor</span><span className="block text-xs text-fg-3">Its recipes must include a motor or other sub-assembly.</span></span>
         </label>
       </div>
@@ -92,17 +91,17 @@ function CategoryDialog({ category, onClose }: { category?: ProductCategory; onC
               options={Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))} />
           </Field>
           <label className="flex h-9 items-center gap-2 text-sm">
-            <GlassCheckbox checked={field.required} onChange={required => change(index, { required })} />
+            <input type="checkbox" checked={field.required} onChange={event => change(index, { required: event.target.checked })} className="size-4 accent-[var(--accent)]" />
             Required
           </label>
-          <SecondaryButton type="button" aria-label={'Remove detail ' + (index + 1)}
-            onClick={() => setFields(previous => previous.filter((_, i) => i !== index))}>Remove</SecondaryButton>
+          <button type="button" className={secondaryBtnClass} aria-label={'Remove detail ' + (index + 1)}
+            onClick={() => setFields(previous => previous.filter((_, i) => i !== index))}>Remove</button>
           {field.type === 'choice' && <Field label="Choices" hint="Separate with commas, for example: Single tub, Twin tub, Automatic" wide>
             <input aria-label={'Detail ' + (index + 1) + ' choices'} className={inputClass} value={field.choices} onChange={event => change(index, { choices: event.target.value })} />
           </Field>}
         </div>)}
-        <SecondaryButton type="button"
-          onClick={() => setFields(previous => [...previous, { label: '', type: 'text', required: false, choices: '' }])}>Add a detail</SecondaryButton>
+        <button type="button" className={secondaryBtnClass}
+          onClick={() => setFields(previous => [...previous, { label: '', type: 'text', required: false, choices: '' }])}>Add a detail</button>
       </fieldset>
     </form>
   </Modal>;
@@ -117,7 +116,7 @@ export function ProductCategoriesView() {
 
   return <div className="space-y-4">
     <PageHeader title="Product categories" subtitle="The kinds of finished product the factory makes. Each category sets the details asked when you add a product, and its item code prefix."
-      actions={canManage ? <PrimaryButton type="button" onClick={() => setEditing('new')}>Add category</PrimaryButton> : undefined} />
+      actions={canManage ? <button type="button" className={primaryBtnClass} onClick={() => setEditing('new')}>Add category</button> : undefined} />
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {categories.map(category => <Card key={category.id} className="flex flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
@@ -135,7 +134,7 @@ export function ProductCategoriesView() {
         </p>
         <div className="mt-auto flex items-center justify-between gap-2 text-xs text-fg-3">
           <span>{count(category)} {count(category) === 1 ? 'product' : 'products'}</span>
-          {canManage && <SecondaryButton type="button" onClick={() => setEditing(category)} aria-label={'Edit ' + category.name}>Edit</SecondaryButton>}
+          {canManage && <button type="button" className={secondaryBtnClass} onClick={() => setEditing(category)} aria-label={'Edit ' + category.name}>Edit</button>}
         </div>
       </Card>)}
     </div>

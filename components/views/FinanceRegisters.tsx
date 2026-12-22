@@ -2,8 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { FolderPlus, Pencil, Plus, Wallet } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, inputClass, RegisterSearch } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -30,22 +29,23 @@ export function AccountsView() {
   return <div className="space-y-5">
     <PageHeader title="Chart of accounts" subtitle="Organize ledger accounts into categories and review their balances."
       actions={canManage && <>
-        <SecondaryButton type="button" onClick={() => setForm({ kind: 'category' })}>
+        <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'category' })}>
           <FolderPlus className="size-4" /> New category
-        </SecondaryButton>
-        <PrimaryButton type="button" onClick={() => setForm({ kind: 'account' })}>
+        </button>
+        <button type="button" className={primaryBtnClass} onClick={() => setForm({ kind: 'account' })}>
           <Plus className="size-4" /> New account
-        </PrimaryButton>
+        </button>
       </>} />
-    <RegisterSearch label="Search accounts" placeholder="Search by category or account name" value={query} onChange={setQuery} className="sm:w-96" />
+    <input type="search" aria-label="Search accounts" placeholder="Search by category or account name" value={query}
+      onChange={event => setQuery(event.target.value)} className={inputClass + ' sm:max-w-md'} />
     {!groups.length && <Card><EmptyState title="No matching accounts" description="Try a different category or account name." /></Card>}
     {groups.map(({ category, accounts }) => <Card key={category.id} className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--erp-card-border)] bg-[var(--field-surface-muted)] px-5 py-3">
         <div><h2 className="font-semibold">{category.name}</h2>
           <p className="text-xs text-[var(--erp-chart-caption)]">{category.type} · {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</p></div>
         {canManage && <div className="flex items-center gap-2">
-          <SecondaryButton type="button" onClick={() => setForm({ kind: 'account', categoryId: category.id })}
-            aria-label={`Add account to ${category.name}`}><Plus className="size-4" /> Add account</SecondaryButton>
+          <button type="button" className={secondaryBtnClass} onClick={() => setForm({ kind: 'account', categoryId: category.id })}
+            aria-label={`Add account to ${category.name}`}><Plus className="size-4" /> Add account</button>
           {!category.id.startsWith('type-') && <IconAction icon={Pencil} label={`Edit category ${category.name}`}
             hint="Edit category" className="hover:bg-[var(--accent-soft)]" onClick={() => setForm({ kind: 'category', category })} />}
         </div>}

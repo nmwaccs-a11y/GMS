@@ -2,9 +2,7 @@
 
 import { ChevronRight, Pencil } from '@/components/ui/icons';
 import { useId, useState, type FormEvent } from 'react';
-import { Modal, inputClass, RegisterSearch } from '@/components/ui/Primitives';
-import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Modal, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { canAccessEntryCollection, entryEditor, type EditableCollection } from '@/lib/entry-edits';
@@ -24,6 +22,8 @@ type RecordChoice = { id: string; label: string; detail?: string; collection: Ed
 type CustomChoice = { id: string; label: string; detail?: string; onSelect: () => void };
 
 export type EditChoice = RecordChoice | CustomChoice;
+
+const editButtonClass = 'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13px] font-medium text-fg shadow-[0_1px_2px_rgb(20_20_30/5%)] transition-[background-color,border-color,scale] duration-150 hover:border-line-strong hover:bg-surface-2 active:scale-[0.97] [&_svg]:size-3.5 [&_svg]:text-fg-3';
 
 export function EditRegisterButton({ label, choices, className }: { label: string; choices: EditChoice[]; className?: string }) {
   const { role } = useErp();
@@ -46,12 +46,13 @@ export function EditRegisterButton({ label, choices, className }: { label: strin
   }
 
   return <div className={className}>
-    <SecondaryButton type="button" className="h-8" onClick={open}>
-      <Pencil className="shrink-0" aria-hidden="true" /> {label}
-    </SecondaryButton>
+    <button type="button" className={editButtonClass} onClick={open}>
+      <Pencil className="size-4 shrink-0" aria-hidden="true" /> {label}
+    </button>
     {choosing && <Modal open compact title={label} onClose={() => setChoosing(false)}>
       <div className="space-y-3">
-        <RegisterSearch label="Search entries to edit" placeholder="Search entries" value={query} onChange={setQuery} className="sm:w-full" autoFocus />
+        <input type="search" aria-label="Search entries to edit" placeholder="Search entries" value={query}
+          onChange={event => setQuery(event.target.value)} className={inputClass} autoFocus />
         {matches.length ? <ul className="max-h-64 overflow-y-auto rounded-lg border border-[var(--erp-card-border)] divide-y divide-[var(--erp-card-border)]">
           {matches.map(choice => <li key={choice.id}>
             <button type="button" onClick={() => select(choice)}
@@ -100,8 +101,8 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
   }
   return <Modal open compact title={'Edit ' + editor.title} subtitle={reference} onClose={onClose} footer={
     <div className="flex justify-end gap-2">
-      <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-      <PrimaryButton type="submit" form={formId} disabled={!changed || !reason.trim()}>Save changes</PrimaryButton>
+      <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+      <button type="submit" form={formId} className={primaryBtnClass} disabled={!changed || !reason.trim()}>Save changes</button>
     </div>
   }>
     <form id={formId} className="space-y-3" onSubmit={save}>
@@ -123,9 +124,8 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
         <textarea className={inputClass} required rows={2} value={reason} onChange={event => setReason(event.target.value)} />
       </label>
       {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
-      {history.length > 0 && <GlassAccordion variant="tiles" tint={1} bounce={false} className="w-full text-sm"><GlassAccordionItem value="history">
-        <GlassAccordionTrigger>Correction history</GlassAccordionTrigger>
-        <GlassAccordionContent>
+      {history.length > 0 && <details className="text-sm">
+        <summary className="cursor-pointer font-medium">Correction history</summary>
         <ol className="mt-2 space-y-2">
           {history.map(entry => <li key={entry.id} className="border-t border-[var(--erp-card-border)] pt-2">
             <p>{entry.reason}</p>
@@ -135,7 +135,7 @@ function EntryEditor({ collection, recordId, reference, editor, onClose }: {
             </li>)}</ul>
           </li>)}
         </ol>
-      </GlassAccordionContent></GlassAccordionItem></GlassAccordion>}
+      </details>}
     </form>
   </Modal>;
 }

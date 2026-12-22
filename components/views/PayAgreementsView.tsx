@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, CalendarClock, Pencil } from '@/components/ui/icons';
-import { Card, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { Card, PageHeader, inputClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
@@ -11,7 +11,6 @@ import { canAddEmployee, EARNING_LABELS, formatPayRate, SCHEDULE_LABELS } from '
 import type { Employee, EarningMethod, PaymentSchedule } from '@/lib/erp-types';
 import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
 import { EmployeeDirectoryFilters, matchesEmployee } from './EmployeeDirectoryFilters';
-import { SecondaryButton } from '@/components/ui/Glass';
 
 export function PayAgreementsView({ wagesOnly = false }: { wagesOnly?: boolean }) {
   const { data, role, navigate } = useErp();
@@ -27,7 +26,7 @@ export function PayAgreementsView({ wagesOnly = false }: { wagesOnly?: boolean }
   return <div className="space-y-5">
     <PageHeader title={wagesOnly ? 'Salary & wage payroll' : 'Pay agreements'}
       subtitle={wagesOnly ? 'Review the pay agreements for monthly, daily, and fixed weekly wages.' : 'Review how each employee earns and when they are paid.'}
-      actions={wagesOnly && <SecondaryButton type="button" onClick={() => navigate('hr_payroll', 'pay_agreements')}>All pay agreements</SecondaryButton>} />
+      actions={wagesOnly && <button type="button" className={secondaryBtnClass} onClick={() => navigate('hr_payroll', 'pay_agreements')}>All pay agreements</button>} />
     <EmployeeDirectoryFilters query={query} setQuery={setQuery} department={department} setDepartment={setDepartment} />
     <Card className="overflow-x-auto">
       {wagesOnly && canManage && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--erp-card-border)] px-5 py-3 text-sm">

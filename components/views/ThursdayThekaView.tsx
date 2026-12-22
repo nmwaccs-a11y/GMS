@@ -2,10 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { Banknote, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Pencil, RotateCcw } from '@/components/ui/icons';
-import { Card, EmptyState, Modal, PageHeader, StatusLabel, inputClass } from '@/components/ui/Primitives';
-import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
-import { DateField } from '@/components/ui/DateField';
+import { Card, EmptyState, Modal, PageHeader, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { formatPayRate } from '@/lib/employee-records';
@@ -51,11 +48,11 @@ export function ThursdayThekaView() {
   return <div className="space-y-5">
     <PageHeader title="Thursday piecework pay" subtitle="Review production earnings, approve weekly crew pay, and record payouts."
       actions={<>
-        {canManage && <SecondaryButton type="button" onClick={() => navigate('finance', 'payments')}>Finance payments</SecondaryButton>}
-        {perms.canApprovePayroll && <PrimaryButton type="button" disabled={!approvable.length}
+        {canManage && <button type="button" className={secondaryBtnClass} onClick={() => navigate('finance', 'payments')}>Finance payments</button>}
+        {perms.canApprovePayroll && <button type="button" className={primaryBtnClass} disabled={!approvable.length}
           onClick={() => setDialog({ type: 'approve', ids: approvable.map(line => line.id) })}>
           <CheckCircle2 className="size-4" aria-hidden="true" /> Approve ready crews
-        </PrimaryButton>}
+        </button>}
       </>} />
 
     <Card className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5">
@@ -69,15 +66,15 @@ export function ThursdayThekaView() {
         </div>
       </div>
       <div className="flex flex-wrap items-end gap-2">
+        <button type="button" aria-label="Previous pay week" className={secondaryBtnClass}
+          onClick={() => setPayDate(shiftDate(payDate, -7))}><ChevronLeft className="size-4" /></button>
         <label className="space-y-1 text-sm font-medium">Payday
-          <DateField value={payDate} className={inputClass}
+          <input type="date" value={payDate} className={inputClass}
             onChange={event => { if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setPayDate(thursdayOnOrAfter(event.target.value)); }} />
         </label>
-        <GlassButtonGroup size="sm" aria-label="Move by pay week" className="glass-button mb-0.5 bg-surface">
-          <GlassButtonGroupItem aria-label="Previous pay week" onClick={() => setPayDate(shiftDate(payDate, -7))}><ChevronLeft aria-hidden="true" /></GlassButtonGroupItem>
-          <GlassButtonGroupItem onClick={() => setPayDate(current)}>Current cycle</GlassButtonGroupItem>
-          <GlassButtonGroupItem aria-label="Next pay week" onClick={() => setPayDate(shiftDate(payDate, 7))}><ChevronRight aria-hidden="true" /></GlassButtonGroupItem>
-        </GlassButtonGroup>
+        <button type="button" aria-label="Next pay week" className={secondaryBtnClass}
+          onClick={() => setPayDate(shiftDate(payDate, 7))}><ChevronRight className="size-4" /></button>
+        <button type="button" className={secondaryBtnClass} onClick={() => setPayDate(current)}>Current cycle</button>
       </div>
     </Card>
 
@@ -122,12 +119,12 @@ export function ThursdayThekaView() {
               </td>
               <td className="px-4 py-3 align-top">
                 <div className="flex items-center justify-end gap-2">
-                  {status === 'pending' && canManage && unassignedBatches(data, line).length > 0 && <SecondaryButton type="button"
-                    onClick={() => setDialog({ type: 'details', id: line.id })}>Enter units</SecondaryButton>}
-                  {status === 'pending' && perms.canApprovePayroll && !issue && <SecondaryButton type="button"
-                    onClick={() => setDialog({ type: 'approve', ids: [line.id] })}>Approve</SecondaryButton>}
-                  {status === 'approved' && canManage && line.netPay > 0 && <PrimaryButton type="button"
-                    onClick={() => setDialog({ type: 'pay', id: line.id })}><Banknote className="size-4" aria-hidden="true" /> Record payout</PrimaryButton>}
+                  {status === 'pending' && canManage && unassignedBatches(data, line).length > 0 && <button type="button" className={secondaryBtnClass}
+                    onClick={() => setDialog({ type: 'details', id: line.id })}>Enter units</button>}
+                  {status === 'pending' && perms.canApprovePayroll && !issue && <button type="button" className={secondaryBtnClass}
+                    onClick={() => setDialog({ type: 'approve', ids: [line.id] })}>Approve</button>}
+                  {status === 'approved' && canManage && line.netPay > 0 && <button type="button" className={primaryBtnClass}
+                    onClick={() => setDialog({ type: 'pay', id: line.id })}><Banknote className="size-4" aria-hidden="true" /> Record payout</button>}
                   {status === 'approved' && perms.canApprovePayroll && line.approvedAt && <IconAction icon={RotateCcw}
                     label={`Reopen payroll for ${line.crewName}`} hint="Reopen payroll"
                     onClick={() => setDialog({ type: 'reopen', id: line.id })} />}
@@ -147,7 +144,7 @@ export function ThursdayThekaView() {
         <div key={batch.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--erp-card-border)] p-3">
           <div><p className="text-sm font-medium">{batch.crewName}</p>
             <p className="mt-1 text-sm text-[var(--erp-chart-caption)]">{batch.batchNumber} is waiting for production approval.</p></div>
-          <SecondaryButton type="button" onClick={() => navigate('production', 'production_runs', { selectedId: batch.id })}>Open batch</SecondaryButton>
+          <button type="button" className={secondaryBtnClass} onClick={() => navigate('production', 'production_runs', { selectedId: batch.id })}>Open batch</button>
         </div>
       ))}
       {exceptions.map(exception => {
@@ -159,11 +156,12 @@ export function ThursdayThekaView() {
             {exception.resolved && <p className="mt-1 text-xs text-[var(--erp-success)]">Reviewed{exception.resolutionNote ? ' · ' + exception.resolutionNote : ''}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {batch && <SecondaryButton type="button"
-              onClick={() => navigate('production', 'production_runs', { selectedId: batch.id })}>Open batch</SecondaryButton>}
-            {exception.type === 'missing_rate' && !exception.resolved && <SecondaryButton type="button"
-              onClick={() => navigate('hr_payroll', 'piece_rates')}>Open piece rates</SecondaryButton>}
-            {canManage && !exception.resolved && exception.type !== 'unapproved_output' && <SecondaryButton type="button" onClick={() => setDialog({ type: 'resolve', id: exception.id })}>Review exception</SecondaryButton>}
+            {batch && <button type="button" className={secondaryBtnClass}
+              onClick={() => navigate('production', 'production_runs', { selectedId: batch.id })}>Open batch</button>}
+            {exception.type === 'missing_rate' && !exception.resolved && <button type="button" className={secondaryBtnClass}
+              onClick={() => navigate('hr_payroll', 'piece_rates')}>Open piece rates</button>}
+            {canManage && !exception.resolved && exception.type !== 'unapproved_output' && <button type="button"
+              className={secondaryBtnClass} onClick={() => setDialog({ type: 'resolve', id: exception.id })}>Review exception</button>}
           </div>
         </div>;
       })}
@@ -216,7 +214,7 @@ function CrewDetails({ line, onClose }: { line: ThekaPayrollLine; onClose: () =>
                 </div>
                 : <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-warning-soft px-2 py-1.5 text-xs">
                   <span className="flex-1">Units made by each person are not entered yet, so this batch’s pay cannot be handed out.</span>
-                  {canAssign && <SecondaryButton type="button" onClick={() => setEditing(batch.id)}>Enter units</SecondaryButton>}
+                  {canAssign && <button type="button" className={secondaryBtnClass} onClick={() => setEditing(batch.id)}>Enter units</button>}
                 </div>}
             </li>;
           })}
@@ -291,8 +289,8 @@ function WorkerOutputEditor({ batch, onDone }: { batch: ProductionRun; onDone: (
         {total} of {batch.goodQty} units{left > 0 ? ` · ${left} still to give` : left < 0 ? ` · ${-left} too many` : ' · all given'}
       </span>
       <span className="flex gap-2">
-        <SecondaryButton type="button" onClick={onDone}>Cancel</SecondaryButton>
-        <PrimaryButton type="submit">Save units</PrimaryButton>
+        <button type="button" className={secondaryBtnClass} onClick={onDone}>Cancel</button>
+        <button type="submit" className={primaryBtnClass}>Save units</button>
       </span>
     </div>
     {error && <p role="alert" className="text-xs text-[var(--erp-danger)]">{error}</p>}
@@ -362,7 +360,7 @@ function ThekaDialog({ dialog, line, approvalLines, exceptionText, payDate, toda
             options={[{ value: 'Cash', label: 'Cash' }, { value: 'Bank Transfer', label: 'Bank transfer' }]} />
         </div>
         <label className="block space-y-1 text-sm font-medium">Payment date
-          <DateField value={date} min={payDate} max={today} onChange={event => setDate(event.target.value)} className={inputClass} required />
+          <input type="date" value={date} min={payDate} max={today} onChange={event => setDate(event.target.value)} className={inputClass} required />
         </label>
         <p className="text-sm text-[var(--erp-chart-caption)]">Record the payout after disbursement. The ERP posts the payment voucher and journal in Finance.</p>
       </>}

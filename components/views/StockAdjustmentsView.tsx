@@ -5,9 +5,7 @@ import { EditRegisterButton } from './EditRegisterButton';
 import { useState, type FormEvent } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronDown, Scale, Search } from '@/components/ui/icons';
 import { PeriodButton, PeriodNote, filterByPeriod, useListPeriod } from '@/components/ui/PeriodFilter';
-import { Card, EmptyState, PageHeader, inputClass, RegisterSearch } from '@/components/ui/Primitives';
-import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
-import { GlassCheckbox, PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, PageHeader, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown, fieldControlClass } from '@/components/ui/SearchableDropdown';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { availableStock, quantityStep, validQuantity as isValidQty } from '@/lib/item-master';
@@ -147,8 +145,8 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
             </div>
           </div>
           {quantityError && <p id="adj-quantity-error" role="alert" className={cn('text-sm', decrease)}>{quantityError}</p>}
-          {eligibleOpening && <label className="flex items-center gap-2"><GlassCheckbox checked={postAsOpening}
-            onChange={setPostAsOpening} /> Post as opening inventory</label>}
+          {eligibleOpening && <label className="flex items-center gap-2"><input type="checkbox" checked={postAsOpening}
+            onChange={event => setPostAsOpening(event.target.checked)} /> Post as opening inventory</label>}
           {needsRate && <label className="block space-y-1"><span>Approved unit cost per {item?.baseUnit} (PKR)</span>
             <input className={inputClass} type="number" min="0.01" step="0.01" required value={openingRate} onChange={event => setOpeningRate(event.target.value)} />
           </label>}
@@ -162,7 +160,7 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
               <span className={muted}>Available after adjustment</span>
               <strong className="block tabular-nums">{hasPreview ? formatQty(availableStock(item) + (direction === 'in' || direction === 'release' ? amount : -amount), item.baseUnit) : '—'}</strong>
             </div>
-            <PrimaryButton type="submit" disabled={!hasPreview || !reason.trim()}>Post adjustment</PrimaryButton>
+            <button type="submit" disabled={!hasPreview || !reason.trim()} className={primaryBtnClass}>Post adjustment</button>
           </div>
           {error && <p role="alert" className={cn('text-sm', decrease)}>{error}</p>}
           {postedRef && <p role="status" className={cn('text-sm font-medium', increase)}>Posted {postedRef}.</p>}
@@ -177,8 +175,11 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
           </div>
           {history.length > 0 && <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_10rem]">
             <PeriodButton period={period} onChange={value => { setPeriod(value); setVisibleCount(historyPageSize); }} label="Adjustment dates" className="[&>button]:h-auto [&>button]:min-h-full" />
-            <RegisterSearch label="Search adjustments" placeholder="Search item, reference, or reason" value={search}
-              onChange={value => { setSearch(value); setVisibleCount(historyPageSize); }} className="sm:w-full" />
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+              <input type="search" aria-label="Search adjustments" placeholder="Search item, reference, or reason"
+                value={search} onChange={event => { setSearch(event.target.value); setVisibleCount(historyPageSize); }} className={cn(fieldControlClass, 'pl-9')} />
+            </div>
             <SearchableDropdown aria-label="Filter adjustments" value={filter} onChange={value => { setFilter(value); setVisibleCount(historyPageSize); }}
               options={[{ value: 'all', label: 'All adjustments' }, { value: 'in', label: 'Increases' }, { value: 'out', label: 'Reductions' }]} />
           </div>}
@@ -188,13 +189,14 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
         {matches.length === 0 ? <EmptyState
           title={history.length ? 'No matching adjustments' : 'No adjustments posted yet'}
           description={history.length ? 'Try other dates, a different search or adjustment type.' : 'Posted stock corrections will appear here.'} /> :
-          <GlassAccordion variant="tiles" multiple bounce={false} className="p-3 sm:p-4">
+          <ul className="divide-y divide-[var(--erp-card-border)]">
             {matches.slice(0, visibleCount).map(move => {
               const adjustedItem = items.get(move.itemId);
               const added = move.direction === 'in';
               const Icon = added ? ArrowUpRight : ArrowDownRight;
-              return <GlassAccordionItem key={move.id} value={move.id}>
-                  <GlassAccordionTrigger className="font-normal!"><span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-left">
+              return <li key={move.id}>
+                <details className="group open:bg-[var(--erp-workspace)]">
+                  <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-[var(--erp-workspace)] sm:px-5 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0">
                       <span className="block wrap-break-word text-sm font-semibold">{adjustedItem?.name ?? move.itemId}</span>
                       <span className="mt-1 flex flex-wrap gap-x-2 text-xs text-fg-3 dark:text-fg-3">
@@ -212,19 +214,19 @@ export function StockAdjustmentsView({ onBack }: { onBack: () => void }) {
                         </span>
                         {canViewCost && <span className="mt-1 block text-fg-3 dark:text-fg-3">{purchaseMoney(move.totalValue)}</span>}
                       </span>
+                      <ChevronDown className="size-4 shrink-0 text-fg-3 group-open:rotate-180" aria-hidden="true" />
                     </span>
-                  </span></GlassAccordionTrigger>
-                  <GlassAccordionContent>
-                  <dl className="grid gap-2 text-sm">
+                  </summary>
+                  <dl className="grid gap-2 px-4 pb-4 text-sm sm:px-5">
                     <div><dt className="font-semibold">Reason</dt><dd className="whitespace-pre-wrap wrap-break-word">{move.notes || '—'}</dd></div>
                     {canViewCost && <div><dt className="font-semibold">Average cost at posting</dt><dd>{purchaseMoney(move.unitCost)} / {move.unit}</dd></div>}
                   </dl>
-                  </GlassAccordionContent>
-              </GlassAccordionItem>;
+                </details>
+              </li>;
             })}
-          </GlassAccordion>}
+          </ul>}
         {matches.length > visibleCount && <div className="flex justify-center border-t border-[var(--erp-card-border)] p-4">
-          <SecondaryButton type="button" onClick={() => setVisibleCount(count => count + historyPageSize)}>Show more adjustments</SecondaryButton>
+          <button type="button" className={secondaryBtnClass} onClick={() => setVisibleCount(count => count + historyPageSize)}>Show more adjustments</button>
         </div>}
       </Card>
     </div>

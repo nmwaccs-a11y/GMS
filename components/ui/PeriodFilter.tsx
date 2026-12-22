@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CalendarDays, X } from '@/components/ui/icons';
-import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group';
+import { secondaryBtnClass } from '@/components/ui/Primitives';
 import { RangeDialog } from '@/components/views/DashboardDatePicker';
 import { dashboardRangeLabel, monthRange, type DashboardRange } from '@/lib/dashboard-data';
 import { factoryDate } from '@/lib/procurement';
@@ -41,12 +41,14 @@ export function PeriodButton({ period, onChange, label = 'Dates', className }: {
 }) {
   const [open, setOpen] = useState(false);
   return <>
-    <GlassButtonGroup size="sm" aria-label={label} className={cn('glass-button shrink-0 bg-surface', className)}>
-      <GlassButtonGroupItem aria-haspopup="dialog" aria-label={label + ': ' + periodLabel(period)} onClick={() => setOpen(true)} className="gap-1.5 whitespace-nowrap">
-        <CalendarDays aria-hidden="true" /><span>{periodLabel(period)}</span>
-      </GlassButtonGroupItem>
-      {period && <GlassButtonGroupItem aria-label="Show all dates" title="Show all dates" onClick={() => onChange(null)}><X aria-hidden="true" /></GlassButtonGroupItem>}
-    </GlassButtonGroup>
+    <span className={cn('inline-flex shrink-0 items-stretch', className)}>
+      <button type="button" aria-haspopup="dialog" aria-label={label + ': ' + periodLabel(period)} onClick={() => setOpen(true)}
+        className={cn(secondaryBtnClass, 'h-8 min-h-8 whitespace-nowrap', period && 'rounded-r-none border-r-0')}>
+        <CalendarDays className="size-4" aria-hidden="true" />{periodLabel(period)}
+      </button>
+      {period && <button type="button" aria-label="Show all dates" title="Show all dates" onClick={() => onChange(null)}
+        className={cn(secondaryBtnClass, 'h-8 min-h-8 w-8 rounded-l-none px-0 text-fg-3 hover:text-fg')}><X className="size-3.5" aria-hidden="true" /></button>}
+    </span>
     {open && <RangeDialog title={label} initial={period ?? thisMonth()} onClose={() => setOpen(false)}
       onApply={value => { onChange(value); setOpen(false); }} onAll={() => { onChange(null); setOpen(false); }} />}
   </>;

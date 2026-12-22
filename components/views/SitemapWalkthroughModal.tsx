@@ -3,9 +3,7 @@
 import React from 'react';
 import { ArrowRight, CheckCircle2, Circle } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
-import { Modal } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
-import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
+import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import type { NavSectionId, SubPageId } from '@/lib/erp-types';
 
 const WALKTHROUGH_STEPS: {
@@ -111,27 +109,44 @@ export function SitemapWalkthroughModals() {
         subtitle={`Follow a sample copper delivery from the item catalog through production, payroll, and sales. ${completed} of ${WALKTHROUGH_STEPS.length} steps complete.`}
         maxWidth="max-w-2xl"
       >
-        <GlassAccordion variant="tiles" tint={1} className="w-full" defaultValue={WALKTHROUGH_STEPS.filter(s => !walkthrough[s.key]).slice(0, 1).map(s => s.key)}>
-          {WALKTHROUGH_STEPS.map(s => {
+        <div className="space-y-2.5">
+          {WALKTHROUGH_STEPS.map((s) => {
             const done = walkthrough[s.key];
             return (
-              <GlassAccordionItem key={s.key} value={s.key}>
-                <GlassAccordionTrigger>
-                  <span className="flex items-center gap-3">
-                    {done ? <CheckCircle2 className="size-5 shrink-0 text-success" aria-label="Done:" /> : <Circle className="size-5 shrink-0 opacity-50" aria-hidden="true" />}
-                    {s.step}. {s.title}
-                  </span>
-                </GlassAccordionTrigger>
-                <GlassAccordionContent>
-                  <p>{s.detail}</p>
-                  <PrimaryButton type="button" className="mt-3" onClick={() => { setWalkthroughOpen(false); navigate(s.section, s.subpage); }}>
-                    {s.cta} <ArrowRight aria-hidden="true" />
-                  </PrimaryButton>
-                </GlassAccordionContent>
-              </GlassAccordionItem>
+              <div
+                key={s.key}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 p-3.5 dark:border-line dark:bg-surface"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  {done ? (
+                    <CheckCircle2 className="w-5 h-5 text-[var(--erp-success)] shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-fg-4 shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-fg dark:text-white">
+                      {s.step}. {s.title}
+                    </div>
+                    <div className="mt-0.5 text-sm text-fg-2 dark:text-fg-3">
+                      {s.detail}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWalkthroughOpen(false);
+                    navigate(s.section, s.subpage);
+                  }}
+                  className={done ? secondaryBtnClass : primaryBtnClass}
+                >
+                  <span>{s.cta}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             );
           })}
-        </GlassAccordion>
+        </div>
       </Modal>
 
     </>

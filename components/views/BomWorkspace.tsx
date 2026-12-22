@@ -2,9 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Copy, Layers, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabel, inputClass } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
-import { DateField } from '@/components/ui/DateField';
+import { Card, EmptyState, EntrySection, Modal, PageHeader, PageTabs, StatusLabel, inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { explodeBomForBatch, formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
@@ -45,8 +43,8 @@ function BomLineEditor({ bom, editing, onClose }: { bom: BomRevision; editing?: 
   }
 
   return <Modal open onClose={onClose} title={editing ? 'Edit component' : 'Add component'} maxWidth="max-w-lg"
-    footer={<div className="flex justify-end gap-2"><SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
-      <PrimaryButton form="bom-component" type="submit">Save line</PrimaryButton></div>}>
+    footer={<div className="flex justify-end gap-2"><button className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+      <button className={primaryBtnClass} form="bom-component" type="submit">Save line</button></div>}>
     <form id="bom-component" className="space-y-3" onSubmit={submit}>
       {error && <p role="alert" className="text-sm text-[var(--erp-danger)]">{error}</p>}
       <SearchableDropdown aria-label="Component from Item Master" value={itemId} placeholder="Find an active item by name or code"
@@ -80,10 +78,10 @@ function RecipeDetails({ bom, save }: { bom: BomRevision; save: (date: string, n
   const [notes, setNotes] = useState(bom.notes);
   return <form className="grid items-end gap-3 p-4 md:grid-cols-[10rem_1fr_auto]" onSubmit={event => { event.preventDefault(); save(date, notes); }}>
     <label className="space-y-1 text-sm"><span className="block font-medium">Effective from</span>
-      <DateField required value={date} onChange={event => setDate(event.target.value)} className={inputClass} /></label>
+      <input type="date" required value={date} onChange={event => setDate(event.target.value)} className={inputClass} /></label>
     <label className="space-y-1 text-sm"><span className="block font-medium">Recipe notes</span>
       <input value={notes} onChange={event => setNotes(event.target.value)} className={inputClass} /></label>
-    <SecondaryButton type="submit">Save details</SecondaryButton>
+    <button className={secondaryBtnClass} type="submit">Save details</button>
   </form>;
 }
 
@@ -117,7 +115,7 @@ export function BomWorkspace() {
 
   return <div className="space-y-4">
     <PageHeader title="Product recipes" subtitle="The bill of materials (BOM) for each finished product and sub-assembly."
-      actions={<SecondaryButton type="button" onClick={() => navigate('master_data', 'items')}>Items</SecondaryButton>} />
+      actions={<button type="button" className={secondaryBtnClass} onClick={() => navigate('master_data', 'items')}>Items</button>} />
     <PageTabs label="Recipe types" tabs={[{ id: '2', label: 'Finished product BOMs' }, { id: '1', label: 'Sub-assembly BOMs' }]} active={String(level)}
       onChange={value => { setLevel(value === '1' ? 1 : 2); setFamily('all'); setOutputId(''); setRevisionId(''); setError(''); }} />
     <EntrySection title="Product and revision">
@@ -144,9 +142,9 @@ export function BomWorkspace() {
         <div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{bom.code} · {bom.revision}</h2><StatusLabel status={bom.status} /></div>
           <p className="text-xs text-[var(--erp-chart-caption)]">{bom.lines.length} direct components · Effective {bom.effectiveDate}</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          {canManage && !editable && <SecondaryButton onClick={() => select(copyBomRevision(bom.id))}><Copy className="size-4" /> New revision</SecondaryButton>}
-          {editable && <SecondaryButton onClick={() => setLineEditor({})}><Plus className="size-4" /> Add component</SecondaryButton>}
-          {editable && <PrimaryButton onClick={() => setError(activateBomRevision(bom.id) ?? '')}>Approve & activate</PrimaryButton>}
+          {canManage && !editable && <button className={secondaryBtnClass} onClick={() => select(copyBomRevision(bom.id))}><Copy className="size-4" /> New revision</button>}
+          {editable && <button className={secondaryBtnClass} onClick={() => setLineEditor({})}><Plus className="size-4" /> Add component</button>}
+          {editable && <button className={primaryBtnClass} onClick={() => setError(activateBomRevision(bom.id) ?? '')}>Approve & activate</button>}
         </div>
       </div>
       {editable ? <RecipeDetails key={bom.id} bom={bom} save={(date, notes) => setError(saveBomDetails(bom.id, date, notes) ?? '')} />
@@ -156,8 +154,8 @@ export function BomWorkspace() {
           <input className={inputClass + ' w-24'} aria-label="Preview batch quantity" type="number" min="1" step="1" value={batchSize}
             onChange={event => setBatchSize(Math.max(1, Math.floor(Number(event.target.value) || 1)))} /></label>
         {canViewUnitCosts && <span className="text-sm">Estimated materials {formatPKR(preview.totalMaterialCost)}</span>}
-        {level === 2 && <SecondaryButton onClick={() => setExpanded(value => !value)}><Layers className="size-4" />
-          {expanded ? 'Hide motor inputs' : 'Show motor inputs'}</SecondaryButton>}
+        {level === 2 && <button className={secondaryBtnClass} onClick={() => setExpanded(value => !value)}><Layers className="size-4" />
+          {expanded ? 'Hide motor inputs' : 'Show motor inputs'}</button>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[660px] text-left text-sm">

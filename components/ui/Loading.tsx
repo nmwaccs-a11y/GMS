@@ -58,7 +58,7 @@ export function AppSkeleton({ message, offline = false }: { message?: string; of
         ))}
       </aside>
       <div className="min-w-0 flex-1 md:py-2 md:pr-2">
-        <div className="erp-backdrop min-h-dvh md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
+        <div className="min-h-dvh bg-surface md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
           <div aria-hidden="true" className="flex h-12 items-center justify-between gap-3 border-b border-line px-4 sm:px-6">
             <Bone className="h-4 w-28" />
             <div className="flex items-center gap-3"><Bone className="hidden h-8 w-64 rounded-lg sm:block" /><Bone className="size-7 rounded-full" /></div>

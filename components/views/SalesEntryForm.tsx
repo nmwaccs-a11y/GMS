@@ -2,9 +2,7 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Package, Pencil, Plus, Trash2 } from '@/components/ui/icons';
-import { Modal } from '@/components/ui/Primitives';
-import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Modal, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { DocumentLineEditor, type DocumentLineValues } from './DocumentLineEditor';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
@@ -80,9 +78,8 @@ const correctionDate = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', t
 
 function InvoiceCorrectionHistory({ invoice }: { invoice: SalesInvoice }) {
   const history = invoice.detailCorrections ?? [];
-  return history.length > 0 && <GlassAccordion variant="tiles" tint={1} bounce={false} className="w-full text-sm"><GlassAccordionItem value="history">
-        <GlassAccordionTrigger>Correction history ({history.length})</GlassAccordionTrigger>
-        <GlassAccordionContent>
+  return history.length > 0 && <details className={panel + ' text-sm'}>
+        <summary className="cursor-pointer font-medium">Correction history ({history.length})</summary>
         <ol className="mt-2 divide-y divide-line dark:divide-line">{history.map(entry => <li key={entry.id} className="space-y-1 py-2">
           <p className="font-medium">{entry.reason}</p>
           <p className="text-xs text-fg-3 dark:text-fg-3">{correctionDate.format(new Date(entry.at))} · <span className="capitalize">{entry.role.replaceAll('_', ' ')}</span></p>
@@ -93,7 +90,7 @@ function InvoiceCorrectionHistory({ invoice }: { invoice: SalesInvoice }) {
             </div>)}
           </dl>
         </li>)}</ol>
-      </GlassAccordionContent></GlassAccordionItem></GlassAccordion>;
+      </details>;
 }
 
 function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; onClose: () => void }) {
@@ -271,13 +268,13 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-        <PrimaryButton type="submit" form={id} value={draft ? 'draft' : undefined}
+        <button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        <button type="submit" form={id} value={draft ? 'draft' : undefined} className={primaryBtnClass}
           disabled={!dealerId || !lines.length || (!!posted && !correctionReason.trim()) || linesOver}>
           {savedInvoice ? 'Update invoice' : invoice ? 'Post invoice' : editOrder ? 'Update order' : 'Save sales order'}
-        </PrimaryButton>
-        {invoice && !posted && <SecondaryButton type="submit" value={draft ? 'post' : 'draft'} form={id}
-          disabled={!dealerId || !lines.length || linesOver}>{draft ? 'Post invoice' : 'Save draft'}</SecondaryButton>}
+        </button>
+        {invoice && !posted && <button type="submit" value={draft ? 'post' : 'draft'} form={id} className={secondaryBtnClass}
+          disabled={!dealerId || !lines.length || linesOver}>{draft ? 'Post invoice' : 'Save draft'}</button>}
       </div>
     </>}>
     <form id={id} onSubmit={submit} className={invoice
@@ -331,8 +328,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={muted}>Line amount {money(lineAmount)}</span>
             <div className="flex gap-2">
-              {hasEntry && <SecondaryButton type="button" onClick={clearEntry}>Clear</SecondaryButton>}
-              <PrimaryButton type="button" onClick={addLine} disabled={Boolean(entryOver)}><Plus className="size-4" aria-hidden="true" />Add line</PrimaryButton>
+              {hasEntry && <button type="button" className={secondaryBtnClass} onClick={clearEntry}>Clear</button>}
+              <button type="button" className={documentEntryLayout.addLine} onClick={addLine} disabled={Boolean(entryOver)}><Plus className="size-4" aria-hidden="true" />Add line</button>
             </div>
           </div>
         </div>}
@@ -523,8 +520,8 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
     footer={<>
       {error && <p role="alert" className="mb-2 text-sm text-[var(--erp-danger)]">{error}</p>}
       {!edit && queued.length > 0 && pendingItem && <p className="mb-2 text-sm text-[var(--erp-chart-caption)]">Add the current item or clear its quantity and reason to post the credit note.</p>}
-      <div className="flex justify-end gap-2"><SecondaryButton type="button" onClick={onClose}>Cancel</SecondaryButton>
-        <PrimaryButton type="submit" form={id} disabled={edit ? !update.reason.trim() : !queued.length || pendingItem}>{edit ? 'Update sales return' : 'Post credit note'}</PrimaryButton></div>
+      <div className="flex justify-end gap-2"><button type="button" className={secondaryBtnClass} onClick={onClose}>Cancel</button>
+        <button type="submit" form={id} className={primaryBtnClass} disabled={edit ? !update.reason.trim() : !queued.length || pendingItem}>{edit ? 'Update sales return' : 'Post credit note'}</button></div>
     </>}>
     <form id={id} onSubmit={submit} className="mx-auto grid max-w-5xl gap-4 md:grid-cols-2">
       <section className="min-w-0 space-y-3">
@@ -576,7 +573,7 @@ function SalesReturnForm({ form, onClose }: { form: ReturnForm; onClose: () => v
         {edit ? <EntryUpdateReason value={update.reason} onChange={update.setReason} limitation={activeFields?.limitation} /> :
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className={muted}>{money(Number.isFinite(amount) && validQuantity && amount > 0 ? amount : 0)} credit</span>
-          <SecondaryButton type="button" onClick={addItem} disabled={!canAdd}><Plus className="size-4" aria-hidden="true" /> Add item</SecondaryButton>
+          <button type="button" className={secondaryBtnClass} onClick={addItem} disabled={!canAdd}><Plus className="size-4" aria-hidden="true" /> Add item</button>
         </div>}
       </section>
       <ReturnNoteLines kind="credit" lines={edit ? edit.map(line => {

@@ -2,13 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from '@/components/ui/icons';
-import { Card } from '@/components/ui/Primitives';
-import { GlassTabs } from '@/components/liquid-glass';
+import { Card, secondaryBtnClass } from '@/components/ui/Primitives';
 import { formatPKR, formatQty } from '@/lib/erp-engine';
 import type { ActivityDay, activityMonths } from '@/lib/dashboard-data';
 import { cn } from '@/lib/utils';
 import styles from './DashboardCharts.module.css';
-import { SecondaryButton } from '@/components/ui/Glass';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const arrowSteps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -168,8 +166,18 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
           <p className="mt-0.5 text-[13px] text-fg-3">Darker cells show more activity. Select a day for details.</p>
         </div>
         {canSeeSales && (
-          <GlassTabs aria-label="Activity shown" size="sm" value={metric} onValueChange={option => { setSelectedMetric(option); setPreview(null); }}
-            options={[{ value: 'sales', label: 'Sales' }, { value: 'production', label: 'Production' }]} />
+          <div role="group" aria-label="Activity shown" className="flex gap-0.5 rounded-lg bg-surface-3 p-0.5">
+            {(['sales', 'production'] as const).map((option) => (
+              <button key={option} type="button" aria-pressed={metric === option} onClick={() => {
+                setSelectedMetric(option);
+                setPreview(null);
+              }} className={cn('h-7 rounded-md px-2.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150', metric === option
+                ? 'bg-surface text-fg shadow-[0_1px_2px_rgb(0_0_0/8%),0_0_0_1px_var(--erp-card-border)]'
+                : 'text-fg-3 hover:text-fg')}>
+                {option === 'sales' ? 'Sales' : 'Production'}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
@@ -234,15 +242,15 @@ export function ActivityHeatmap({ rangeKey, months, canSeeSales, previous, onOpe
         ) : <span className="text-xs text-fg-3 dark:text-fg-3">Accepted sub-assemblies and products</span>}
       </div>
       {pageCount > 1 && <div className="mt-3 flex items-center justify-between gap-2">
-        <SecondaryButton type="button" aria-label="Previous months" disabled={pageIndex === 0} onClick={() => movePage(-1)}>
+        <button type="button" aria-label="Previous months" className={secondaryBtnClass} disabled={pageIndex === 0} onClick={() => movePage(-1)}>
           <ChevronLeft className="size-4" aria-hidden="true" />
-        </SecondaryButton>
+        </button>
         <span role="status" className="text-center text-xs text-fg-3 dark:text-fg-3">
           Months {pageIndex * 3 + 1}–{pageIndex * 3 + shownMonths.length} of {months.length}
         </span>
-        <SecondaryButton type="button" aria-label="Next months" disabled={pageIndex + 1 === pageCount} onClick={() => movePage(1)}>
+        <button type="button" aria-label="Next months" className={secondaryBtnClass} disabled={pageIndex + 1 === pageCount} onClick={() => movePage(1)}>
           <ChevronRight className="size-4" aria-hidden="true" />
-        </SecondaryButton>
+        </button>
       </div>}
 
       {preview && (

@@ -2,8 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { ArrowRight, CalendarClock, Clock3, Pencil, Plus, Users } from '@/components/ui/icons';
-import { Card, PageHeader, inputClass } from '@/components/ui/Primitives';
-import { PrimaryButton } from '@/components/ui/Glass';
+import { Card, PageHeader, inputClass, primaryBtnClass } from '@/components/ui/Primitives';
 import { IconAction } from '@/components/ui/IconAction';
 import { useErp } from '@/lib/erp-store';
 import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
@@ -17,9 +16,9 @@ export function ShiftsView() {
   const canManage = canAddEmployee(role);
   return <div className="space-y-5">
     <PageHeader title="Shifts" subtitle="Set the work hours available for employee assignments."
-      actions={canManage && <PrimaryButton type="button" onClick={() => setForm({})}>
+      actions={canManage && <button type="button" className={primaryBtnClass} onClick={() => setForm({})}>
         <Plus className="size-4" aria-hidden="true" /> Add shift
-      </PrimaryButton>} />
+      </button>} />
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {workShifts(data.workShifts).map(shift => {
         const assigned = data.employees.filter(employee => resolveShift(data.workShifts, employee.shift)?.id === shift.id).length;

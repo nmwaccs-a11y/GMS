@@ -6,8 +6,7 @@ import { EditRegisterButton, type EditChoice } from './EditRegisterButton';
 
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { ClipboardList, FileText, Pencil, Plus, Printer, RotateCcw, Truck } from '@/components/ui/icons';
-import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
+import { Card, EmptyState, PageHeader, PageTabs, RegisterSearch, RegisterToolbar, StatusLabel, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { ListTools, PeriodNote, inPeriod, setListPeriod, thisMonth, useListPeriod } from '@/components/ui/PeriodFilter';
 import { ProcurementForm, type PurchaseFormState } from '@/components/views/ProcurementForm';
 import { PurchaseDeliveryEntry } from '@/components/views/PurchaseDeliveryEntry';
@@ -175,7 +174,7 @@ export function PurchasingView() {
     const shown = dated(orders.filter(({ order, progress }) => matching(order.poNumber, suppliers.get(order.supplierId), items.get(order.itemId)?.name) &&
       (route.filter !== 'open' || progress.remaining > 0)), entry => entry.order.date, entry => entry.progress.remaining > 0);
     content = <div className="space-y-3">
-      {route.filter === 'open' && <SecondaryButton type="button" onClick={() => link('purchase_orders')}>Show all orders</SecondaryButton>}
+      {route.filter === 'open' && <button type="button" onClick={() => link('purchase_orders')} className={secondaryBtnClass}>Show all orders</button>}
       {shown.length ? <div className={orderGridClass}>
         {shown.map(({ order, progress }) => {
           const item = items.get(order.itemId);
@@ -190,7 +189,7 @@ export function PurchasingView() {
               detail: formatQty(progress.netReceived, unit) + ' received after returns · ' + formatQty(progress.remaining, unit) + ' still due' }}
             total={money(order.orderedQty * order.unitPrice)}
             actions={<>
-                {progress.remaining > 0 && <SecondaryButton type="button" onClick={() => { link('goods_receipts'); setForm({ type: 'receive', orderId: order.id }); }}>Receive against PO</SecondaryButton>}
+                {progress.remaining > 0 && <button type="button" className={secondaryBtnClass} onClick={() => { link('goods_receipts'); setForm({ type: 'receive', orderId: order.id }); }}>Receive against PO</button>}
                 {documentActions(order.poNumber, 'purchase order', () => setForm({ type: 'order', edit: order }),
                   () => purchaseOrderDocument({ ...order, status }, supplierRecord(order.supplierId), item))}
             </>} />;
@@ -199,7 +198,7 @@ export function PurchasingView() {
     </div>;
   } else if (tab === 'goods_receipts') {
     content = <div className="space-y-3">
-      {route.filter === 'pending_invoice' && <SecondaryButton type="button" onClick={() => link('goods_receipts')}>Show all receipts</SecondaryButton>}
+      {route.filter === 'pending_invoice' && <button type="button" onClick={() => link('goods_receipts')} className={secondaryBtnClass}>Show all receipts</button>}
       <PurchaseTable headers={['Receipt / PO', 'Supplier and material', 'Date', 'Received', 'Value', 'Invoice', 'Actions']} empty="No matching inward receipts"
         rows={dated(visibleReceipts.filter(entry => route.filter !== 'pending_invoice' || needsInvoice(entry)), receipt => receipt.date, needsInvoice).map(receipt => {
           const invoice = receiptInvoice(data, receipt);
@@ -211,9 +210,9 @@ export function PurchasingView() {
             invoice ? <button key="invoice" type="button" className="font-medium underline underline-offset-4" onClick={() => { setSearchState({ page: 'purchase_invoices', value: invoice.invoiceNumber }); link('purchase_invoices'); }}>{invoice.invoiceNumber}</button>
               : <StatusLabel key="pending" status={needsInvoice(receipt) ? 'pending' : 'received'} label={receipt.reversedDate ? 'Reversed' : needsInvoice(receipt) ? 'Awaiting invoice' : 'No balance to invoice'} />,
             <div key="actions" className="flex flex-wrap items-center gap-2">
-              {needsInvoice(receipt) && <SecondaryButton type="button" onClick={() => setForm({ type: 'invoice', receipt })}>Create invoice</SecondaryButton>}
+              {needsInvoice(receipt) && <button type="button" className={secondaryBtnClass} onClick={() => setForm({ type: 'invoice', receipt })}>Create invoice</button>}
               {!!item && item.onHand > 0 && receipt.receivedQty > receiptReturns(data, receipt).quantity &&
-                <SecondaryButton type="button" onClick={() => setForm({ type: 'return', receipt })}>Return materials</SecondaryButton>}
+                <button type="button" className={secondaryBtnClass} onClick={() => setForm({ type: 'return', receipt })}>Return materials</button>}
               {!receiptInvoice(data, receipt) && !receipt.reversedDate && <ReversePostingButton kind="goods_receipt" reference={receipt.grnNumber} />}
               {documentActions(receipt.grnNumber, 'receipt', () => editReceipt(receipt),
                 () => goodsReceiptDocument(receipt, supplierRecord(receipt.supplierId), item))}
@@ -285,17 +284,17 @@ export function PurchasingView() {
           {/* Reserve space for the widest action group across tab changes. */}
           <div inert={tab !== 'goods_receipts'} aria-hidden={tab !== 'goods_receipts'}
             className={`col-start-1 row-start-1 flex flex-wrap items-center gap-2.5 md:justify-end ${tab === 'goods_receipts' ? '' : 'opacity-0'}`}>
-            <SecondaryButton type="button" onClick={loadSampleDelivery}>Use sample delivery</SecondaryButton>
-            <PrimaryButton type="button" onClick={() => setReceiptEntry(true)}><Plus className="size-4" /> Receive materials</PrimaryButton>
+            <button type="button" className={secondaryBtnClass} onClick={loadSampleDelivery}>Use sample delivery</button>
+            <button type="button" className={primaryBtnClass} onClick={() => setReceiptEntry(true)}><Plus className="size-4" /> Receive materials</button>
           </div>
           {tab === 'purchase_orders' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-            <PrimaryButton type="button" onClick={() => { setActionError(''); setForm({ type: 'order' }); }}><Plus className="size-4" /> New order</PrimaryButton>
+            <button type="button" className={primaryBtnClass} onClick={() => { setActionError(''); setForm({ type: 'order' }); }}><Plus className="size-4" /> New order</button>
           </div>}
           {tab === 'debit_notes' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-            <PrimaryButton type="button" onClick={() => setForm({ type: 'return' })}><Plus className="size-4" /> New purchase return</PrimaryButton>
+            <button type="button" className={primaryBtnClass} onClick={() => setForm({ type: 'return' })}><Plus className="size-4" /> New purchase return</button>
           </div>}
           {tab === 'purchase_invoices' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-            <PrimaryButton type="button" onClick={() => setInvoiceEntry(true)}><Plus className="size-4" /> New purchase invoice</PrimaryButton>
+            <button type="button" className={primaryBtnClass} onClick={() => setInvoiceEntry(true)}><Plus className="size-4" /> New purchase invoice</button>
           </div>}
         </div>} />
       {summary}

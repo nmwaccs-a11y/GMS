@@ -2,9 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Fan, Lock } from '@/components/ui/icons';
-import { inputClass } from '@/components/ui/Primitives';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
-import { GlassCard } from '@/components/liquid-glass/glass-card';
+import { inputClass, primaryBtnClass, secondaryBtnClass } from '@/components/ui/Primitives';
 import { supabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
 import { Bone, BusyLabel } from '@/components/ui/Loading';
@@ -13,18 +11,17 @@ type SetupStatus = { ready: boolean; needsSetup: boolean; error?: string };
 
 function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-surface-2 px-4 py-10 text-fg">
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(120deg,transparent_46%,#c9c9fb_46%_60%,#8f8ff0_60%_74%,#5b5bd6_74%_88%,#3a3aa8_88%)] opacity-60" />
+    <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10 text-fg">
       <div className="w-full max-w-[380px]">
         <div className="mb-6 flex items-center gap-2.5">
           <span className="grid size-9 place-items-center rounded-xl bg-accent text-white"><Fan className="size-5" aria-hidden="true" /></span>
           <span className="text-[15px] font-semibold tracking-[-0.01em]">GMS Fans ERP</span>
         </div>
-        <GlassCard role="group" aria-label={title} tint={0.86} className="p-5 sm:p-6">
+        <div className="rounded-xl border border-edge bg-surface p-5 shadow-(--erp-card-shadow) sm:p-6">
           <h1 className="text-lg font-semibold tracking-[-0.01em]">{title}</h1>
           <p className="mt-1 text-[13px] leading-5 text-fg-3">{subtitle}</p>
           <div className="mt-5">{children}</div>
-        </GlassCard>
+        </div>
       </div>
     </main>
   );
@@ -136,8 +133,8 @@ export function LoginScreen() {
             <span className="block text-xs text-fg-3">At least 8 characters.</span>
           </Field>
           <ErrorNote message={error} />
-          <PrimaryButton type="submit" disabled={busy} className="w-full"><BusyLabel busy={busy} idle="Create owner account" working="Creating account…" /></PrimaryButton>
-          <SecondaryButton type="button" onClick={() => { setMode('sign_in'); setError(''); }} className="w-full">I already have an account</SecondaryButton>
+          <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}><BusyLabel busy={busy} idle="Create owner account" working="Creating account…" /></button>
+          <button type="button" onClick={() => { setMode('sign_in'); setError(''); }} className={cn(secondaryBtnClass, 'w-full')}>I already have an account</button>
         </form>
       </AuthFrame>
     );
@@ -154,7 +151,7 @@ export function LoginScreen() {
         </Field>
         <ErrorNote message={error} />
         {setup && !setup.ready && setup.error && <p className="text-xs leading-5 text-fg-3">{setup.error}</p>}
-        <PrimaryButton type="submit" disabled={busy} className="w-full"><BusyLabel busy={busy} idle="Sign in" working="Signing in…" /></PrimaryButton>
+        <button type="submit" disabled={busy} className={cn(primaryBtnClass, 'w-full')}><BusyLabel busy={busy} idle="Sign in" working="Signing in…" /></button>
         <p className="flex items-center gap-1.5 text-xs text-fg-3"><Lock className="size-3.5" aria-hidden="true" /> Forgot your password? Ask the owner to reset it.</p>
       </form>
     </AuthFrame>
@@ -167,10 +164,10 @@ export function NoAccessScreen({ email, message, onSignOut, onRetry }: { email: 
     <AuthFrame title={message ? 'Could not open the ERP' : 'No access yet'}
       subtitle={message ?? `${email || 'This account'} is not an active team member. Ask the owner to add you or turn your account back on.`}>
       <div className="flex gap-2">
-        {onRetry && <PrimaryButton type="button" onClick={() => { setBusy('retry'); Promise.resolve(onRetry()).finally(() => setBusy('')); }} disabled={!!busy}>
-          <BusyLabel busy={busy === 'retry'} idle="Try again" working="Trying again…" /></PrimaryButton>}
-        <SecondaryButton type="button" onClick={() => { setBusy('out'); Promise.resolve(onSignOut()).finally(() => setBusy('')); }} disabled={!!busy}>
-          <BusyLabel busy={busy === 'out'} idle="Sign out" working="Signing out…" /></SecondaryButton>
+        {onRetry && <button type="button" onClick={() => { setBusy('retry'); Promise.resolve(onRetry()).finally(() => setBusy('')); }} disabled={!!busy} className={primaryBtnClass}>
+          <BusyLabel busy={busy === 'retry'} idle="Try again" working="Trying again…" /></button>}
+        <button type="button" onClick={() => { setBusy('out'); Promise.resolve(onSignOut()).finally(() => setBusy('')); }} disabled={!!busy} className={secondaryBtnClass}>
+          <BusyLabel busy={busy === 'out'} idle="Sign out" working="Signing out…" /></button>
       </div>
     </AuthFrame>
   );
