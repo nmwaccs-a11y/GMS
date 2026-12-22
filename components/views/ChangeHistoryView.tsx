@@ -21,7 +21,7 @@ const PAGE = 50;
 
 const SETTING_LABELS: Record<string, string> = {
   factoryDetails: 'Factory details', accountingClosedThrough: 'Accounts closed through', accountingCloses: 'Accounting closes',
-  deletedSalesDraftNumbers: 'Deleted sales drafts',
+  deletedSalesDraftNumbers: 'Deleted sales drafts', demoData: 'Dummy data',
 };
 const ACTIONS = { insert: 'Added', update: 'Edited', delete: 'Deleted' } as const;
 const NAME_FIELDS = ['number', 'invoiceNumber', 'poNumber', 'grnNumber', 'receiptNumber', 'dispatchNumber', 'voucherNo',

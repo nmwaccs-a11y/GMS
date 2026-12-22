@@ -10,6 +10,7 @@ import {
   getRolePermissions,
   formatPKR,
 } from './erp-engine';
+import { addDemoData, removeDemoData } from './demo-data';
 import { createBlankLedger, createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { applyPurchaseAction, checkDate, documentNumber, factoryDate, type PurchaseAction } from './procurement';
 import { applyAccountSetup, applyCashbookEntry, canManageFinance, type AccountSetup, type CashbookInput } from './finance-registers';
@@ -117,6 +118,9 @@ interface ErpContextValue {
   cancelDamage: (input: { claimId: string; reason: string }) => { ok: true } | { error: string };
   claimHeldReturns: () => { opened: number } | { error: string };
   postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
+  /** Fills an empty ledger with dummy data, and takes it out again. */
+  loadDemoData: () => string | undefined;
+  deleteDemoData: () => string | undefined;
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
   hasClearedLedgerBackup: boolean;
@@ -586,6 +590,26 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       return { error: error instanceof Error ? error.message : 'The opening balance could not be posted.' };
     }
   };
+
+  function loadDemoData() {
+    if (role !== 'owner_admin') return 'Only the owner can load dummy data.';
+    try {
+      setData(addDemoData(currentData.current, factoryDate()));
+      showToast('Dummy data generated', 'Delete it from Factory setup before entering real records.');
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The dummy data could not be generated.';
+    }
+  }
+
+  function deleteDemoData() {
+    if (role !== 'owner_admin') return 'Only the owner can delete dummy data.';
+    try {
+      setData(removeDemoData(currentData.current));
+      showToast('Dummy data deleted', 'Your own customers, suppliers, items and settings were kept.');
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The dummy data could not be deleted.';
+    }
+  }
 
   function clearLedger() {
     if (role !== 'owner_admin') return 'Only the owner can clear the ledger.';
@@ -1290,6 +1314,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         cancelDamage,
         claimHeldReturns: claimHeldReturnsAction,
         postOpeningBalance,
+        loadDemoData,
+        deleteDemoData,
         clearLedger,
         restoreClearedLedger,
         hasClearedLedgerBackup,

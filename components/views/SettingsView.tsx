@@ -6,6 +6,7 @@ import { useErp } from '@/lib/erp-store';
 import { useAuth } from '@/lib/auth';
 import { TeamMembers } from './TeamMembers';
 import { ChangeHistoryView } from './ChangeHistoryView';
+import { DummyDataCard } from './DummyDataCard';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import type { UserRole } from '@/lib/erp-types';
 import {
@@ -215,6 +216,8 @@ export function SettingsView() {
           </button>
         }
       />
+
+      {role === 'owner_admin' && <DummyDataCard />}
 
       {role === 'owner_admin' && <Card className="p-4 space-y-2">
         <h2 className="font-semibold">Ledger data</h2>
