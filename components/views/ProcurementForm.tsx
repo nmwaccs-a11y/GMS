@@ -9,7 +9,7 @@ import { ProcurementDate, procurementInputClass as inputClass } from './Procurem
 import { availableStock, isPurchasable, itemKind, quantityStep, roundQuantity, validQuantity } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
-import { factoryDate, orderProgress, purchaseReturnCredit, receiptAmount, receiptBillingDetails, receiptInvoice, receiptReturns, type PurchaseAction, type PurchaseReturnInput } from '@/lib/procurement';
+import { factoryDate, nextSupplierReference, orderProgress, purchaseReturnCredit, receiptAmount, receiptBillingDetails, receiptInvoice, receiptReturns, type PurchaseAction, type PurchaseReturnInput } from '@/lib/procurement';
 import type { GoodsReceipt, PurchaseInvoice, PurchaseOrder, PurchaseReturn } from '@/lib/erp-types';
 import { purchaseOrderDocument, purchaseMoney, type PurchaseDocument } from '@/lib/print-purchase';
 import { DocumentLineEditor } from './DocumentLineEditor';
@@ -404,7 +404,8 @@ export function ProcurementForm({ form, onClose, onPreview }: {
         {form.type === 'invoice' && ((receipt && billing) || invoiceEdit) && (
           <>
             <div className="min-w-0 space-y-3">
-              <Field label="Supplier invoice number"><input required={!editing} name="reference" className={inputClass} defaultValue={invoiceEdit?.supplierReference} /></Field>
+              <Field label="Supplier invoice number"><input name="reference" className={inputClass} defaultValue={invoiceEdit ? invoiceEdit.supplierReference : nextSupplierReference(data, factoryDate())} /></Field>
+              {!invoiceEdit && <p className="text-xs text-fg-3">Numbered for you. Type over it if the supplier’s bill has its own number.</p>}
               {dateField}
               {invoiceEdit && <>
                 <Field label="Payment due date"><ProcurementDate name="dueDate" defaultValue={invoiceEdit.dueDate} min={invoiceEdit.date} required /></Field>

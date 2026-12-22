@@ -114,6 +114,11 @@ export function documentNumber(prefix: string, date: string, existing: string[])
   return head + String(sequence).padStart(3, '0');
 }
 
+/** The number a bill gets when the supplier's own is not typed in: BILL-2026-001, then 002. */
+export function nextSupplierReference(data: { purchaseInvoices: { supplierReference?: string }[] }, date: string) {
+  return documentNumber('BILL', date, data.purchaseInvoices.map(entry => entry.supplierReference ?? ''));
+}
+
 type PurchaseAction =
   | { kind: 'order'; date: string; expectedDate: string; supplierId: string; itemId: string; quantity: number; rate: number }
   | { kind: 'receive'; date: string; orderId: string; quantity: number; gross?: number; tare?: number; supplierLot?: string; spoolCount?: number; freight: number; notes: string }
@@ -217,9 +222,8 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
 
   if (action.kind === 'direct_invoice' || action.kind === 'direct_receipt') {
     const supplier = data.suppliers.find(entry => entry.id === action.supplierId);
-    const supplierReference = action.kind === 'direct_invoice' ? action.supplierReference.trim() : undefined;
+    const supplierReference = action.kind === 'direct_invoice' ? action.supplierReference.trim() || nextSupplierReference(data, date) : undefined;
     if (!supplier) throw new Error('Choose a supplier.');
-    if (action.kind === 'direct_invoice' && !supplierReference) throw new Error('Enter the supplier’s invoice number.');
     if (supplierReference && data.purchaseInvoices.some(entry => entry.supplierId === supplier.id && [entry.supplierReference, entry.invoiceNumber]
       .some(value => value?.trim().toLowerCase() === supplierReference.toLowerCase()))) throw new Error('This supplier invoice number is already recorded.');
     const sourced = action.lines.map(line => ({
@@ -362,8 +366,7 @@ function applyPurchaseLine(data: ErpSeedData, action: PurchaseAction, id: string
       throw new Error('The invoice date cannot precede a return included in this invoice.');
     }
     const reference = documentNumber('PINV', date, data.purchaseInvoices.map((entry) => entry.invoiceNumber));
-    const supplierReference = action.supplierReference.trim();
-    if (!supplierReference) throw new Error('Enter the supplier’s invoice number.');
+    const supplierReference = action.supplierReference.trim() || nextSupplierReference(data, date);
     if (data.purchaseInvoices.some((entry) => !entry.reversal && entry.supplierId === receipt.supplierId &&
       entry.supplierReference?.toLowerCase() === supplierReference.toLowerCase())) throw new Error('This supplier invoice number is already recorded.');
     if (data.costAdjustments?.some(note => note.receiptId && receiptIds.has(note.receiptId) && note.date > date)) throw new Error('The invoice cannot precede a linked cost adjustment.');

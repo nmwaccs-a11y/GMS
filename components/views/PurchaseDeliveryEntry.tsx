@@ -8,7 +8,7 @@ import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { isPurchasable, itemKind, quantityStep, validQuantity } from '@/lib/item-master';
 import { useErp } from '@/lib/erp-store';
 import { formatQty } from '@/lib/erp-engine';
-import { factoryDate, orderLineKey, orderProgress, receiptInvoice, receiptAmount, receiptReturns, type PurchaseInvoiceInputLine } from '@/lib/procurement';
+import { factoryDate, nextSupplierReference, orderLineKey, orderProgress, receiptInvoice, receiptAmount, receiptReturns, type PurchaseInvoiceInputLine } from '@/lib/procurement';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import { supplierBillTotal } from '@/lib/party-ledger';
 import type { GoodsReceipt, PurchaseInvoice } from '@/lib/erp-types';
@@ -154,7 +154,8 @@ export function PurchaseDeliveryEntry(props: EntryProps) {
           value={supplierId} onChange={value => { if (value !== supplierId) { pullOrder(''); setExternal(''); setSupplierId(value); } }}
           options={data.suppliers.map(entry => ({ value: entry.id, label: entry.name, detail: entry.code }))} /></div>
         <div className={invoicing ? documentEntryLayout.pairedFields : undefined}>
-          {invoicing && <label className="block min-w-0 space-y-1">Supplier invoice number<input className={inputClass} name="reference" defaultValue={invoiceEdit?.supplierReference} required={!edit} /></label>}
+          {invoicing && <label className="block min-w-0 space-y-1">Supplier invoice number<input className={inputClass} name="reference" defaultValue={invoiceEdit ? invoiceEdit.supplierReference : nextSupplierReference(data, factoryDate())} />
+              {!invoiceEdit && <span className="block text-xs font-normal text-fg-3">Numbered for you. Type over it if the supplier’s bill has its own number.</span>}</label>}
           <label className="block min-w-0 space-y-1" htmlFor={id + '-date'}>{invoicing ? 'Invoice date' : 'Delivery date'}<ProcurementDate id={id + '-date'} name="date" defaultValue={edit?.date ?? factoryDate()} readOnly={!!edit} min={!edit && minDate ? minDate : undefined} max={edit ? undefined : factoryDate()} required /></label>
         </div>
         {invoiceEdit && <label className="block space-y-1">Payment due date

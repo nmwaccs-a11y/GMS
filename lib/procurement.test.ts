@@ -136,3 +136,20 @@ test('a return before invoicing reduces the invoice and retains delivery costs',
   assert.equal(invoice.data.purchaseInvoices[0].totalAmount, 8 * 3250 + 100);
   assert.equal(invoice.data.accounts.find(({ code }) => code === '2025')?.balance, 0);
 });
+
+test('a bill with no supplier number is numbered by the system, and a typed number is kept', () => {
+  const bill = (data: ReturnType<typeof createInitialSeedData>, supplierReference: string, id: string) =>
+    applyPurchaseAction(data, { kind: 'direct_invoice', date, supplierId: 'sup-chenab', supplierReference, notes: '', labor: 0, additional: 0,
+      lines: [{ itemId: 'item-cu-26', quantity: 1, rate: 3200 }] }, id).data;
+  let data = bill(createInitialSeedData(), '  ', 'first');
+  assert.equal(data.purchaseInvoices[0].supplierReference, 'BILL-2026-001');
+  data = bill(data, 'PRINTED-9', 'typed');
+  assert.equal(data.purchaseInvoices[0].supplierReference, 'PRINTED-9');
+  data = bill(data, '', 'second');
+  assert.equal(data.purchaseInvoices[0].supplierReference, 'BILL-2026-002');
+
+  const received = applyPurchaseAction(data, { kind: 'direct_receipt', date, supplierId: 'sup-chenab', notes: '', labor: 0, additional: 0,
+    lines: [{ itemId: 'item-cu-26', quantity: 1, rate: 3200 }] }, 'delivery').data;
+  const invoiced = applyPurchaseAction(received, { kind: 'invoice', date, receiptId: received.goodsReceipts[0].id, supplierReference: '' }, 'from-receipt').data;
+  assert.equal(invoiced.purchaseInvoices[0].supplierReference, 'BILL-2026-003');
+});

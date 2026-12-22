@@ -420,8 +420,11 @@
   outline-offset: 1px;
 }
 
-:where(input, textarea)::placeholder {
-  color: var(--field-placeholder);
+/* In the base layer, so a field that draws its own placeholder can hide this one (`placeholder:text-transparent`). */
+@layer base {
+  :where(input, textarea)::placeholder {
+    color: var(--field-placeholder);
+  }
 }
 
 :where(input, textarea, select, .field-control):is(:disabled, [readonly]):not([type="radio"], [type="checkbox"]) {
