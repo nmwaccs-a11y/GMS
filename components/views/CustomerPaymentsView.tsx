@@ -272,7 +272,6 @@ export function CustomerPaymentsView() {
               <td className="px-4 py-3">{payment.reference || '—'}</td>
               <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatPKR(payment.amount)}</td>
               <td className="px-4 py-3"><IconAction icon={Pencil} label={'Edit ' + payment.receiptNumber} hint="Edit customer payment"
-                iconClassName="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110"
                 onClick={() => setForm({ edit: payment })} />
                 {payment.reversal ? <span>{payment.reversal.number}</span> : <ReversePostingButton kind="customer_payment" reference={payment.receiptNumber} />}
               </td>

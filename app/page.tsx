@@ -1,23 +1,50 @@
 'use client';
 
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { ErpProvider, useErp } from '@/lib/erp-store';
 import { AuthGate } from '@/lib/auth';
 import { AppShell } from '@/components/shell/AppShell';
 import { DashboardView } from '@/components/views/DashboardView';
 import { PAGE_VIEW } from '@/components/shell/nav-config';
 
-const modules = {
-  catalog: lazy(() => import('@/components/views/CatalogView').then((view) => ({ default: view.CatalogView }))),
-  purchasing: lazy(() => import('@/components/views/PurchasingView').then((view) => ({ default: view.PurchasingView }))),
-  inventory: lazy(() => import('@/components/views/InventoryView').then((view) => ({ default: view.InventoryView }))),
-  production: lazy(() => import('@/components/views/ProductionView').then((view) => ({ default: view.ProductionView }))),
-  sales: lazy(() => import('@/components/views/SalesView').then((view) => ({ default: view.SalesView }))),
-  hr_payroll: lazy(() => import('@/components/views/HrPayrollView').then((view) => ({ default: view.HrPayrollView }))),
-  finance: lazy(() => import('@/components/views/FinanceView').then((view) => ({ default: view.FinanceView }))),
-  settings: lazy(() => import('@/components/views/SettingsView').then((view) => ({ default: view.SettingsView }))),
-  reports: lazy(() => import('@/components/views/ReportsView').then((view) => ({ default: view.ReportsView }))),
+const pages = {
+  catalog: page(() => import('@/components/views/CatalogView').then(view => view.CatalogView)),
+  purchasing: page(() => import('@/components/views/PurchasingView').then(view => view.PurchasingView)),
+  inventory: page(() => import('@/components/views/InventoryView').then(view => view.InventoryView)),
+  production: page(() => import('@/components/views/ProductionView').then(view => view.ProductionView)),
+  sales: page(() => import('@/components/views/SalesView').then(view => view.SalesView)),
+  hr_payroll: page(() => import('@/components/views/HrPayrollView').then(view => view.HrPayrollView)),
+  finance: page(() => import('@/components/views/FinanceView').then(view => view.FinanceView)),
+  settings: page(() => import('@/components/views/SettingsView').then(view => view.SettingsView)),
+  reports: page(() => import('@/components/views/ReportsView').then(view => view.ReportsView)),
 };
+
+type Loaded = { default: ComponentType };
+
+/** A page fetched on its own. Once `load` has finished, it opens in the same frame, without its placeholder. */
+function page(fetchView: () => Promise<ComponentType>) {
+  let ready: Loaded | undefined;
+  const load = () => fetchView().then(view => (ready = { default: view }));
+  // `lazy` only calls `then`. Answering it at once is what lets React skip the placeholder.
+  const now = { then: (done: (view: Loaded) => void) => { done(ready!); } } as unknown as Promise<Loaded>;
+  return { load, View: lazy(() => ready ? now : load()) };
+}
+
+/** Fetches the other pages one at a time while the browser has nothing else to do. */
+function useOtherPages() {
+  useEffect(() => {
+    let stopped = false;
+    const queue = Object.values(pages);
+    // Safari has no requestIdleCallback.
+    const whenIdle = (run: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 2000 }); else setTimeout(run, 200); };
+    const next = () => {
+      const view = queue.shift();
+      if (view && !stopped) view.load().catch(() => {}).finally(() => whenIdle(next)); // a page that fails here is tried again when it is opened
+    };
+    whenIdle(next);
+    return () => { stopped = true; };
+  }, []);
+}
 
 const Walkthrough = lazy(() => import('@/components/views/SitemapWalkthroughModal').then((view) => ({ default: view.SitemapWalkthroughModals })));
 
@@ -31,13 +58,14 @@ function LazyWalkthrough() {
 
 function ErpRouter() {
   const { route } = useErp();
+  useOtherPages();
 
   if (route.section === 'dashboard') return <DashboardView />;
 
   // Master data and Reports collect pages that are drawn by their original module screens.
   const owner = PAGE_VIEW[route.subpage] ?? route.section;
   if (owner === 'master_data') return null;
-  const ModuleView = modules[owner];
+  const ModuleView = pages[owner].View;
   const viewKey = route.section === 'production'
     ? route.selectedId ?? route.filter
     : owner === 'reports' ? route.subpage + '/' + (route.selectedId ?? '') : undefined;

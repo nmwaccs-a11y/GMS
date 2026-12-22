@@ -182,7 +182,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     if (!from || (from.x === to.x && from.y === to.y) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     mark.animate(
       [{ translate: `${from.x - to.x}px ${from.y - to.y}px`, width: `${from.w}px`, height: `${from.h}px` }, { translate: '0px 0px', width: `${to.w}px`, height: `${to.h}px` }],
-      { duration: 380, easing: 'cubic-bezier(.3,1.25,.5,1)' },
+      { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' },
     )
   }, [value])
 

@@ -34,8 +34,7 @@ type SalesTab = (typeof tabs)[number]['id'];
 type TableRow = { id: string; cells: ReactNode[] };
 
 function InvoiceAction({ action, ...props }: Omit<ComponentProps<typeof IconAction>, 'className'> & { action: 'edit' | 'print' | 'dispatch' | 'return' | 'delete' }) {
-  return <IconAction {...props} danger={action === 'delete'}
-    iconClassName={action === 'edit' ? 'motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:scale-110' : undefined} />;
+  return <IconAction {...props} danger={action === 'delete'} />;
 }
 
 function SalesTable({ headers, rows, empty }: { headers: string[]; rows: TableRow[]; empty: string }) {

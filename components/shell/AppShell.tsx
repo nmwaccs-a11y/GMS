@@ -14,7 +14,7 @@ import { BranchedNav } from './BranchedNav';
 import { useNavStyle } from './nav-style';
 import { OverdueAlerts } from './OverdueAlerts';
 import { cn } from '@/lib/utils';
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { SlidingMark } from '@/components/ui/SlidingMark';
 import { GlassSwitch } from '@/components/ui/Glass';
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu';
 import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu';
@@ -51,7 +51,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [navStyle, setNavStyle] = useNavStyle();
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsedGroup, setCollapsedGroup] = useState<NavSectionId | null>(null);
-  const reduceMotion = useReducedMotion();
   const searchBox = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
@@ -185,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         id="factory-menu"
         className={cn(
           'fixed inset-y-0 left-0 z-50 h-dvh w-60 shrink-0 flex-col overflow-x-hidden bg-chrome md:sticky md:top-0 md:z-30 md:flex print:hidden',
-          'md:transition-[width] md:duration-300 md:ease-(--ease-in-out-quart) motion-reduce:transition-none',
+          'md:transition-[width] md:duration-200 md:ease-(--ease-out-quint) motion-reduce:transition-none',
           mobileMenu ? 'flex border-r border-line shadow-(--overlay-shadow)' : 'hidden',
           collapsed && 'md:w-[60px]'
         )}
@@ -213,7 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {navStyle === 'branched' && (!collapsed || mobileMenu)
             ? <BranchedNav currentPage={currentPage} onOpenPage={(section, subpage) => openPage(section, subpage)} />
-            : <nav aria-label="Primary navigation" className="space-y-px"><LayoutGroup id="factory-sidebar">
+            : <nav aria-label="Primary navigation" data-marks="" className="space-y-px">
             {navigation.map((group) => {
               const Icon = group.icon;
               const active = route.section === group.id;
@@ -247,16 +246,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className={cn(navRowClass, 'group/nav',
                       active ? 'font-medium text-fg' : 'text-fg-2 hover:bg-surface-3 hover:text-fg')}
                   >
-                    {active && (!expanded || (collapsed && !mobileMenu)) && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
-                      : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }}
-                        className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />)}
+                    {active && (!expanded || (collapsed && !mobileMenu)) && <SlidingMark className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" />}
                     <Icon className={cn('size-[18px] shrink-0 transition-colors', active ? 'text-accent' : 'text-fg-3 group-hover/nav:text-fg-2')} weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
                     <span className={cn('min-w-0 flex-1 truncate', fadeLabel(collapsed))}>{group.label}</span>
                     {expandable && <ChevronDown className={cn('size-3 shrink-0 text-fg-4 transition-transform duration-200 ease-(--ease-out-quint)', !expanded && '-rotate-90', fadeLabel(collapsed))} aria-hidden="true" />}
                   </button>
                   {expandable && (
                     <div id={`menu-${group.id}`} inert={!(expanded && (!collapsed || mobileMenu))} aria-hidden={!(expanded && (!collapsed || mobileMenu)) || undefined}
-                      className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-(--ease-in-out-quart) motion-reduce:transition-none',
+                      className={cn('grid transition-[grid-template-rows,opacity] duration-200 ease-(--ease-out-quint) motion-reduce:transition-none',
                         expanded && (!collapsed || mobileMenu) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
                     <div className="min-h-0 overflow-hidden">
                     <div className="relative ml-[17px] mt-px space-y-px pb-1 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line-strong">
@@ -266,9 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           <button key={child.id} type="button" aria-current={selected ? 'page' : undefined} onClick={() => openPage(group.id, child.id)}
                             className={cn(navRowClass, 'h-7 px-2',
                               selected ? 'font-medium text-fg' : 'text-fg-3 hover:bg-surface-3 hover:text-fg')}>
-                            {selected && (!collapsed || mobileMenu) && (reduceMotion ? <span className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />
-                              : <motion.span layoutId="selected-section" transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }}
-                                className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" aria-hidden="true" />)}
+                            {selected && (!collapsed || mobileMenu) && <SlidingMark className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" />}
                             {selected && <span className="absolute -left-3 top-1/2 h-3.5 w-px -translate-y-1/2 bg-accent" aria-hidden="true" />}
                             <span className="truncate">{child.navLabel ?? child.label}</span>
                           </button>
@@ -281,7 +276,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             })}
-          </LayoutGroup></nav>}
+          </nav>}
         </div>
 
         <div className="space-y-px px-3 pb-3 pt-2">
@@ -319,7 +314,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="min-w-0 flex-1 md:py-2 md:pr-2">
         <div className="erp-backdrop min-h-dvh md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
-        <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-2.5 border-b border-line bg-surface px-3 md:rounded-t-xl sm:px-5">
+        <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-2.5 bg-surface shadow-[inset_0_-1px_0_var(--erp-card-border)] px-3 md:rounded-t-xl sm:px-5">
           <button type="button" ref={menuTrigger} aria-label="Open navigation" aria-expanded={mobileMenu} aria-controls="factory-menu" onClick={() => setMobileMenu(true)} className={cn(iconButtonClass, 'md:hidden')}>
             <Menu className="size-4" aria-hidden="true" />
           </button>

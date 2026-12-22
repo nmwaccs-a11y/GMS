@@ -74,8 +74,7 @@ export function CrewsView() {
             </div>
           </div>
           {canManage && <div className="flex shrink-0 items-center">
-            <IconAction icon={Pencil} label={'Edit ' + crew.name} hint="Edit crew"
-              iconClassName="motion-safe:transition-transform motion-safe:group-hover:-rotate-12" onClick={() => setEditing(crew)} />
+            <IconAction icon={Pencil} label={'Edit ' + crew.name} hint="Edit crew" onClick={() => setEditing(crew)} />
             <IconAction icon={Trash2} label={'Remove ' + crew.name} hint="Remove crew" danger
               onClick={() => setRemoving(crew)} />
           </div>}
