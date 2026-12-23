@@ -32,14 +32,23 @@ export async function requireOwner(request: Request) {
   return { admin, userId: user.id };
 }
 
-/** Resolves the caller from their access token and requires any active staff member. */
+/**
+ * Resolves the caller from their access token and requires any active staff member. It reads their staff row
+ * as themselves, which row-level security allows, so it works without the secret key.
+ */
 export async function requireStaff(request: Request) {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) throw new HttpError(401, 'Sign in again.');
-  const admin = adminClient();
-  const { data: { user } } = await admin.auth.getUser(token);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new HttpError(503, 'The database is not set up yet: add the Supabase address and publishable key in Vercel and redeploy.');
+  const caller = createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: 'Bearer ' + token } },
+  });
+  const { data: { user } } = await caller.auth.getUser(token);
   if (!user) throw new HttpError(401, 'Sign in again.');
-  const { data: staff } = await admin.from('staff').select('role, active').eq('user_id', user.id).maybeSingle();
+  const { data: staff, error } = await caller.from('staff').select('role, active').eq('user_id', user.id).maybeSingle();
+  if (error) throw new HttpError(503, 'Your staff record could not be checked. Try again.');
   if (!staff?.active) throw new HttpError(403, 'Only active staff can use this.');
   return { userId: user.id, role: staff.role as UserRole };
 }
