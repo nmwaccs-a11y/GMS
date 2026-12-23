@@ -80,5 +80,9 @@ export function leaveDialog(dialog: HTMLDialogElement, pressed: HTMLButtonElemen
   layer.showPopover();
   const bodies = picture.querySelectorAll('.erp-dialog-body');
   dialog.querySelectorAll('.erp-dialog-body').forEach((body, index) => { if (bodies[index]) bodies[index].scrollTop = body.scrollTop; });
+  // The strip kept for the scrollbar stays as dark as the page until the picture goes (app/globals.css).
+  const root = document.documentElement;
+  root.toggleAttribute('data-dialog-leaving', Boolean(button));
+  if (button) setTimeout(() => { if (layer.isConnected) root.removeAttribute('data-dialog-leaving'); }, HOLD);
   setTimeout(() => layer.remove(), (button ? HOLD : 0) + LEAVE);
 }
