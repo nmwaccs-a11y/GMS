@@ -4,6 +4,7 @@ import { EditRegisterButton } from './EditRegisterButton';
 
 import { ProductCategoriesView } from './ProductCategoriesView';
 import { BomWorkspace } from './BomWorkspace';
+import { ItemAssistant } from './ItemAssistant';
 import { ItemCreationForm } from './ItemCreationForm';
 import { ITEM_KINDS, UNIT_LABELS, itemFields, itemKind } from '@/lib/item-master';
 import { itemCategory, productCategories } from '@/lib/product-categories';
@@ -13,6 +14,7 @@ import {
   ArrowLeft,
   Layers,
   Plus,
+  Sparkles,
 } from '@/components/ui/icons';
 import { inventoryValue } from '@/lib/inventory-cost';
 import { useErp } from '@/lib/erp-store';
@@ -50,6 +52,7 @@ export function CatalogView() {
   const selectedItemId = route.selectedId;
   const [detailTab, setDetailTab] = useState<'overview' | 'movements' | 'where_used'>('overview');
   const [createOpen, setCreateOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const itemsById = useMemo(
     () => Object.fromEntries(data.items.map((i) => [i.id, i])),
@@ -329,6 +332,10 @@ export function CatalogView() {
               <Layers className="size-4" aria-hidden="true" />
               <span>Product recipes</span>
             </SecondaryButton>
+            {perms.canApproveProduction && <SecondaryButton type="button" onClick={() => setAssistantOpen(true)}>
+              <Sparkles className="size-4" aria-hidden="true" />
+              <span>Add with AI</span>
+            </SecondaryButton>}
             <PrimaryButton
               type="button"
               onClick={() => setCreateOpen(true)}
@@ -456,6 +463,10 @@ export function CatalogView() {
         )}
       </Card>
 
+      {assistantOpen && <ItemAssistant onClose={() => setAssistantOpen(false)} onSaved={product => {
+        setAssistantOpen(false);
+        navigate('master_data', 'boms', { selectedId: product.id });
+      }} />}
       {createOpen && <ItemCreationForm onClose={() => setCreateOpen(false)} onCreated={item => {
         setCreateOpen(false);
         setDetailTab('overview');

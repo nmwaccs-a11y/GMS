@@ -31,6 +31,7 @@ import { monthRange, type DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
 import { bomLineIssue, bomReleaseIssue, canBuildItem } from './manufacturing-boms';
 import { cancelDamageClaim, claimHeldReturns, inspectDamageClaim, receiveDamageClaim, returnDamageClaim, settleDamageClaim, type DamageClaimInput, type InspectionInput, type SettlementInput as DamageSettlementInput } from './damage-claims';
+import { applyItemPlan, type ItemPlan } from './item-plan';
 import { cancelParchi, createParchi, reverseParchiSettlement, settleParchi, type ParchiInput, type SettlementInput } from './parchi';
 import { TEXT_KEYS, changePartyOpening, cleanPartyInput, duplicatePartyError, nextPartyCode, postPartyOpening, type OpeningInput, type PartyInput, type PartyKind } from './party-master';
 import { productCategories, saveProductCategory as saveCategoryRecord, type ProductCategoryInput } from './product-categories';
@@ -137,6 +138,8 @@ interface ErpContextValue {
 
   // Actions
   createItem: (input: NewItemInput, opening?: { quantity: number; rate: number; date: string }) => CatalogItem | { error: string };
+  /** Owner or production supervisor: saves a checked AI draft as items, a category if needed, and draft recipes. */
+  saveItemPlan: (plan: ItemPlan) => { product: CatalogItem; recipeId?: string } | { error: string };
   saveProductCategory: (input: ProductCategoryInput, categoryId?: string) => ProductCategory | { error: string };
   /** Owner or accounts officer: adds a price list, or saves `listId` again. */
   savePriceList: (input: PriceListInput, listId?: string) => PriceList | { error: string };
@@ -769,6 +772,19 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const saveItemPlan: ErpContextValue['saveItemPlan'] = (plan) => {
+    try {
+      if (!getRolePermissions(role).canApproveProduction) throw new Error('Only the owner or a production supervisor can add products with AI.');
+      const result = applyItemPlan(currentData.current, plan, factoryDate(), () => crypto.randomUUID());
+      setData(result.data);
+      showToast(result.created.length + (result.created.length === 1 ? ' item' : ' items') + ' added',
+        result.product.name + ' · ' + result.recipes.length + (result.recipes.length === 1 ? ' draft recipe' : ' draft recipes'));
+      return { product: result.product, recipeId: result.recipes.at(-1)?.id };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not save these items.' };
+    }
+  };
+
   const createBomDraft = (outputId: string, level: BomRevision['level'], source?: BomRevision): BomRevision | { error: string } => {
     const output = data.items.find(item => item.id === outputId);
     if (!getRolePermissions(role).canApproveProduction) return { error: 'A production approver must manage recipes.' };
@@ -1321,6 +1337,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         hasClearedLedgerBackup,
         saveFactoryDetails: (factoryDetails) => setData((previous) => ({ ...previous, factoryDetails })),
         createItem,
+        saveItemPlan,
         saveProductCategory,
         savePriceList,
         deletePriceList,

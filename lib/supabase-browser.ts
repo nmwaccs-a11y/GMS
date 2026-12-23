@@ -20,10 +20,10 @@ export function supabase() {
 
 /** Calls one of the ERP's server routes with the signed-in user's access token. */
 export async function callStaffApi<T = unknown>(path: string, init: { method: string; body?: unknown }) {
-  const { data } = await supabase().auth.getSession();
+  const session = supabaseConfigured ? (await supabase().auth.getSession()).data.session : null;
   const response = await fetch(path, {
     method: init.method,
-    headers: { 'Content-Type': 'application/json', ...(data.session ? { Authorization: 'Bearer ' + data.session.access_token } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const payload = await response.json().catch(() => ({})) as T & { error?: string };

@@ -63,6 +63,7 @@ import {
   SignOut as PSignOut,
   CircleNotch as PCircleNotch,
   SlidersHorizontal as PSlidersHorizontal,
+  Sparkle,
   SquaresFour,
   Stack,
   StackSimple,
@@ -169,6 +170,7 @@ export const PanelLeftClose = concept(SidebarSimple, 'PanelLeftClose');
 export const PanelLeftOpen = concept(SidebarSimple, 'PanelLeftOpen');
 export const MenuTree = concept(TreeStructure, 'MenuTree');
 export const Pencil = concept(PencilSimple, 'Pencil');
+export const Sparkles = concept(Sparkle, 'Sparkles');
 
 // Utility glyphs
 export const Loader = glyph(PCircleNotch, 'Loader');
