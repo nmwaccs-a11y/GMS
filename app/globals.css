@@ -142,16 +142,21 @@
   --field-shadow: none;
 }
 
+/* The scrollbar's space is always kept, so the page never moves or changes width when a dialog hides the bar. */
 :root {
   scrollbar-gutter: stable;
+  background-color: var(--erp-workspace);
+  transition: background-color 140ms ease-out;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-:root:has(dialog:modal) {
-  overflow: hidden;
-  scrollbar-gutter: auto;
-}
+:root:has(dialog:modal) { overflow: hidden; }
+
+/* A dialog's backdrop cannot reach that space, which shows the root's own colour: it takes the backdrop's shade with it. */
+:root:is(:has(dialog:modal), [data-dialog-leaving]) { background-color: color-mix(in srgb, rgb(10 10 14) 32%, var(--erp-workspace)); }
+.dark:root:is(:has(dialog:modal), [data-dialog-leaving]) { background-color: color-mix(in srgb, black 55%, var(--erp-workspace)); }
+:root:has([role="alertdialog"]:not([data-ending-style])) { background-color: color-mix(in srgb, black 30%, var(--erp-workspace)); }
 
 .erp-dialog-body {
   overscroll-behavior-y: contain;
