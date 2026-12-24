@@ -60,7 +60,7 @@ function DialogFooter({ form, error, onClose, saveLabel, extra }: { form: string
 
 /** Urdu the user typed, shown read-only under the English. */
 function UrduText({ text, className }: { text?: string; className?: string }) {
-  return text ? <span dir="rtl" lang="ur" className={cn('block font-[GMS_Urdu,serif] text-[13px] leading-7 text-fg-3', className)}>{text}</span> : null;
+  return text ? <span dir="rtl" lang="ur" className={cn('urdu-text block text-fg-3', className)}>{text}</span> : null;
 }
 
 
@@ -554,7 +554,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
               <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-danger-soft text-xs font-semibold tabular-nums text-danger">{index + 1}</span>
               <div className="min-w-0 flex-1 text-[13px]">
                 {term.text && <p className="text-fg">{term.text}</p>}
-                <UrduText text={term.textUr} className="text-[14px] leading-8 text-fg-2" />
+                <UrduText text={term.textUr} className="text-fg-2" />
                 {!urdu && <p className="mt-0.5 text-xs text-warning">No Urdu yet, so the Urdu PDF prints it in English.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">

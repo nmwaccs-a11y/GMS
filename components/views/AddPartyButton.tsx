@@ -12,6 +12,7 @@ import { factoryDate } from '@/lib/procurement';
 import { formatPKR } from '@/lib/erp-engine';
 import type { CustomerType, Dealer, Supplier } from '@/lib/erp-types';
 import { CUSTOMER_TYPES, PROVINCES, nextPartyCode, openingSettled, partyFieldError, partyOpening, type PartyKind } from '@/lib/party-master';
+import { cn } from '@/lib/utils';
 
 type Party = Dealer | Supplier;
 
@@ -129,8 +130,7 @@ export function PartyFormDialog({ kind, party, onClose }: { kind: PartyKind; par
             <input name="name" defaultValue={party?.name} className={inputClass} required maxLength={120} autoComplete="organization" />
           </Field>
           {customer && <Field label="Name in Urdu" hint="Read out by the overdue voice reminders. Leave empty to use the English name.">
-            <input name="urduName" defaultValue={party?.urduName} dir="rtl" lang="ur" placeholder="انڈس فینز" className={inputClass}
-              style={{ fontFamily: "'GMS Urdu', var(--font-sans), sans-serif" }} maxLength={120} />
+            <input name="urduName" defaultValue={party?.urduName} dir="rtl" lang="ur" placeholder="انڈس فینز" className={cn(inputClass, 'urdu-input')} maxLength={120} />
           </Field>}
           {customer
             ? <Field label="Customer type"><Select name="customerType" defaultValue={dealer?.customerType ?? 'dealer'}

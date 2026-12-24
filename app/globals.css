@@ -602,8 +602,24 @@ input.erp-dropdown-search:is(:hover, :focus, :focus-visible, [aria-expanded="tru
   font-family: 'GMS Urdu';
   src: url('/fonts/noto-nastaliq-urdu-arabic.woff2') format('woff2');
   font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+  /* The real height of the letters. There is no unicode-range on purpose: with one, the browser places the
+     line by the English font's height and cuts off the tops. English letters still fall back to it. */
+  ascent-override: 218%;
+  descent-override: 60%;
+  line-gap-override: 0%;
 }
+
+/*
+ * Nastaliq is tall: words slope down from up to 2.17em above the line to 0.6em below it. A box that clips
+ * its text, as every input does, needs a line 3.05em high to show all of it. Text that is not clipped
+ * only has to stay clear of the lines around it.
+ */
+.urdu-text, .urdu-input { font-family: 'GMS Urdu', var(--font-sans), sans-serif; }
+.urdu-text { font-size: 14px; line-height: 2.6; }
+.urdu-input { font-size: 16px; line-height: 3.05; padding-block: 0; }
+/* The indent leaves room for a first letter such as kaf, whose stroke leans out past the start of the line. */
+input.urdu-input { height: calc(3.05em + 2px); text-indent: 0.6em; padding-inline-start: 2px; }
+textarea.urdu-input { line-height: 2.6; padding-block: 0.3em; min-height: calc(5.8em + 2px); field-sizing: content; }
 
 /* The glass calendar button takes the place of the browser's own (DateField). */
 .erp-date input::-webkit-calendar-picker-indicator { display: none; }

@@ -10,7 +10,7 @@ import { callStaffApi } from '@/lib/supabase-browser';
 import { URDU_LIMITS, urduBatches, urduKey, type UrduPair } from '@/lib/urdu';
 import { cn } from '@/lib/utils';
 
-export const urduClass = cn(inputClass, 'font-[GMS_Urdu,serif] text-[15px] leading-8');
+const urduClass = cn(inputClass, 'urdu-input');
 type Known = Map<string, UrduPair>;
 
 const words = (text: string) => urduKey(text).split(/[^a-z0-9]+/).filter(Boolean);
@@ -63,7 +63,7 @@ export function UrduField({ label, english, value, onChange, max, rows, classNam
         {busy ? 'Writing…' : 'Write in Urdu'}
       </button>
     </div>
-    {rows ? <textarea {...box} rows={rows} className={cn(urduClass, 'min-h-[84px] py-1.5 leading-9')} onChange={event => onChange(event.target.value)} />
+    {rows ? <textarea {...box} rows={rows} className={urduClass} onChange={event => onChange(event.target.value)} />
       : <input {...box} className={urduClass} onChange={event => onChange(event.target.value)} />}
     {error ? <p role="alert" className="text-xs text-danger">{error}</p>
       : <p className="text-xs text-fg-3">Optional. Write in Urdu fills it from the English; check it before you save. Left empty, the Urdu PDF prints the English.</p>}
@@ -147,7 +147,7 @@ export function UrduFillDialog({ list, commit, onClose }: {
             onChange: (event: { target: { value: string } }) => { setError(''); setUrdu(previous => ({ ...previous, [gap.en]: event.target.value })); } } as const;
           return <li key={gap.en} className="grid gap-2 px-3 py-2.5 sm:grid-cols-2 sm:gap-4">
             <div className="min-w-0 self-center text-[13px]"><p className="break-words text-fg">{gap.en}</p><p className="text-xs text-fg-3">{gap.kind}</p></div>
-            {gap.kind === 'Term' ? <textarea {...box} rows={2} className={cn(urduClass, 'min-h-[84px] py-1.5 leading-9')} /> : <input {...box} className={urduClass} />}
+            {gap.kind === 'Term' ? <textarea {...box} rows={2} className={urduClass} /> : <input {...box} className={urduClass} />}
           </li>;
         })}
       </ul>

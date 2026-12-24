@@ -19,7 +19,6 @@ const VOICE_KEY = 'gms-overdue-voice';
 /** How long a card stays when it is not being read aloud, and the pause after the voice finishes. */
 const SHOW_MS = 6500;
 const AFTER_VOICE_MS = 1400;
-const URDU_FONT = { fontFamily: "'GMS Urdu', var(--font-sans), sans-serif" };
 
 function urduVoice() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
@@ -254,7 +253,7 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
           <p className="mt-0.5 text-[13px] text-fg-2"><span className="font-semibold tabular-nums text-danger">{formatPKR(step.amount)}</span> overdue
             · {step.days} {step.days === 1 ? 'day' : 'days'}{step.invoices > 1 ? ` · ${step.invoices} invoices` : ''}</p>
         </>}
-        <p dir="rtl" lang="ur" className="mt-2 rounded-lg bg-surface-2 px-3 py-1.5 text-[14px] leading-8 text-fg-2" style={URDU_FONT}>{step.speech}</p>
+        <p dir="rtl" lang="ur" className="urdu-text mt-2 rounded-lg bg-surface-2 px-3 py-1.5 text-fg-2">{step.speech}</p>
         {waitingForSound && <button type="button" onClick={() => setCanSpeak(true)}
           className="mt-2 flex w-full items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-left text-xs text-fg-2 transition-colors hover:bg-surface-2">
           <Volume2 className="size-4 shrink-0 text-accent-ink" aria-hidden="true" />
