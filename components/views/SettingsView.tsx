@@ -24,7 +24,7 @@ import { factoryDate, shiftDate } from '@/lib/procurement';
 
 export function SettingsView() {
   const { data, route, role, setRole, saveFactoryDetails, closeAccountingThrough,
-    clearLedger, restoreClearedLedger, hasClearedLedgerBackup, sharedLedger, importBrowserLedger, browserLedgerAvailable } = useErp();
+    sharedLedger, importBrowserLedger, browserLedgerAvailable } = useErp();
   const [importOpen, setImportOpen] = useState(false);
   const auth = useAuth();
   const details = data.factoryDetails ?? DEFAULT_FACTORY_DETAILS;
@@ -34,7 +34,6 @@ export function SettingsView() {
   const [copperTol, setCopperTol] = useState(details.copperTolerance);
   const [closeError, setCloseError] = useState('');
   const [saved, showSaved] = useSaved();
-  const [clearOpen, setClearOpen] = useState(false);
   const [ledgerError, setLedgerError] = useState('');
 
   if (route.subpage === 'users_roles') {
@@ -210,12 +209,6 @@ export function SettingsView() {
 
   }
 
-  function showDefaults() {
-    setPlantName(DEFAULT_FACTORY_DETAILS.name);
-    setPlantAddress(DEFAULT_FACTORY_DETAILS.address);
-    setCopperTol(DEFAULT_FACTORY_DETAILS.copperTolerance);
-  }
-
   return (
     <div className="space-y-5">
       <PageHeader
@@ -223,16 +216,11 @@ export function SettingsView() {
         subtitle="Review factory details and Thursday payroll settings."
       />
 
-      {role === 'owner_admin' && <Card className="p-4 space-y-2">
+      {role === 'owner_admin' && sharedLedger && browserLedgerAvailable && <Card className="p-4 space-y-2">
         <h2 className="font-semibold">Ledger data</h2>
-        {hasClearedLedgerBackup
-          ? <SecondaryButton type="button" onClick={() => setLedgerError(restoreClearedLedger() ?? '')}>Restore previous ledger</SecondaryButton>
-          : <SecondaryButton type="button" onClick={() => { setLedgerError(''); setClearOpen(true); }}>Start with an empty ledger</SecondaryButton>}
-        {sharedLedger && browserLedgerAvailable && <div className="border-t border-line pt-3">
-          <p className="mb-2 text-[13px] text-fg-3">This browser still has records saved before sign-in was set up. Copy them into the shared ledger to keep them.</p>
-          <SecondaryButton type="button" onClick={() => { setLedgerError(''); setImportOpen(true); }}>Import records from this browser</SecondaryButton>
-        </div>}
-        {!clearOpen && !importOpen && ledgerError && <p role="alert">{ledgerError}</p>}
+        <p className="text-[13px] text-fg-3">This browser still has records saved before sign-in was set up. Copy them into the shared ledger to keep them.</p>
+        <SecondaryButton type="button" onClick={() => { setLedgerError(''); setImportOpen(true); }}>Import records from this browser</SecondaryButton>
+        {!importOpen && ledgerError && <p role="alert">{ledgerError}</p>}
       </Card>}
       <ConfirmLedger open={importOpen} onOpenChange={setImportOpen} title="Import this browser's records?" cancel="Cancel" error={ledgerError}
         description="The shared ledger is replaced by the records saved in this browser. Everyone on the team will see them, and every change is kept in the change history."
@@ -307,13 +295,6 @@ export function SettingsView() {
           }}>Save factory details</PrimaryButton>
         </div>
       </Card>
-      <ConfirmLedger open={clearOpen} onOpenChange={setClearOpen} title="Start with an empty ledger?" cancel="Cancel" error={ledgerError}
-        description="Clear transactions, items, recipes, parties, and personnel from the active ledger. Keep a restorable copy in this browser."
-        slide="Slide to clear the ledger" onConfirm={() => {
-          const error = clearLedger();
-          if (error) { setLedgerError(error); throw new Error(error); }
-          showDefaults();
-        }} />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import {
   getRolePermissions,
   formatPKR,
 } from './erp-engine';
-import { createBlankLedger, createInitialSeedData, type ErpSeedData } from './erp-seed';
+import { createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { applyPurchaseAction, checkDate, documentNumber, factoryDate, type PurchaseAction } from './procurement';
 import { applyAccountSetup, applyCashbookEntry, canManageFinance, type AccountSetup, type CashbookInput } from './finance-registers';
 import { applyStockAdjustment, type StockAdjustment } from './stock-adjustments';
@@ -113,9 +113,6 @@ interface ErpContextValue {
   cancelDamage: (input: { claimId: string; reason: string }) => { ok: true } | { error: string };
   claimHeldReturns: () => { opened: number } | { error: string };
   postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
-  clearLedger: () => string | undefined;
-  restoreClearedLedger: () => string | undefined;
-  hasClearedLedgerBackup: boolean;
   /** 'saved' once every change is in Supabase; always 'saved' in local demo mode. */
   syncStatus: SyncStatus;
   /** Whether other users' saves arrive here the moment they happen (shared ledger only). */
@@ -180,10 +177,7 @@ interface ErpContextValue {
 const ErpContext = createContext<ErpContextValue | null>(null);
 
 const STORAGE_KEY = 'gms_fans_erp_state_v1';
-/** With Supabase, an archived (cleared) ledger is kept on the owner's browser only. */
-const BACKUP_KEY = 'gms_fans_erp_backup_v1';
-type LedgerSnapshot = { data: ErpSeedData; backup?: ErpSeedData };
-
+type LedgerSnapshot = { data: ErpSeedData };
 
 export function ErpProvider({ children }: { children: React.ReactNode }) {
   const [data, renderData] = useState<ErpSeedData>(() => createInitialSeedData());
@@ -191,24 +185,16 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const storedSnapshot = React.useRef<string | null>(null);
   const hydratedRef = React.useRef(false);
   const holdsWriterLock = React.useRef(false);
-  const [hasClearedLedgerBackup, setHasClearedLedgerBackup] = useState(false);
   const auth = useAuth();
   const live = useRef<LiveLedger | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(auth.enabled ? 'loading' : 'saved');
   const [liveStatus, setLiveStatus] = useState<LiveStatus>('connecting');
   const [ledgerReady, setLedgerReady] = useState(!auth.enabled);
-  const setData = useCallback((update: React.SetStateAction<ErpSeedData>, archive?: 'save' | 'restore') => {
+  const setData = useCallback((update: React.SetStateAction<ErpSeedData>) => {
     if (live.current) {
       if (!live.current.ready) throw new Error('The ledger is still loading. Try again once it opens.');
       const next = typeof update === 'function' ? update(currentData.current) : update;
       if (next === currentData.current) return;
-      if (archive) {
-        const backup = archive === 'save' ? currentData.current : undefined;
-        const serialized = JSON.stringify({ backup });
-        if (backup) window.localStorage.setItem(BACKUP_KEY, serialized); else window.localStorage.removeItem(BACKUP_KEY);
-        storedSnapshot.current = serialized;
-        setHasClearedLedgerBackup(Boolean(backup));
-      }
       live.current.commit(next);
       currentData.current = next;
       renderData(next);
@@ -228,13 +214,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
     const next = typeof update === 'function' ? update(currentData.current) : update;
     if (next === currentData.current) return;
-    const previousBackup = latest ? (JSON.parse(latest) as LedgerSnapshot).backup : undefined;
-    const backup = archive === 'save' ? currentData.current : archive === 'restore' ? undefined : previousBackup;
-    const serialized = JSON.stringify({ data: next, backup });
+    const serialized = JSON.stringify({ data: next } satisfies LedgerSnapshot);
     // Persist the document, journal, stock and parties together before reporting success.
     window.localStorage.setItem(STORAGE_KEY, serialized);
     storedSnapshot.current = serialized;
-    setHasClearedLedgerBackup(Boolean(backup));
     currentData.current = next;
     renderData(next);
   }, []);
@@ -283,10 +266,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       remote: change => setToast({ id: `remote-${Date.now()}`, ...remoteChangeNotice(change), tone: 'info' }),
     });
     live.current = ledger;
-    try {
-      storedSnapshot.current = window.localStorage.getItem(BACKUP_KEY);
-      queueMicrotask(() => setHasClearedLedgerBackup(Boolean(storedSnapshot.current)));
-    } catch { /* Optional browser-only extras. */ }
     void ledger.start();
     function warnUnsaved(event: BeforeUnloadEvent) {
       if (ledger.pending) event.preventDefault();
@@ -306,7 +285,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       const parsed = JSON.parse(saved) as LedgerSnapshot;
       if (!Array.isArray(parsed.data?.items)) throw new Error('The saved ledger could not be opened.');
       storedSnapshot.current = saved;
-      setHasClearedLedgerBackup(Boolean(parsed.backup));
       currentData.current = parsed.data;
       renderData(parsed.data);
     }
@@ -540,18 +518,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  function clearLedger() {
-    if (role !== 'owner_admin') return 'Only the owner can clear the ledger.';
-    try {
-      const saved = storedSnapshot.current;
-      if (saved && (JSON.parse(saved) as LedgerSnapshot).backup) return 'A previous ledger is already archived on this browser.';
-      setData(createBlankLedger(), 'save');
-      showToast('Active ledger cleared', 'The previous ledger can be restored in Factory Setup.');
-    } catch (error) {
-      return error instanceof Error ? error.message : 'The ledger could not be cleared.';
-    }
-  }
-
   const [browserLedgerAvailable, setBrowserLedgerAvailable] = useState(() => {
     if (typeof window === 'undefined') return false;
     try { return Boolean(window.localStorage.getItem(STORAGE_KEY)); } catch { return false; }
@@ -569,22 +535,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       showToast('Browser records imported', 'Everyone on the team now sees them.');
     } catch (error) {
       return error instanceof Error ? error.message : 'The browser records could not be imported.';
-    }
-  }
-
-  function restoreClearedLedger() {
-    if (role !== 'owner_admin') return 'Only the owner can restore the ledger.';
-    try {
-      const saved = storedSnapshot.current;
-      const backup = saved ? (JSON.parse(saved) as LedgerSnapshot).backup : undefined;
-      if (!backup) return 'There is no archived ledger to restore.';
-      if (JSON.stringify(currentData.current) !== JSON.stringify(createBlankLedger())) {
-        return 'The active ledger has changed. Preserve those changes before restoring an older ledger.';
-      }
-      setData(backup, 'restore');
-      showToast('Previous ledger restored');
-    } catch (error) {
-      return error instanceof Error ? error.message : 'The archived ledger could not be restored.';
     }
   }
 
@@ -1238,9 +1188,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         cancelDamage,
         claimHeldReturns: claimHeldReturnsAction,
         postOpeningBalance,
-        clearLedger,
-        restoreClearedLedger,
-        hasClearedLedgerBackup,
         saveFactoryDetails: (factoryDetails) => setData((previous) => ({ ...previous, factoryDetails })),
         createItem,
         saveItemPlan,
