@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Spinner } from '@/components/ui/Loading';
-import { ArrowLeft, ChevronDown, ChevronUp, Copy, Download, FileText, Pencil, Plus, Printer, Trash2 } from '@/components/ui/icons';
+import { ArrowLeft, ChevronDown, ChevronUp, Copy, Download, FileText, Pencil, Plus, Printer, Sparkles, Trash2 } from '@/components/ui/icons';
 import { Card, EmptyState, Modal, PageHeader, PageTabs, inputClass } from '@/components/ui/Primitives';
 import { useGlassConfirm } from '@/components/ui/GlassConfirm';
 import { GlassActionButton, GlassTabs } from '@/components/liquid-glass';
 import { PrimaryButton, SecondaryButton, iconButtonClass, dangerIconButtonClass } from '@/components/ui/Glass';
 import { DateField } from '@/components/ui/DateField';
+import { UrduField, UrduFillDialog } from './UrduFill';
 import { Select } from '@/components/ui/Select';
 import { useErp } from '@/lib/erp-store';
 import { factoryDate } from '@/lib/procurement';
@@ -62,15 +63,8 @@ function UrduText({ text, className }: { text?: string; className?: string }) {
   return text ? <span dir="rtl" lang="ur" className={cn('block font-[GMS_Urdu,serif] text-[13px] leading-7 text-fg-3', className)}>{text}</span> : null;
 }
 
-const urduClass = cn(inputClass, 'font-[GMS_Urdu,serif] text-[15px] leading-8');
 
 /** An optional Urdu box: typed or pasted by the user. Left empty, the Urdu PDF prints the English. */
-function UrduField({ label, value, onChange, max, rows, className }: { label: string; value: string; onChange: (value: string) => void; max: number; rows?: number; className?: string }) {
-  return <Field label={label} hint="Optional. Type or paste the Urdu. Left empty, the Urdu PDF prints the English." className={className}>
-    {rows ? <textarea aria-label={label} dir="rtl" lang="ur" rows={rows} maxLength={max} className={cn(urduClass, 'min-h-[84px] py-1.5 leading-9')} value={value} onChange={event => onChange(event.target.value)} />
-      : <input aria-label={label} dir="rtl" lang="ur" maxLength={max} className={urduClass} value={value} onChange={event => onChange(event.target.value)} />}
-  </Field>;
-}
 
 /* ---------- Preview, print and PDF ---------- */
 
@@ -224,7 +218,7 @@ function RowDialog({ section, row, commit, onClose }: { section: PriceListSectio
       <Field label="Price, Rs" hint="Whole rupees. Leave empty if not decided yet.">
         <input className={cn(inputClass, 'tabular-nums')} inputMode="numeric" value={form.price} onChange={event => set({ price: event.target.value.replace(/[^\d]/g, '').slice(0, 7) })} />
       </Field>
-      <UrduField label="Description in Urdu" className="sm:col-span-2" max={PRICE_LIST_LIMITS.description} value={form.descriptionUr} onChange={descriptionUr => set({ descriptionUr })} />
+      <UrduField label="Description in Urdu" english={form.description} className="sm:col-span-2" max={PRICE_LIST_LIMITS.description} value={form.descriptionUr} onChange={descriptionUr => set({ descriptionUr })} />
     </form>
   </Modal>;
 }
@@ -252,7 +246,7 @@ function SectionDialog({ section, after, commit, onClose }: { section?: PriceLis
       <Field label="Line under the heading" hint="Voltage and watts, for example AC 220v (30 Watt). Printed as typed in both languages.">
         <input className={inputClass} maxLength={PRICE_LIST_LIMITS.subtitle} value={form.subtitle} onChange={event => setForm({ ...form, subtitle: event.target.value })} />
       </Field>
-      <UrduField label="Heading in Urdu" max={PRICE_LIST_LIMITS.title} value={form.titleUr} onChange={titleUr => setForm({ ...form, titleUr })} />
+      <UrduField label="Heading in Urdu" english={form.title} max={PRICE_LIST_LIMITS.title} value={form.titleUr} onChange={titleUr => setForm({ ...form, titleUr })} />
     </form>
   </Modal>;
 }
@@ -301,7 +295,7 @@ function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: C
       <Field label="Term in English">
         <textarea aria-label="Term in English" autoFocus rows={3} maxLength={PRICE_LIST_LIMITS.term} className={cn(inputClass, 'min-h-[84px] py-2 leading-5')} value={form.text} onChange={event => setForm({ ...form, text: event.target.value })} />
       </Field>
-      <UrduField label="Term in Urdu" rows={3} max={PRICE_LIST_LIMITS.term} value={form.textUr} onChange={textUr => setForm({ ...form, textUr })} />
+      <UrduField label="Term in Urdu" english={form.text} rows={3} max={PRICE_LIST_LIMITS.term} value={form.textUr} onChange={textUr => setForm({ ...form, textUr })} />
     </form>
   </Modal>;
 }
@@ -384,6 +378,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
   const [tab, setTab] = useState<Tab>('overview');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [preview, setPreview] = useState(false);
+  const [filling, setFilling] = useState(false);
   const { ask, dialog: confirmDialog } = useGlassConfirm();
   const [message, setMessage] = useState('');
   const rows = priceListRows(list);
@@ -434,6 +429,11 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
     {message && <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{message}</p>}
     <PageTabs label="Price list views" tabs={tabs} active={tab} onChange={id => setTab(id as Tab)} />
 
+    {missingUrdu(list) > 0 && tab !== 'details' && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-fg-2">
+      <span className="mr-auto min-w-0">{missingUrdu(list)} {missingUrdu(list) === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu yet, so the Urdu PDF prints {missingUrdu(list) === 1 ? 'it' : 'them'} in English.</span>
+      {canEdit && <SecondaryButton type="button" onClick={() => setFilling(true)}><Sparkles className="size-4" aria-hidden="true" /> Fill Urdu with AI</SecondaryButton>}
+    </div>}
+
     {tab === 'overview' && <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Products" value={String(rows)} detail={`in ${list.sections.length} ${list.sections.length === 1 ? 'section' : 'sections'}`} />
@@ -441,9 +441,6 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
         <Stat label="Price range" value={range ? rupees(range.low) : '—'} detail={range ? 'up to ' + rupees(range.high) : 'No prices yet'} />
         <Stat label="Terms" value={String(list.terms.length)} detail={termsWithoutUrdu(list) ? termsWithoutUrdu(list) + ' without Urdu' : 'All have Urdu'} />
       </div>
-      {missingUrdu(list) > 0 && <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-fg-2">
-        {missingUrdu(list)} {missingUrdu(list) === 1 ? 'heading, product or term has' : 'headings, products or terms have'} no Urdu typed yet, so the Urdu PDF prints {missingUrdu(list) === 1 ? 'it' : 'them'} in English.{canEdit && ' Use Edit on the Products and Terms tabs to add the Urdu.'}
-      </p>}
       {missing > 0 && canEdit && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
         <span className="mr-auto">{missing} {missing === 1 ? 'product has' : 'products have'} no price yet. Use Update prices on each section to fill them in.</span>
         <SecondaryButton type="button" onClick={() => setTab('products')}>Go to products</SecondaryButton>
@@ -558,7 +555,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
               <div className="min-w-0 flex-1 text-[13px]">
                 {term.text && <p className="text-fg">{term.text}</p>}
                 <UrduText text={term.textUr} className="text-[14px] leading-8 text-fg-2" />
-                {!urdu && <p className="mt-0.5 text-xs text-warning">No Urdu yet, so the Urdu PDF prints it in English. Use Edit to add the Urdu.</p>}
+                {!urdu && <p className="mt-0.5 text-xs text-warning">No Urdu yet, so the Urdu PDF prints it in English.</p>}
               </div>
               {canEdit && <div className="flex shrink-0 gap-0.5">
                 <button type="button" className={iconButtonClass} aria-label={'Edit term ' + (index + 1)} title="Edit" onClick={() => setDialog({ kind: 'term', term })}><Pencil className="size-4" aria-hidden="true" /></button>
@@ -598,6 +595,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
     {dialog?.kind === 'prices' && <PricesDialog section={dialog.section} commit={commit} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'term' && <TermDialog term={dialog.term} commit={commit} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'details' && <DetailsDialog list={list} commit={commit} onClose={() => setDialog(null)} />}
+    {filling && <UrduFillDialog list={list} commit={commit} onClose={() => setFilling(false)} />}
     {confirmDialog}
     {preview && <PriceListPreview list={list} onClose={() => setPreview(false)} />}
   </div>;

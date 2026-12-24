@@ -1,5 +1,6 @@
 import type { ErpSeedData } from './erp-seed';
 import type { UserRole } from './erp-types';
+import { urduKey, type UrduPair } from './urdu';
 
 /**
  * Customer price lists: sections of products (heading, voltage line, rows of description, model, size and
@@ -186,6 +187,49 @@ const clean = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim(
 function within(label: string, value: string, max: number) {
   if (value.length > max) throw new Error(label + ' can be at most ' + max + ' characters.');
   return value;
+}
+
+/** Urdu already written for an English text: the standard wording, then every saved list, this list last so it wins. */
+export function knownPriceListUrdu(list: Pick<PriceListInput, 'sections' | 'terms'>, others: Pick<PriceListInput, 'sections' | 'terms'>[] = []) {
+  const known = new Map<string, UrduPair>();
+  const add = (en?: string, ur?: string) => { if (en?.trim() && ur?.trim()) known.set(urduKey(en), { en: en.trim(), ur: ur.trim() }); };
+  Object.entries(TEMPLATE_URDU).forEach(([en, ur]) => add(en, ur));
+  STANDARD_TERMS.forEach(term => add(term.en, term.ur));
+  for (const { sections, terms } of [...others, list]) {
+    for (const section of sections) { add(section.title, section.titleUr); section.rows.forEach(row => add(row.description, row.descriptionUr)); }
+    terms.forEach(term => add(term.text, term.textUr));
+  }
+  return known;
+}
+
+export type UrduGap = { en: string; kind: 'Heading' | 'Product' | 'Term'; max: number };
+
+/** Each different English text in the list that has no Urdu yet, in printing order. */
+export function priceListUrduGaps(list: Pick<PriceListInput, 'sections' | 'terms'>): UrduGap[] {
+  const gaps = new Map<string, UrduGap>();
+  const add = (kind: UrduGap['kind'], max: number, en?: string, ur?: string) => {
+    if (!en?.trim() || ur?.trim()) return;
+    const found = gaps.get(urduKey(en));
+    if (found) found.max = Math.min(found.max, max); else gaps.set(urduKey(en), { en: en.trim(), kind, max });
+  };
+  for (const section of list.sections) {
+    add('Heading', PRICE_LIST_LIMITS.title, section.title, section.titleUr);
+    section.rows.forEach(row => add('Product', PRICE_LIST_LIMITS.description, row.description, row.descriptionUr));
+  }
+  list.terms.forEach(term => add('Term', PRICE_LIST_LIMITS.term, term.text, term.textUr));
+  return [...gaps.values()];
+}
+
+/** Puts the Urdu beside every matching English text that has none. Urdu already in the list is never changed. */
+export function fillPriceListUrdu<T extends Pick<PriceListInput, 'sections' | 'terms'>>(list: T, pairs: UrduPair[]): T {
+  const urdu = new Map(pairs.filter(pair => pair.ur.trim()).map(pair => [urduKey(pair.en), pair.ur.trim()]));
+  const fill = (en: string, ur?: string) => ur?.trim() ? ur : urdu.get(urduKey(en)) ?? ur;
+  return {
+    ...list,
+    sections: list.sections.map(section => ({ ...section, titleUr: fill(section.title, section.titleUr),
+      rows: section.rows.map(row => ({ ...row, descriptionUr: fill(row.description, row.descriptionUr) })) })),
+    terms: list.terms.map(term => ({ ...term, textUr: fill(term.text, term.textUr) })),
+  };
 }
 
 /** Trims and checks a list before it is saved. Throws a message that names the field to fix. */
