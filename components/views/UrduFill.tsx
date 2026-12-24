@@ -7,7 +7,7 @@ import { Loader, Sparkles } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { fillPriceListUrdu, knownPriceListUrdu, priceListUrduGaps, type PriceList, type PriceListInput } from '@/lib/price-lists';
 import { callStaffApi } from '@/lib/supabase-browser';
-import { URDU_LIMITS, urduKey, type UrduPair } from '@/lib/urdu';
+import { URDU_LIMITS, urduBatches, urduKey, type UrduPair } from '@/lib/urdu';
 import { cn } from '@/lib/utils';
 
 export const urduClass = cn(inputClass, 'font-[GMS_Urdu,serif] text-[15px] leading-8');
@@ -91,8 +91,9 @@ export function UrduFillDialog({ list, commit, onClose }: {
     setError('');
     const texts = empty.map(gap => gap.en);
     try {
-      for (let from = 0; from < texts.length && open.current; from += URDU_LIMITS.batch) {
-        const pairs = await writeUrdu(texts.slice(from, from + URDU_LIMITS.batch), known);
+      for (const batch of urduBatches(texts)) {
+        if (!open.current) return;
+        const pairs = await writeUrdu(batch, known);
         // Never over something typed while waiting.
         setUrdu(previous => ({ ...previous, ...Object.fromEntries(pairs.filter(pair => previous[pair.en] === '').map(pair => [pair.en, pair.ur])) }));
       }
