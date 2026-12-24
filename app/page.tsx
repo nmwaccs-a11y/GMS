@@ -46,16 +46,6 @@ function useOtherPages() {
   }, []);
 }
 
-const Walkthrough = lazy(() => import('@/components/views/SitemapWalkthroughModal').then((view) => ({ default: view.SitemapWalkthroughModals })));
-
-/** The guide is fetched when it is first opened, and stays so it can close with its own motion. */
-function LazyWalkthrough() {
-  const { walkthroughOpen } = useErp();
-  const [wanted, setWanted] = useState(false);
-  if (walkthroughOpen && !wanted) setWanted(true);
-  return wanted ? <Suspense><Walkthrough /></Suspense> : null;
-}
-
 function ErpRouter() {
   const { route } = useErp();
   useOtherPages();
@@ -90,7 +80,6 @@ export default function HomePage() {
         <AppShell>
           <ErpRouter />
         </AppShell>
-        <LazyWalkthrough />
       </ErpProvider>
     </AuthGate>
   );

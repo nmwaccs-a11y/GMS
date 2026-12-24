@@ -214,7 +214,6 @@ export function SalesWorkspace() {
       actions={<div className="grid min-h-9 md:min-w-56">
         <div className={cn('col-start-1 row-start-1 flex flex-wrap gap-2 md:justify-end', tab !== 'sales_invoices' && 'opacity-0')}
           inert={tab !== 'sales_invoices'} aria-hidden={tab !== 'sales_invoices'}>
-          <SecondaryButton type="button" onClick={() => setForm({ kind: 'invoice', sample: true })}>Use sample invoice</SecondaryButton>
           <PrimaryButton type="button" onClick={() => setForm({ kind: 'invoice' })}><Plus className="size-4" /> New direct invoice</PrimaryButton>
         </div>
         {tab === 'sales_orders' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">

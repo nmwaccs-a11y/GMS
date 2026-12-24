@@ -21,7 +21,7 @@ import { ReturnNoteLines, type ReturnNoteLine } from './ReturnNoteLines';
 import { Select } from '@/components/ui/Select';
 import { itemCategory, productCategories } from '@/lib/product-categories';
 
-type InvoiceForm = { kind: 'invoice'; order?: SalesOrder; draft?: SalesInvoice; posted?: SalesInvoice; sample?: boolean };
+type InvoiceForm = { kind: 'invoice'; order?: SalesOrder; draft?: SalesInvoice; posted?: SalesInvoice };
 type ReturnForm = { kind: 'return'; invoiceId?: string; edit?: SalesReturn[] };
 type OrderForm = { kind: 'order'; editOrder?: SalesOrder };
 export type SalesFormState = OrderForm | InvoiceForm | ReturnForm;
@@ -112,18 +112,16 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const postedDetails = posted && salesInvoiceDetails(data, posted);
   const canEditDiscount = !!posted && Boolean(invoiceDiscountJournal(data, posted, role));
   const [correctionReason, setCorrectionReason] = useState('');
-  const sample = invoice && form.sample;
   const fans = data.items.filter(item => item.role === 'finished_good' && item.status === 'active');
   const categories = productCategories(data);
   const itemById = new Map(data.items.map(item => [item.id, item]));
   const ordered = order ? salesOrderLines(order) : [];
-  const [dealerId, setDealerId] = useState(savedInvoice?.dealerId ?? order?.dealerId ?? editOrder?.dealerId ?? (sample ? 'dlr-lahore' : ''));
+  const [dealerId, setDealerId] = useState(savedInvoice?.dealerId ?? order?.dealerId ?? editOrder?.dealerId ?? '');
   const [lines, setLines] = useState<SalesOrderLine[]>(() => {
     if (editOrder) return salesOrderLines(editOrder);
     if (savedInvoice) return savedInvoice.lines.map((line, index) => ({ itemId: line.itemId, quantity: line.qty, unitPrice: postedTerms ? postedTerms.unitPrices[index] : line.unitPrice,
       orderId: line.orderId ?? savedInvoice.salesOrderId, externalOrderReference: line.externalOrderReference ?? savedInvoice.externalOrderReference }));
     if (order) return ordered.map(line => ({ ...line, orderId: order.id, quantity: line.quantity - orderInvoiced(data, order, line.itemId) })).filter(line => line.quantity > 0);
-    if (sample) return [{ itemId: 'item-fan-56d', quantity: 80, unitPrice: 7450 }];
     return [];
   });
   const [lineEditor, setLineEditor] = useState<number | null>(null);

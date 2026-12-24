@@ -19,7 +19,7 @@ import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
 import { ReturnNoteLines, type ReturnNoteLine } from './ReturnNoteLines';
 
 export type PurchaseFormState = { type: 'order'; edit?: PurchaseOrder } |
-  { type: 'receive'; orderId?: string; sample?: boolean; edit?: GoodsReceipt } |
+  { type: 'receive'; orderId?: string; edit?: GoodsReceipt } |
   { type: 'invoice'; receipt?: GoodsReceipt; edit?: PurchaseInvoice } |
   { type: 'return'; receipt?: GoodsReceipt; edit?: PurchaseReturn[] };
 
@@ -101,9 +101,8 @@ export function ProcurementForm({ form, onClose, onPreview }: {
   const [orderDate, setOrderDate] = useState(orderEdit?.date ?? today);
   const [orderQty, setOrderQty] = useState(orderEdit ? String(orderEdit.orderedQty) : '');
   const [orderRate, setOrderRate] = useState(orderEdit ? String(orderEdit.unitPrice) : '');
-  const sample = form.type === 'receive' && form.sample;
-  const [gross, setGross] = useState(receiptEdit?.grossWeightKg !== undefined ? String(receiptEdit.grossWeightKg) : sample ? '206.5' : '');
-  const [tare, setTare] = useState(receiptEdit?.tareWeightKg !== undefined ? String(receiptEdit.tareWeightKg) : sample ? '8' : '0');
+  const [gross, setGross] = useState(receiptEdit?.grossWeightKg !== undefined ? String(receiptEdit.grossWeightKg) : '');
+  const [tare, setTare] = useState(receiptEdit?.tareWeightKg !== undefined ? String(receiptEdit.tareWeightKg) : '0');
   const [quantity, setQuantity] = useState(receiptEdit ? String(receiptEdit.receivedQty) : '');
   const [returnReason, setReturnReason] = useState('');
   const [queued, setQueued] = useState<(ReturnNoteLine & { input: PurchaseReturnInput; itemId: string; earliest: string })[]>([]);
@@ -112,7 +111,7 @@ export function ProcurementForm({ form, onClose, onPreview }: {
   const [manualItem, setManualItem] = useState('');
   const [returnRate, setReturnRate] = useState('');
   const [receiptRate, setReceiptRate] = useState(receiptEdit?.unitPrice ?? 0);
-  const [freight, setFreight] = useState(receiptEdit ? String(receiptEdit.landedCost) : sample ? '4962.50' : '');
+  const [freight, setFreight] = useState(receiptEdit ? String(receiptEdit.landedCost) : '');
   const orderOptions = data.purchaseOrders.filter((order) => orderProgress(data, order).remaining > 0);
   const order = linkedOrder ?? orderOptions.find((entry) => entry.id === orderId);
   const receipt = data.goodsReceipts.find((entry) => entry.id === (activeReturn ? activeReturn.receiptId : selectedReceiptId));

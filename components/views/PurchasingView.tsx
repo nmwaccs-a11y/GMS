@@ -59,11 +59,10 @@ function PurchaseTable({ headers, rows, empty, editLabel }: {
 }
 
 export function PurchasingView() {
-  const { data, route, navigate, savePurchase } = useErp();
+  const { data, route, navigate } = useErp();
   const today = factoryDate();
   const [form, setForm] = useState<PurchaseFormState | null>(null);
   const [searchState, setSearchState] = useState({ page: '', value: '' });
-  const [actionError, setActionError] = useState('');
   const [preview, setPreview] = useState<PurchaseDocument | null>(null);
   const [invoiceEntry, setInvoiceEntry] = useState(false);
   const [receiptEntry, setReceiptEntry] = useState(false);
@@ -149,20 +148,6 @@ export function PurchasingView() {
     company={data.factoryDetails ?? DEFAULT_FACTORY_DETAILS} onClose={() => setPreview(null)} />;
 
   if (route.subpage === 'suppliers') return <PartyRegister kind="supplier" />;
-
-  function loadSampleDelivery() {
-    const sampleItem = data.items.find(item => item.sku === 'RM-CU-24G') ?? data.items.find(item => item.sku === 'RM-CU-26G');
-    const supplier = data.suppliers.find(entry => entry.id === 'sup-makkah') ?? data.suppliers[0];
-    if (!sampleItem || !supplier) { setActionError('Create the sample copper item before loading a delivery.'); return; }
-    const existing = orders.find(entry => entry.order.itemId === sampleItem.id && entry.order.supplierId === supplier.id && entry.progress.remaining >= 198.5);
-    if (existing) {
-      setForm({ type: 'receive', orderId: existing.order.id, sample: true });
-      return;
-    }
-    const result = savePurchase({ kind: 'order', date: today, expectedDate: today, supplierId: supplier.id, itemId: sampleItem.id, quantity: 200, rate: 3250 });
-    if ('error' in result) setActionError(result.error);
-    else setForm({ type: 'receive', orderId: result.id, sample: true });
-  }
 
   let content: ReactNode;
   if (tab === 'purchase_orders') {
@@ -280,11 +265,10 @@ export function PurchasingView() {
           {/* Reserve space for the widest action group across tab changes. */}
           <div inert={tab !== 'goods_receipts'} aria-hidden={tab !== 'goods_receipts'}
             className={`col-start-1 row-start-1 flex flex-wrap items-center gap-2.5 md:justify-end ${tab === 'goods_receipts' ? '' : 'opacity-0'}`}>
-            <SecondaryButton type="button" onClick={loadSampleDelivery}>Use sample delivery</SecondaryButton>
             <PrimaryButton type="button" onClick={() => setReceiptEntry(true)}><Plus className="size-4" /> Receive materials</PrimaryButton>
           </div>
           {tab === 'purchase_orders' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
-            <PrimaryButton type="button" onClick={() => { setActionError(''); setForm({ type: 'order' }); }}><Plus className="size-4" /> New order</PrimaryButton>
+            <PrimaryButton type="button" onClick={() => setForm({ type: 'order' })}><Plus className="size-4" /> New order</PrimaryButton>
           </div>}
           {tab === 'debit_notes' && <div className="col-start-1 row-start-1 flex items-start md:justify-end">
             <PrimaryButton type="button" onClick={() => setForm({ type: 'return' })}><Plus className="size-4" /> New purchase return</PrimaryButton>
@@ -303,7 +287,6 @@ export function PurchasingView() {
       </RegisterToolbar>
       {/* Open orders, receipts awaiting an invoice and unpaid invoices stay listed whatever the dates. */}
       <PeriodNote period={period} hidden={outside.count} noun="entry" onShowAll={() => setPeriod(null)} className="-mt-2" />
-      {actionError && <p role="alert" className="text-sm text-[var(--erp-danger)]">{actionError}</p>}
       {content}
       {deliveryEdit && <PurchaseDeliveryEntry key={deliveryEdit.edit.id} {...deliveryEdit} onClose={() => setDeliveryEdit(null)} />}
       {receiptEntry && <PurchaseDeliveryEntry mode="receipt" onClose={() => setReceiptEntry(false)} />}

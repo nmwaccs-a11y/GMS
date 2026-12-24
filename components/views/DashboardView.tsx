@@ -5,7 +5,7 @@ import { collectionSummary, pendingCollections } from '@/lib/collections';
 import { DashboardDatePicker } from './DashboardDatePicker';
 import { SecondaryButton } from '@/components/ui/Glass';
 
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, CircleHelp, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, Boxes, Check, ClipboardCheck, Download, Factory, Fan, Package, TrendingUp, TriangleAlert, Truck, Wallet, type LucideIcon } from '@/components/ui/icons';
 
 import { cn } from '@/lib/utils';
 import { ActivityHeatmap, ProductionChart } from '@/components/views/DashboardCharts';
@@ -59,7 +59,7 @@ function trend(current: number, previous: number): Indicator | undefined {
 }
 
 export function DashboardView() {
-  const { data, liveThekaLines, navigate, role, dashboardRange: range, setDashboardRange, setWalkthroughOpen } = useErp();
+  const { data, liveThekaLines, navigate, role, dashboardRange: range, setDashboardRange } = useErp();
   const permissions = getRolePermissions(role);
   const rangeKey = range.start + '_' + range.end;
   const animateFigures = useMemo(() => !animatedRanges.has(rangeKey), [rangeKey]);
@@ -233,7 +233,6 @@ export function DashboardView() {
     { label: 'Record sub-assembly', detail: 'Motor winding or other sub-assembly batch', icon: Factory, action: () => navigate('production', 'motor_winding') },
     { label: 'Record final assembly', detail: 'Finished product batch', icon: Fan, action: () => navigate('production', 'fan_assembly') },
     { label: 'Open item catalog', detail: 'SKUs, recipes and stock settings', icon: Package, action: () => navigate('master_data', 'items') },
-    { label: 'Try the sample workflow', detail: 'Guided tour, purchase to P&L', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
   ];
 
   return (

@@ -85,8 +85,6 @@ export interface ErpSeedData {
   expenses: ExpenseRecord[];
   payments: PaymentVoucher[];
   journalEntries: JournalEntry[];
-  /** Set while dummy data is loaded: the day it was loaded and every record it created, by list. */
-  demoData?: { loadedOn: string; records: Record<string, string[]> };
 }
 
 export function createBlankLedger(): ErpSeedData {

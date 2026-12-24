@@ -2,12 +2,11 @@
 
 import { useSaved } from '@/components/ui/saved';
 import React, { useState } from 'react';
-import { CheckCircle2, Lock, RotateCcw } from '@/components/ui/icons';
+import { CheckCircle2, Lock } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { useAuth } from '@/lib/auth';
 import { TeamMembers } from './TeamMembers';
 import { ChangeHistoryView } from './ChangeHistoryView';
-import { DummyDataCard } from './DummyDataCard';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import type { UserRole } from '@/lib/erp-types';
 import {
@@ -24,7 +23,7 @@ import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescripti
 import { factoryDate, shiftDate } from '@/lib/procurement';
 
 export function SettingsView() {
-  const { data, route, role, setRole, resetDemoData, saveFactoryDetails, closeAccountingThrough,
+  const { data, route, role, setRole, saveFactoryDetails, closeAccountingThrough,
     clearLedger, restoreClearedLedger, hasClearedLedgerBackup, sharedLedger, importBrowserLedger, browserLedgerAvailable } = useErp();
   const [importOpen, setImportOpen] = useState(false);
   const auth = useAuth();
@@ -35,7 +34,6 @@ export function SettingsView() {
   const [copperTol, setCopperTol] = useState(details.copperTolerance);
   const [closeError, setCloseError] = useState('');
   const [saved, showSaved] = useSaved();
-  const [resetOpen, setResetOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [ledgerError, setLedgerError] = useState('');
 
@@ -222,16 +220,8 @@ export function SettingsView() {
     <div className="space-y-5">
       <PageHeader
         title="Factory setup"
-        subtitle={sharedLedger ? 'Review factory details and Thursday payroll settings.' : 'Review factory details, Thursday payroll settings, and sample data.'}
-        actions={sharedLedger ? undefined :
-          <SecondaryButton type="button" onClick={() => setResetOpen(true)}>
-            <RotateCcw className="w-4 h-4" />
-            <span>Reset demo data</span>
-          </SecondaryButton>
-        }
+        subtitle="Review factory details and Thursday payroll settings."
       />
-
-      {role === 'owner_admin' && <DummyDataCard />}
 
       {role === 'owner_admin' && <Card className="p-4 space-y-2">
         <h2 className="font-semibold">Ledger data</h2>
@@ -324,9 +314,6 @@ export function SettingsView() {
           if (error) { setLedgerError(error); throw new Error(error); }
           showDefaults();
         }} />
-      <ConfirmLedger open={resetOpen} onOpenChange={setResetOpen} title="Reset demo data?" cancel="Keep my changes"
-        description="This restores the original sample data and removes changes saved in this browser."
-        slide="Slide to reset demo data" onConfirm={() => { resetDemoData(); showDefaults(); }} />
     </div>
   );
 }

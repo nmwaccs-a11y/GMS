@@ -10,7 +10,6 @@ import {
   getRolePermissions,
   formatPKR,
 } from './erp-engine';
-import { addDemoData, removeDemoData } from './demo-data';
 import { createBlankLedger, createInitialSeedData, type ErpSeedData } from './erp-seed';
 import { applyPurchaseAction, checkDate, documentNumber, factoryDate, type PurchaseAction } from './procurement';
 import { applyAccountSetup, applyCashbookEntry, canManageFinance, type AccountSetup, type CashbookInput } from './finance-registers';
@@ -55,7 +54,6 @@ import type {
   ProductionStatus,
   SubPageId,
   UserRole,
-  WalkthroughStatus,
 } from './erp-types';
 
 export interface RouteState {
@@ -99,12 +97,8 @@ interface ErpContextValue {
   setDashboardRange: (range: DashboardRange) => void;
   darkMode: boolean;
   toggleDarkMode: () => void;
-  walkthrough: WalkthroughStatus;
-  walkthroughOpen: boolean;
-  setWalkthroughOpen: (v: boolean) => void;
   toast: ToastNotice | null;
   dismissToast: () => void;
-  resetDemoData: () => void;
   createParty: (kind: PartyKind, input: PartyInput & { opening?: { amount: number; date: string } }) => { code: string } | { error: string };
   /** Saves an edited customer or supplier. The code never changes; `opening` adds, corrects or (with 0) removes the opening balance. */
   updateParty: (kind: PartyKind, id: string, input: PartyInput & { opening?: { amount: number; date: string } }) => { code: string } | { error: string };
@@ -119,9 +113,6 @@ interface ErpContextValue {
   cancelDamage: (input: { claimId: string; reason: string }) => { ok: true } | { error: string };
   claimHeldReturns: () => { opened: number } | { error: string };
   postOpeningBalance: (input: OpeningInput) => { reference: string } | { error: string };
-  /** Fills an empty ledger with dummy data, and takes it out again. */
-  loadDemoData: () => string | undefined;
-  deleteDemoData: () => string | undefined;
   clearLedger: () => string | undefined;
   restoreClearedLedger: () => string | undefined;
   hasClearedLedgerBackup: boolean;
@@ -184,16 +175,14 @@ interface ErpContextValue {
   recordSupplierPayment: (input: Parameters<typeof postSupplierPayment>[1]) => { reference: string } | { error: string };
   closeAccountingThrough: (date: string, reason: string) => string | undefined;
   saveFinanceEntry: (input: AccountSetup | CashbookInput) => { error: string } | undefined;
-  markPnlReviewed: () => void;
 }
 
 const ErpContext = createContext<ErpContextValue | null>(null);
 
 const STORAGE_KEY = 'gms_fans_erp_state_v1';
-const WALKTHROUGH_KEY = 'gms_fans_erp_walkthrough';
 /** With Supabase, an archived (cleared) ledger is kept on the owner's browser only. */
 const BACKUP_KEY = 'gms_fans_erp_backup_v1';
-type LedgerSnapshot = { data: ErpSeedData; backup?: ErpSeedData; walkthrough?: WalkthroughStatus };
+type LedgerSnapshot = { data: ErpSeedData; backup?: ErpSeedData };
 
 
 export function ErpProvider({ children }: { children: React.ReactNode }) {
@@ -275,18 +264,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const setRole = useCallback((next: UserRole) => { if (!auth.enabled) setDemoRole(next); }, [auth.enabled]);
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>(() => monthRange(factoryDate().slice(0, 7)));
   const [darkMode, setDarkMode] = useState(false);
-  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
-  const [walkthrough, setWalkthrough] = useState<WalkthroughStatus>({
-    itemCreated: false,
-    bomLinked: false,
-    wireReceived: false,
-    windingPosted: false,
-    assemblyPosted: false,
-    thekaReviewed: false,
-    dealerInvoiced: false,
-    pnlReviewed: false,
-  });
 
   // Signed in through Supabase: the ledger lives in the database and is shared by the whole team.
   useEffect(() => {
@@ -308,8 +286,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     try {
       storedSnapshot.current = window.localStorage.getItem(BACKUP_KEY);
       queueMicrotask(() => setHasClearedLedgerBackup(Boolean(storedSnapshot.current)));
-      const savedWalkthrough = window.localStorage.getItem(WALKTHROUGH_KEY);
-      if (savedWalkthrough) queueMicrotask(() => setWalkthrough(JSON.parse(savedWalkthrough)));
     } catch { /* Optional browser-only extras. */ }
     void ledger.start();
     function warnUnsaved(event: BeforeUnloadEvent) {
@@ -333,7 +309,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       setHasClearedLedgerBackup(Boolean(parsed.backup));
       currentData.current = parsed.data;
       renderData(parsed.data);
-      if (parsed.walkthrough && !window.localStorage.getItem(WALKTHROUGH_KEY)) setWalkthrough(parsed.walkthrough);
     }
     function refresh(event: StorageEvent) {
       if (event.key !== STORAGE_KEY || !event.newValue) return;
@@ -345,8 +320,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       try {
         readSnapshot(window.localStorage.getItem(STORAGE_KEY));
         hydratedRef.current = true;
-        const savedWalkthrough = window.localStorage.getItem(WALKTHROUGH_KEY);
-        if (savedWalkthrough) setWalkthrough(JSON.parse(savedWalkthrough));
       } catch {
         setToast({ id: 'ledger-read', title: 'Saved ledger could not be opened', detail: 'The saved data was preserved.', tone: 'warning' });
       }
@@ -376,11 +349,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   }, [auth.enabled]);
 
   useEffect(() => {
-    if (!hydratedRef.current) return;
-    try { window.localStorage.setItem(WALKTHROUGH_KEY, JSON.stringify(walkthrough)); } catch { /* Walkthrough progress is optional. */ }
-  }, [walkthrough]);
-
-  useEffect(() => {
     const root = document.documentElement;
     if (darkMode) root.classList.add('dark');
     else root.classList.remove('dark');
@@ -401,9 +369,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     (section: NavSectionId, subpage: SubPageId, opts?: { selectedId?: string; filter?: string }) => {
       section = sectionForPage(section, subpage);
       setRoute({ section, subpage, selectedId: opts?.selectedId, filter: opts?.filter });
-      if (subpage === 'profit_loss' || subpage === 'cogs') {
-        setWalkthrough((w) => (w.dealerInvoiced ? { ...w, pnlReviewed: true } : w));
-      }
     },
     []
   );
@@ -411,25 +376,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const toggleDarkMode = useCallback(() => {
     setDarkMode((prev) => !prev);
   }, []);
-
-  const resetDemoData = useCallback(() => {
-    if (live.current) {
-      setToast({ id: `reset-${Date.now()}`, title: 'Sample data is off on the shared ledger', detail: 'Clear the ledger instead to start again.', tone: 'warning' });
-      return;
-    }
-    setData(createInitialSeedData());
-    setWalkthrough({
-      itemCreated: false,
-      bomLinked: false,
-      wireReceived: false,
-      windingPosted: false,
-      assemblyPosted: false,
-      thekaReviewed: false,
-      dealerInvoiced: false,
-      pnlReviewed: false,
-    });
-    showToast('Demo data reset', 'The original sample data has been restored on this browser.', 'info');
-  }, [showToast, setData]);
 
   const createParty: ErpContextValue['createParty'] = (kind, input) => {
     if (role !== 'owner_admin' && role !== 'accounts_officer') return { error: 'An accounts user must add customers and suppliers.' };
@@ -594,34 +540,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  function loadDemoData() {
-    if (role !== 'owner_admin') return 'Only the owner can load dummy data.';
-    try {
-      setData(addDemoData(currentData.current, factoryDate()));
-      showToast('Dummy data generated', 'Delete it from Factory setup before entering real records.');
-    } catch (error) {
-      return error instanceof Error ? error.message : 'The dummy data could not be generated.';
-    }
-  }
-
-  function deleteDemoData() {
-    if (role !== 'owner_admin') return 'Only the owner can delete dummy data.';
-    try {
-      setData(removeDemoData(currentData.current));
-      showToast('Dummy data deleted', 'Your own customers, suppliers, items and settings were kept.');
-    } catch (error) {
-      return error instanceof Error ? error.message : 'The dummy data could not be deleted.';
-    }
-  }
-
   function clearLedger() {
     if (role !== 'owner_admin') return 'Only the owner can clear the ledger.';
     try {
       const saved = storedSnapshot.current;
       if (saved && (JSON.parse(saved) as LedgerSnapshot).backup) return 'A previous ledger is already archived on this browser.';
       setData(createBlankLedger(), 'save');
-      setWalkthrough({ itemCreated: false, bomLinked: false, wireReceived: false, windingPosted: false,
-        assemblyPosted: false, thekaReviewed: false, dealerInvoiced: false, pnlReviewed: false });
       showToast('Active ledger cleared', 'The previous ledger can be restored in Factory Setup.');
     } catch (error) {
       return error instanceof Error ? error.message : 'The ledger could not be cleared.';
@@ -764,7 +688,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           opening: true, date: opening.date, reason: 'Opening stock carried in at item setup' }, factoryDate(), crypto.randomUUID()).next;
       }
       setData(next);
-      if (input.profile.kind === 'wire') setWalkthrough(previous => ({ ...previous, itemCreated: true }));
       showToast('Item ' + item.sku + ' created', item.name + (opening && opening.quantity > 0 ? ' · opening stock posted' : ''));
       return next.items.find(entry => entry.id === item.id) ?? item;
     } catch (error) {
@@ -814,7 +737,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         ? current.lines.map(item => item.id === line.id ? line : item) : [...current.lines, line];
       return { ...current, lines };
     }) }));
-    setWalkthrough(previous => ({ ...previous, bomLinked: true }));
   };
 
   const removeBomComponent: ErpContextValue['removeBomComponent'] = (bomId, lineId) => {
@@ -845,7 +767,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       if (item.parentItemId === bom.parentItemId && item.level === bom.level && item.status === 'active') return { ...item, status: 'archived' };
       return item;
     }) }));
-    setWalkthrough(previous => ({ ...previous, bomLinked: true }));
     showToast('Recipe approved', bom.code + ' ' + bom.revision + ' · ' + bom.effectiveDate);
   };
 
@@ -905,7 +826,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       if (action.kind !== 'order' && action.date > factoryDate()) throw new Error('The document date cannot be in the future.');
       const result = applyPurchaseAction(currentData.current, action, id);
       setData(result.data);
-      if (action.kind === 'receive' || action.kind === 'direct_receipt') setWalkthrough((previous) => ({ ...previous, wireReceived: true }));
       const message = { order: 'Purchase order created', receive: 'Goods receipt posted', direct_receipt: 'Goods receipt posted', invoice: 'Supplier invoice recorded', direct_invoice: 'Supplier invoice recorded', return: 'Purchase return posted' };
       showToast(message[action.kind], result.reference);
       return { reference: result.reference, id };
@@ -960,7 +880,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       const result = build(currentData.current);
       setData(result.next);
       if (result.run.status === 'posted') {
-        setWalkthrough(previous => result.run.stage === 'winding' ? { ...previous, windingPosted: true } : { ...previous, assemblyPosted: true });
       }
       showToast(result.run.status === 'posted' ? 'Batch posted' : 'Batch saved', result.run.batchNumber);
       return { batchNumber: result.run.batchNumber };
@@ -999,7 +918,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       const result = build(currentData.current);
       setData(result);
       if (nextStatus === 'posted') {
-        setWalkthrough(previous => run.stage === 'winding' ? { ...previous, windingPosted: true } : { ...previous, assemblyPosted: true });
       }
       showToast('Batch ' + nextStatus.replaceAll('_', ' '), run.batchNumber);
     } catch (error) {
@@ -1162,7 +1080,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         if (previous === data) return result;
         try { return applyThekaAction(previous, action, actor); } catch { return previous; }
       });
-      if (action.type === 'approve' || action.type === 'pay') setWalkthrough(previous => ({ ...previous, thekaReviewed: true }));
       const title = {
         adjust: 'Pay adjustment saved', approve: 'Piecework payroll approved',
         reopen: 'Payroll reopened', pay: 'Payout recorded in Finance', resolve: 'Exception reviewed',
@@ -1199,7 +1116,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       }
       const result = applySale(currentData.current, action, id, actor);
       setData(result.data);
-      if (action.kind === 'invoice' && !action.draft) setWalkthrough(previous => ({ ...previous, dealerInvoiced: true }));
       showToast(action.kind === 'invoice' && action.draft ? 'Invoice draft saved' :
         { order: 'Sales order saved', invoice: 'Sales invoice posted', return: 'Sales return posted',
           correct_invoice_details: 'Invoice correction saved', void_invoice: 'Invoice reversed', delete_invoice_draft: 'Invoice draft deleted' }[action.kind],
@@ -1282,10 +1198,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   }, [role, showToast, setData]);
 
-  const markPnlReviewed = useCallback(() => {
-    setWalkthrough((w) => ({ ...w, pnlReviewed: true }));
-  }, []);
-
   if (!ledgerReady) {
     return <AppSkeleton offline={syncStatus === 'offline'} message={syncStatus === 'offline' ? 'Cannot reach the database. Retrying…' : undefined} />;
   }
@@ -1306,12 +1218,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         setDashboardRange,
         darkMode,
         toggleDarkMode,
-        walkthrough,
-        walkthroughOpen,
-        setWalkthroughOpen,
         toast,
         dismissToast: () => setToast(null),
-        resetDemoData,
         syncStatus,
         liveStatus,
         sharedLedger: auth.enabled,
@@ -1330,8 +1238,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         cancelDamage,
         claimHeldReturns: claimHeldReturnsAction,
         postOpeningBalance,
-        loadDemoData,
-        deleteDemoData,
         clearLedger,
         restoreClearedLedger,
         hasClearedLedgerBackup,
@@ -1373,7 +1279,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         reverseDocument,
         correctBatchRate,
         closeAccountingThrough,
-        markPnlReviewed,
       }}
     >
       {children}

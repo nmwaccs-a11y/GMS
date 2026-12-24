@@ -8,9 +8,6 @@
  * - The branch to the open page is drawn in the accent colour.
  * - One white highlight slides from the old page to the new one when you switch pages,
  *   and follows the page while sections fold open or shut.
- *
- * Roll back to the classic sidebar with DEFAULT_NAV_STYLE in nav-style.ts,
- * or per browser from the sidebar footer.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from '@/components/ui/icons';

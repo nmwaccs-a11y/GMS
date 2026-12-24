@@ -857,13 +857,3 @@ export interface JournalEntry {
   lines: JournalLine[];
 }
 
-export interface WalkthroughStatus {
-  itemCreated: boolean;
-  bomLinked: boolean;
-  wireReceived: boolean;
-  windingPosted: boolean;
-  assemblyPosted: boolean;
-  thekaReviewed: boolean;
-  dealerInvoiced: boolean;
-  pnlReviewed: boolean;
-}

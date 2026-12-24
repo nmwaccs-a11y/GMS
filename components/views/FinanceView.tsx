@@ -38,7 +38,6 @@ export function FinanceView() {
     route,
     navigate,
     role,
-    markPnlReviewed,
   } = useErp();
 
   const perms = getRolePermissions(role);
@@ -542,7 +541,6 @@ export function FinanceView() {
             <SecondaryButton
               type="button"
               onClick={() => {
-                markPnlReviewed();
                 navigate('reports', 'cogs');
               }}
             >
@@ -575,7 +573,6 @@ export function FinanceView() {
                   onClick={() => {
                     if (row.drill) {
                       setDrillRowId(isSelected ? null : row.id);
-                      markPnlReviewed();
                     }
                   }}
                   className={cn(

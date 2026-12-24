@@ -4,14 +4,13 @@ import { factoryDate } from '@/lib/procurement';
 import { parchiReminders } from '@/lib/parchi';
 import { REPORTS, reportById } from '@/lib/reports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, ChevronDown, CircleHelp, Factory, Fan, FileText, Menu, Package, Moon, PanelLeftClose, PanelLeftOpen, LogOut, MenuTree, Users, X } from '@/components/ui/icons';
+import { Bell, ChevronDown, Factory, Fan, FileText, Menu, Package, Moon, PanelLeftClose, PanelLeftOpen, LogOut, Users, X } from '@/components/ui/icons';
 import { useErp } from '@/lib/erp-store';
 import { ERP_NAVIGATION, NAV_HEADINGS } from './nav-config';
 import type { NavSectionId, SubPageId, UserRole } from '@/lib/erp-types';
 import { formatPKR, formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { FormDraftKeeper } from './FormDraftKeeper';
 import { BranchedNav } from './BranchedNav';
-import { useNavStyle } from './nav-style';
 import { OverdueAlerts } from './OverdueAlerts';
 import { cn } from '@/lib/utils';
 import { SlidingMark } from '@/components/ui/SlidingMark';
@@ -46,11 +45,9 @@ const navigation = ERP_NAVIGATION;
 const salesTabs = new Set<SubPageId>(['sales_orders', 'sales_invoices', 'sales_returns', 'finished_goods_to_customers']);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, liveStatus, sharedLedger, darkMode, toggleDarkMode, setWalkthroughOpen, toast, dismissToast } = useErp();
+  const { data, liveThekaLines, route, navigate, role, setRole, syncStatus, liveStatus, sharedLedger, darkMode, toggleDarkMode, toast, dismissToast } = useErp();
   const [collapsed, setCollapsed] = useState(false);
-  const [navStyle, setNavStyle] = useNavStyle();
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [collapsedGroup, setCollapsedGroup] = useState<NavSectionId | null>(null);
   const searchBox = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
@@ -102,7 +99,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   function openPage(section: NavSectionId, subpage: SubPageId, options?: { selectedId?: string; filter?: string }) {
     setMobileMenu(false);
-    setCollapsedGroup(null);
     navigate(section, subpage, options);
   }
 
@@ -210,89 +206,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-3 pt-3">
 
-          {navStyle === 'branched' && (!collapsed || mobileMenu)
+          {!collapsed || mobileMenu
             ? <BranchedNav currentPage={currentPage} onOpenPage={(section, subpage) => openPage(section, subpage)} />
             : <nav aria-label="Primary navigation" data-marks="" className="space-y-px">
-            {navigation.map((group) => {
+            {navigation.map(group => {
               const Icon = group.icon;
               const active = route.section === group.id;
-              const expandable = group.children.some((child) => !child.hidden);
-              const expanded = expandable && active && collapsedGroup !== group.id;
               return (
                 <div key={group.id}>
-                  {NAV_HEADINGS[group.id] && <p className={cn('mb-1 mt-5 truncate px-2 text-[11px] font-medium text-fg-4', fadeLabel(collapsed))}>
-                    {NAV_HEADINGS[group.id]}
-                  </p>}
-                  <button
-                    type="button"
-                    aria-label={group.label}
-                    aria-current={active && !expandable ? 'page' : undefined}
-                    aria-expanded={expandable ? expanded && (!collapsed || mobileMenu) : undefined}
-                    aria-controls={expandable ? `menu-${group.id}` : undefined}
-                    title={collapsed ? group.label : undefined}
-                    onClick={() => {
-                      if (collapsed && !mobileMenu) {
-                        setCollapsed(false);
-                        openPage(group.id, group.defaultSubpage);
-                      } else if (active && expandable) {
-                        setCollapsedGroup(expanded ? group.id : null);
-                      } else if (mobileMenu && expandable) {
-                        setCollapsedGroup(null);
-                        navigate(group.id, group.defaultSubpage);
-                      } else {
-                        openPage(group.id, group.defaultSubpage);
-                      }
-                    }}
-                    className={cn(navRowClass, 'group/nav',
-                      active ? 'font-medium text-fg' : 'text-fg-2 hover:bg-surface-3 hover:text-fg')}
-                  >
-                    {active && (!expanded || (collapsed && !mobileMenu)) && <SlidingMark className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" />}
+                  {NAV_HEADINGS[group.id] && <p className="mb-1 mt-5 truncate px-2 text-[11px] font-medium text-fg-4 opacity-0" aria-hidden="true">{NAV_HEADINGS[group.id]}</p>}
+                  <button type="button" aria-label={group.label} title={group.label} aria-current={active ? 'page' : undefined}
+                    onClick={() => { setCollapsed(false); openPage(group.id, group.defaultSubpage); }}
+                    className={cn(navRowClass, 'group/nav', active ? 'font-medium text-fg' : 'text-fg-2 hover:bg-surface-3 hover:text-fg')}>
+                    {active && <SlidingMark className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" />}
                     <Icon className={cn('size-[18px] shrink-0 transition-colors', active ? 'text-accent' : 'text-fg-3 group-hover/nav:text-fg-2')} weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
-                    <span className={cn('min-w-0 flex-1 truncate', fadeLabel(collapsed))}>{group.label}</span>
-                    {expandable && <ChevronDown className={cn('size-3 shrink-0 text-fg-4 transition-transform duration-200 ease-(--ease-out-quint)', !expanded && '-rotate-90', fadeLabel(collapsed))} aria-hidden="true" />}
                   </button>
-                  {expandable && (
-                    <div id={`menu-${group.id}`} inert={!(expanded && (!collapsed || mobileMenu))} aria-hidden={!(expanded && (!collapsed || mobileMenu)) || undefined}
-                      className={cn('grid transition-[grid-template-rows,opacity] duration-200 ease-(--ease-out-quint) motion-reduce:transition-none',
-                        expanded && (!collapsed || mobileMenu) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
-                    <div className="min-h-0 overflow-hidden">
-                    <div className="relative ml-[17px] mt-px space-y-px pb-1 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line-strong">
-                      {group.children.filter((child) => !child.hidden).map((child) => {
-                        const selected = active && (route.subpage === child.id || currentPage?.parent === child.id || currentPage?.tabOf === child.id);
-                        return (
-                          <button key={child.id} type="button" aria-current={selected ? 'page' : undefined} onClick={() => openPage(group.id, child.id)}
-                            className={cn(navRowClass, 'h-7 px-2',
-                              selected ? 'font-medium text-fg' : 'text-fg-3 hover:bg-surface-3 hover:text-fg')}>
-                            {selected && (!collapsed || mobileMenu) && <SlidingMark className="absolute inset-0 -z-10 rounded-lg bg-surface shadow-(--erp-card-shadow) ring-1 ring-line" />}
-                            {selected && <span className="absolute -left-3 top-1/2 h-3.5 w-px -translate-y-1/2 bg-accent" aria-hidden="true" />}
-                            <span className="truncate">{child.navLabel ?? child.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    </div>
-                    </div>
-                  )}
                 </div>
               );
             })}
           </nav>}
         </div>
 
-        <div className="space-y-px px-3 pb-3 pt-2">
-          {[
-            { label: 'Getting started', icon: CircleHelp, action: () => setWalkthroughOpen(true) },
-            // Switch between the branched tree menu and the classic sidebar; the choice is kept in this browser.
-            { label: navStyle === 'branched' ? 'Use classic menu' : 'Use branched menu', icon: MenuTree,
-              action: () => setNavStyle(navStyle === 'branched' ? 'classic' : 'branched') },
-          ].map(({ label, icon: Icon, action }) => (
-            <button key={label} type="button" title={collapsed ? label : undefined} aria-label={label} onClick={() => {
-              setMobileMenu(false);
-              action();
-            }} className={cn(navRowClass, 'px-2.5 text-fg-3 hover:bg-surface-3 hover:text-fg')}>
-              <Icon className="size-4 shrink-0" weight="regular" aria-hidden="true" /><span className={cn('truncate', fadeLabel(collapsed))}>{label}</span>
-            </button>
-          ))}
+        <div className="mx-3 shrink-0 space-y-px border-t border-line-strong pb-3 pt-3">
           {collapsed && !mobileMenu
             ? <button type="button" title="Dark mode" aria-label="Dark mode" aria-pressed={darkMode} onClick={toggleDarkMode} className={cn(navRowClass, 'px-2.5 text-fg-3 hover:bg-surface-3 hover:text-fg')}>
               <Moon className="size-4 shrink-0" weight="regular" aria-hidden="true" />
