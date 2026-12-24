@@ -66,11 +66,13 @@ export const PRICE_LIST_LIMITS = { sections: 30, rows: 240, terms: 16, term: 280
 
 export const canEditPriceLists = (role: UserRole) => role === 'owner_admin' || role === 'accounts_officer';
 
+export const GMS_WEBSITE = 'https://gmsfans-landingpage.vercel.app/';
+
 export const DEFAULT_PRICE_LIST_COMPANY: PriceListCompany = {
   name: 'G.M.S INDUSTRIES',
   address: 'G.T Road, Near Punjab University, Gujranwala',
   contact: '0300-7439216, 055-3413116',
-  links: '',
+  links: GMS_WEBSITE,
 };
 
 /** The terms printed on the GMS rate list, in English and in the company's own Urdu. Both can be edited on each list. */
@@ -268,53 +270,97 @@ export const priceListMissingPrices = (list: Pick<PriceList, 'sections'>) =>
 /* ---------- Page layout ---------- */
 
 /** Sizes in millimetres on an A4 landscape page; the printed sheet uses the same numbers. */
-export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, columns: 4, banner: 17, bannerGap: 3, header: 15, tableHead: 6.5, row: 6.6, sectionGap: 3.5, frame: 0.8 };
-/** Product pages carry the logo banner above the columns. */
+export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, banner: 17, bannerGap: 3, footer: 5.5, footerGap: 3, panelMin: 34, panelMax: 60 };
+/** Room for the tables between the banner and the footer of a product page. */
 export const priceListColumnHeight = () => {
   const g = PRICE_LIST_GEOMETRY;
-  return g.pageHeight - 2 * g.margin - g.banner - g.bannerGap;
+  return g.pageHeight - 2 * g.margin - g.banner - g.bannerGap - g.footerGap - g.footer;
+};
+
+/** How large the tables print. */
+export interface PriceListSpec { columns: number; title: number; head: number; row: number; sectionGap: number }
+/**
+ * From roomy to compact. A heading, its column names and the space after a table always add up to one and a
+ * half or two rows, so rows and table edges line up across the columns.
+ */
+export const PRICE_LIST_SPECS: PriceListSpec[] = [
+  { columns: 2, title: 8, head: 5.5, row: 11, sectionGap: 3 },
+  { columns: 3, title: 8, head: 5.5, row: 11, sectionGap: 3 },
+  { columns: 3, title: 7.2, head: 4.6, row: 9.6, sectionGap: 2.6 },
+  { columns: 3, title: 8, head: 5.3, row: 8.4, sectionGap: 3.5 },
+  { columns: 4, title: 8, head: 5.3, row: 8.4, sectionGap: 3.5 },
+  { columns: 4, title: 7.2, head: 4.8, row: 7.4, sectionGap: 2.8 },
+  { columns: 4, title: 6.4, head: 4.4, row: 6.6, sectionGap: 2.4 },
+];
+export const priceListColumnWidth = (columns: number) => {
+  const g = PRICE_LIST_GEOMETRY;
+  return (g.pageWidth - 2 * g.margin - (columns - 1) * g.gap) / columns;
 };
 
 export interface PlacedSection { section: number; from: number; to: number; continued: boolean }
 export type PriceListColumn = PlacedSection[];
-export interface PriceListPage { kind: 'products' | 'back'; columns: PriceListColumn[] }
+export interface PriceListPage {
+  kind: 'products' | 'back';
+  columns: PriceListColumn[];
+  spec: PriceListSpec;
+  /** The contact box that closes the last column of the last product page, when there is room for it. */
+  panel?: { column: number; height: number };
+}
 
-/**
- * Flows the sections into page columns, right to left as Urdu is read: the front page holds four
- * columns, extra pages four more each, and the back page one column beside the terms and company panel.
- * A section moves to the next column rather than leave its heading with fewer than two rows; a section
- * longer than a whole column continues in the next one under its repeated heading.
- */
-export function layoutPriceList(list: Pick<PriceList, 'sections'>): PriceListPage[] {
-  const g = PRICE_LIST_GEOMETRY;
+const tableHeight = (spec: PriceListSpec, rows: number) => spec.title + spec.head + rows * spec.row;
+export const priceListColumnUsed = (spec: PriceListSpec, column: PriceListColumn) =>
+  column.reduce((sum, placed, index) => sum + (index ? spec.sectionGap : 0) + tableHeight(spec, placed.to - placed.from), 0);
+
+/** Flows the sections into columns. Without `split`, only a section longer than a whole column is divided. */
+function flow(sections: PriceListSection[], spec: PriceListSpec, split: boolean) {
   const height = priceListColumnHeight();
-  const block = (rows: number) => g.frame + g.header + g.tableHead + rows * g.row;
+  const fits = (space: number) => Math.floor((space - spec.title - spec.head + 1e-6) / spec.row);
   const columns: PriceListColumn[] = [[]];
-  let used = 0;
-  list.sections.forEach((section, index) => {
+  sections.forEach((section, index) => {
     const total = section.rows.length;
     let from = 0;
     while (from < total) {
-      const gap = columns[columns.length - 1].length ? g.sectionGap : 0;
-      const room = Math.floor((height - used - gap - g.frame - g.header - g.tableHead) / g.row);
-      const needed = Math.min(2, total - from);
-      if (room < needed) { columns.push([]); used = 0; continue; }
-      const take = Math.min(room, total - from);
-      columns[columns.length - 1].push({ section: index, from, to: from + take, continued: from > 0 });
-      used += gap + block(take);
+      const column = columns[columns.length - 1];
+      const room = fits(height - (column.length ? priceListColumnUsed(spec, column) + spec.sectionGap : 0));
+      const left = total - from;
+      // A heading is never left with fewer than two rows under it.
+      const needed = split || left > fits(height) ? Math.min(2, left) : left;
+      if (room < needed) { columns.push([]); continue; }
+      const take = Math.min(room, left);
+      column.push({ section: index, from, to: from + take, continued: from > 0 });
       from += take;
     }
   });
-  const filled = columns.filter(column => column.length);
-  // One column left over after full product pages fits beside the terms on the back page.
-  const onBack = filled.length > g.columns && filled.length % g.columns === 1;
-  const product = onBack ? filled.slice(0, -1) : filled;
-  const pages: PriceListPage[] = [];
-  for (let start = 0; start === 0 || start < product.length; start += g.columns) {
-    const slice = product.slice(start, start + g.columns);
-    while (slice.length < g.columns) slice.push([]);
-    pages.push({ kind: 'products', columns: slice });
-  }
-  pages.push({ kind: 'back', columns: [onBack ? filled[filled.length - 1] : []] });
+  return columns.filter(column => column.length);
+}
+
+/**
+ * The product pages, then the page with the terms and the company. The list prints on the fewest pages it can,
+ * at the largest size that fits them, keeping each section in one piece where possible; a divided section
+ * carries on in the next column under its repeated heading.
+ */
+export function layoutPriceList(list: Pick<PriceList, 'sections'>): PriceListPage[] {
+  const g = PRICE_LIST_GEOMETRY;
+  const choices = [false, true].flatMap(split => PRICE_LIST_SPECS.map(spec => {
+    const columns = flow(list.sections, spec, split);
+    return { spec, columns, pages: Math.max(1, Math.ceil(columns.length / spec.columns)) };
+  }));
+  const fewest = Math.min(...choices.map(choice => choice.pages));
+  const { spec, columns, pages: count } = choices.find(choice => choice.pages === fewest)!;
+  const pages: PriceListPage[] = Array.from({ length: count }, (_, page) => ({
+    kind: 'products', spec, columns: Array.from({ length: spec.columns }, (_, column) => columns[page * spec.columns + column] ?? []),
+  }));
+
+  const last = pages[count - 1];
+  const heights = last.columns.map(column => priceListColumnUsed(spec, column));
+  const tallest = Math.max(...heights);
+  const spaceFrom = (column: number) => heights[column] ? heights[column] + spec.sectionGap : 0;
+  const room = (column: number) => priceListColumnHeight() - spaceFrom(column) >= g.panelMin;
+  const filled = heights.filter(Boolean).length;
+  const column = filled < spec.columns ? filled : room(filled - 1) ? filled - 1 : -1;
+  // The box ends level with the tallest column, so the page closes on one straight edge.
+  if (column >= 0) last.panel = { column, height: Math.min(g.panelMax, Math.max(g.panelMin, tallest - spaceFrom(column))) };
+
+  pages.push({ kind: 'back', spec, columns: [] });
   return pages;
 }

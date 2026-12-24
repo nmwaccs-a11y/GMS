@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createBlankLedger } from './erp-seed';
 import { diffLedger, buildLedger, type RowIndex } from './erp-sync';
 import {
-  PRICE_LIST_GEOMETRY, copyPriceListInput, deletePriceListRecord, layoutPriceList, normalizePriceList, priceListColumnHeight,
+  GMS_WEBSITE, PRICE_LIST_SPECS, copyPriceListInput, deletePriceListRecord, layoutPriceList, normalizePriceList, priceListColumnHeight, priceListColumnUsed,
   priceListDateLabel, priceListMissingPrices, priceListTemplate, savePriceListRecord, type PriceListInput, type PriceListRow, type PriceListSection,
 } from './price-lists';
 
@@ -16,6 +16,7 @@ test('the template is the GMS rate list: every model at its rate, the GMS addres
   assert.equal(draft.dateLabel, 'Dec-2026');
   assert.equal(draft.heading, 'RATE LIST');
   assert.equal(draft.company.name, 'G.M.S INDUSTRIES');
+  assert.equal(draft.company.links, GMS_WEBSITE);
   assert.equal(draft.terms.length, 9);
   assert.deepEqual(draft.sections.map(s => s.title), ['Ceiling Fans', 'Ceiling Fans AC / DC', 'Pedestal Fans', 'Bracket Fans (Special Steel)', 'Exhaust Fans (Metal Body)', 'Other Products']);
   assert.deepEqual(draft.sections.map(s => s.rows.length), [14, 5, 3, 3, 6, 2]);
@@ -87,39 +88,71 @@ test('a copy has new ids, the new date and the same prices', () => {
   assert.notEqual(copy.sections[0].rows[0].id, saved.sections[0].rows[0].id);
 });
 
-test('layout fills columns right to left, never strands a heading and splits long sections', () => {
-  const g = PRICE_LIST_GEOMETRY;
-  const perColumn = Math.floor((priceListColumnHeight() - g.frame - g.header - g.tableHead) / g.row);
-  const pages = layoutPriceList({ sections: [section(perColumn + 3), section(4), section(2)] });
-  assert.equal(pages.length, 2);
-  assert.equal(pages[0].kind, 'products');
-  assert.equal(pages[1].kind, 'back');
-  const [c1, c2] = pages[0].columns;
-  assert.deepEqual(c1, [{ section: 0, from: 0, to: perColumn, continued: false }]);
-  assert.deepEqual(c2[0], { section: 0, from: perColumn, to: perColumn + 3, continued: true });
-  assert.equal(c2.length, 3);
-  // Every row is placed exactly once.
-  const placed = pages.flatMap(p => p.columns.flat()).reduce((n, s) => n + s.to - s.from, 0);
-  assert.equal(placed, perColumn + 9);
-  // Each column fits its height.
-  for (const column of pages.flatMap(p => p.columns)) {
-    const used = column.reduce((h, s, i) => h + (i ? g.sectionGap : 0) + g.frame + g.header + g.tableHead + (s.to - s.from) * g.row, 0);
-    assert.ok(used <= priceListColumnHeight() + 1e-9);
+test('table edges line up: heading, column names and gap add up to whole or half rows, in every size', () => {
+  for (const spec of PRICE_LIST_SPECS) {
+    const halves = (spec.title + spec.head + spec.sectionGap) / spec.row * 2;
+    assert.ok(Math.abs(halves - Math.round(halves)) < 1e-9, JSON.stringify(spec));
   }
 });
 
-test('a fifth column goes on the back page; more adds product pages', () => {
-  const g = PRICE_LIST_GEOMETRY;
-  const perColumn = Math.floor((priceListColumnHeight() - g.frame - g.header - g.tableHead) / g.row);
-  const five = layoutPriceList({ sections: Array.from({ length: 5 }, () => section(perColumn)) });
-  assert.deepEqual(five.map(p => p.kind), ['products', 'back']);
-  assert.equal(five[1].columns[0][0].section, 4);
-  const seven = layoutPriceList({ sections: Array.from({ length: 7 }, () => section(perColumn)) });
-  assert.deepEqual(seven.map(p => p.kind), ['products', 'products', 'back']);
-  assert.equal(seven[2].columns[0].length, 0);
-  assert.equal(seven[1].columns.filter(c => c.length).length, 3);
-  // The full template fits on one product page.
-  assert.deepEqual(layoutPriceList(priceListTemplate('2026-12-17')).map(p => p.kind), ['products', 'back']);
+test('the GMS rate list fills one page at the largest size, with three level columns', () => {
+  const [front, back, ...more] = layoutPriceList(priceListTemplate('2026-12-24'));
+  assert.equal(more.length, 0);
+  assert.equal(back.kind, 'back');
+  assert.equal(front.spec.columns, 3);
+  assert.equal(front.spec.row, Math.max(...PRICE_LIST_SPECS.map(spec => spec.row)));
+  assert.deepEqual(front.columns.map(column => column.map(placed => placed.section)), [[0], [1, 2, 3], [4, 5]]);
+  const [first, second, third] = front.columns.map(column => priceListColumnUsed(front.spec, column));
+  assert.ok(Math.abs(first - second) < 1e-9);
+  assert.equal(front.panel!.column, 2);
+  assert.ok(Math.abs(third + front.spec.sectionGap + front.panel!.height - first) < 1e-9);
+});
+
+test('any list places every row once, in order, inside its columns, with no stranded heading', () => {
+  let seed = 7;
+  const random = (max: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % max; };
+  for (let run = 0; run < 400; run++) {
+    const sections = Array.from({ length: 1 + random(12) }, () => section(random(run % 5 ? 14 : 70)));
+    const pages = layoutPriceList({ sections });
+    assert.equal(pages.at(-1)!.kind, 'back');
+    const seen: string[] = [];
+    for (const page of pages.slice(0, -1)) {
+      assert.equal(page.columns.length, page.spec.columns);
+      page.columns.forEach((column, index) => {
+        const used = priceListColumnUsed(page.spec, column) + (page.panel?.column === index ? (column.length ? page.spec.sectionGap : 0) + page.panel.height : 0);
+        assert.ok(used <= priceListColumnHeight() + 1e-6, 'a column runs over the footer');
+        for (const placed of column) {
+          assert.equal(placed.continued, placed.from > 0);
+          assert.ok(placed.to - placed.from >= Math.min(2, sections[placed.section].rows.length - placed.from));
+          for (let r = placed.from; r < placed.to; r++) seen.push(placed.section + ':' + r);
+        }
+      });
+    }
+    assert.deepEqual(seen, sections.flatMap((s, index) => s.rows.map((_, r) => index + ':' + r)));
+  }
+});
+
+test('a long list prints smaller before it takes another page', () => {
+  const rows = (count: number) => layoutPriceList({ sections: Array.from({ length: count }, () => section(9)) });
+  assert.equal(rows(3)[0].spec.row, 11);
+  assert.equal(rows(8).length, 2);
+  assert.ok(rows(8)[0].spec.row < 11);
+  assert.ok(rows(20).length > 2);
+});
+
+test('the website, email and phone numbers print as links; other text does not', async () => {
+  const { priceListLink, priceListPagesMarkup } = await import('./price-list-paper');
+  assert.deepEqual(priceListLink(GMS_WEBSITE), { text: 'gmsfans-landingpage.vercel.app', href: GMS_WEBSITE });
+  assert.deepEqual(priceListLink('www.gmsfans.example/shop'), { text: 'www.gmsfans.example/shop', href: 'https://www.gmsfans.example/shop' });
+  assert.deepEqual(priceListLink('sales@gmsfans.example'), { text: 'sales@gmsfans.example', href: 'mailto:sales@gmsfans.example' });
+  for (const text of ['Instagram: @gmsfans', 'javascript:alert(1)', 'data:text/html,x', 'https://x.example" onclick="a']) assert.equal(priceListLink(text).href, '', text);
+  for (const lang of ['en', 'ur'] as const) {
+    const pages = priceListPagesMarkup(priceListTemplate('2026-12-24'), lang).split('class="pl-page"').slice(1);
+    assert.equal(pages.length, 2);
+    for (const page of pages) assert.ok(page.includes(`href="${GMS_WEBSITE}"`) && page.includes('href="tel:03007439216"'));
+  }
+  const none = priceListPagesMarkup({ ...priceListTemplate('2026-12-24'), company: { name: 'GMS', address: '', contact: '', links: '' } }, 'en');
+  assert.ok(!none.includes('<a ') && !none.includes('pl-contact'));
 });
 
 test('price lists sync record by record like every other list', () => {
@@ -145,7 +178,7 @@ test('the printed sheet escapes text, shows a dash for missing prices and prints
   assert.ok(english.includes('&lt;b&gt;x&lt;/b&gt;') && !english.includes('<b>x</b>'));
   assert.ok(english.includes('>—</td>'));
   assert.ok(english.includes('Terms &amp; Conditions') && english.includes('GMS Ceiling Fan') && english.includes('Supreme Model'));
-  assert.ok(english.includes('class="pl-banner"') && english.includes('/price-list/gms-logo.png'));
+  assert.ok(english.includes('class="pl-banner"') && english.includes('aria-label="GMS"') && english.includes('GMS Fans and Home Appliances'));
   assert.ok(english.includes('Apr-2026'));
   assert.equal((english.match(/class="pl-page"/g) ?? []).length, 2);
 
@@ -166,7 +199,7 @@ test('the printed sheet escapes text, shows a dash for missing prices and prints
   assert.ok(priceListPaperHtml(list, 'en').startsWith('<!doctype html><html lang="en" dir="ltr">'));
   assert.equal(priceListFileName(list, 'en'), 'GMS-price-list-Apr-2026-English.pdf');
   assert.equal(priceListFileName(list, 'ur'), 'GMS-price-list-Apr-2026-Urdu.pdf');
-  assert.ok(!priceListPagesMarkup({ ...list, terms: [] }, 'en').includes('TERMS'));
+  assert.ok(!priceListPagesMarkup({ ...list, terms: [] }, 'en').includes('Terms &amp; Conditions'));
 });
 
 test('Urdu is typed by hand: the template starts filled in, and missing Urdu prints in English', async () => {

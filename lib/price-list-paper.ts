@@ -1,20 +1,58 @@
-import { PRICE_LIST_GEOMETRY as G, layoutPriceList, type PriceList, type PriceListColumn, type PriceListInput, type PriceListLanguage } from './price-lists';
+import { GMS_LOGO, GMS_MARK } from './gms-logo';
+import { PRICE_LIST_GEOMETRY as G, layoutPriceList, priceListColumnWidth, type PriceList, type PriceListColumn, type PriceListInput, type PriceListLanguage, type PriceListPage } from './price-lists';
 
 /**
- * The printed price list: A4 landscape pages with the logo banner, product sections in boxed columns with
- * red headings, and a back page with the company panel and the terms. English pages read left to right;
- * Urdu pages read right to left, with Urdu headings, descriptions and terms.
+ * The printed price list: A4 landscape pages with the logo banner and the products in boxed tables, and a last
+ * page with the terms in one box beside the logo and the contact details. The website, email and phone
+ * numbers are links. English pages read left to right; Urdu pages read right to left, with Urdu headings,
+ * descriptions and terms.
  */
 
 export type PrintablePriceList = PriceListInput & Partial<Pick<PriceList, 'number'>>;
 
 export const PRICE_LIST_FONT_URL = '/fonts/noto-nastaliq-urdu-arabic.woff2';
-export const PRICE_LIST_LOGO_URL = '/price-list/gms-logo.png';
 
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (value: string) => value.replace(/[&<>"']/g, character => entities[character]);
 
-const columnWidth = (G.pageWidth - 2 * G.margin - (G.columns - 1) * G.gap) / G.columns;
+/** About how wide bold text runs, in ems. Slightly generous, so a fitted text never touches its box. */
+const textEms = (text: string) => /[\u0600-\u06FF]/.test(text) ? text.length * 0.56
+  : [...text].reduce((sum, letter) => sum + (/[A-Z@&%—]/.test(letter) ? 0.73 : /\d/.test(letter) ? 0.68 : /[a-z]/.test(letter) ? 0.57 : /[ .,:;'|/()]/.test(letter) ? 0.34 : 0.48), 0);
+/**
+ * The largest size in points, up to `max`, at which `text` fits `lines` lines of `width` millimetres. Long names
+ * print a little smaller instead of being cut off.
+ */
+function fit(text: string, width: number, max: number, min: number, lines = 1) {
+  const perLine = lines === 1 ? textEms(text) : Math.max(...text.split(/\s+/).map(textEms), textEms(text) / lines * 1.2);
+  return Math.max(min, Math.min(max, Math.floor(width / (Math.max(0.5, perLine) * 0.3528) * 10) / 10));
+}
+/** One line at full size when it fits; otherwise two smaller lines. */
+const fitName = (text: string, width: number, max: number, min: number) => {
+  const single = fit(text, width, max, 1);
+  return single >= max * 0.7 ? single : fit(text, width, max * 0.7, min, 2);
+};
+/** Urdu needs taller lines, so it goes to two lines only when one would be hard to read. */
+function urduName(text: string, width: number, max: number) {
+  const single = fit(text, width, max, 1);
+  return single >= max * 0.55 ? { size: single, two: false } : { size: fit(text, width, max * 0.55, 4.5, 2), two: true };
+}
+const pt = (size: number) => ` style="font-size:${size}pt"`;
+
+export interface PriceListLink { text: string; href: string }
+/** A line of "Website, email and social links": web and email addresses become links, anything else stays text. */
+export function priceListLink(line: string): PriceListLink {
+  const text = line.trim();
+  if (/^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(text)) return { text, href: 'mailto:' + text };
+  if (/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(text))
+    return { text: text.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''), href: /^https?:/i.test(text) ? text : 'https://' + text };
+  return { text, href: '' };
+}
+const linkMarkup = ({ text, href }: PriceListLink) =>
+  href ? `<a class="pl-link" href="${escape(href)}" target="_blank" rel="noopener noreferrer">${escape(text)}</a>` : `<span>${escape(text)}</span>`;
+const phoneLinks = (contact: string) => contact.split(',').map(part => part.trim()).filter(Boolean).map(part => {
+  const digits = part.replace(/[^\d+]/g, '');
+  return linkMarkup({ text: part, href: /^[\d+()\s-]+$/.test(part) && digits.length >= 7 ? 'tel:' + digits : '' });
+}).join('<i>,</i> ');
 
 /** The text each language prints. Where the Urdu has not been typed, the Urdu PDF prints the English. */
 export const sectionTitle = (section: PriceListInput['sections'][number], lang: PriceListLanguage) =>
@@ -32,8 +70,10 @@ export const missingUrdu = (list: Pick<PriceListInput, 'terms' | 'sections'>) =>
   + termsWithoutUrdu(list);
 
 const LABELS = {
-  en: { description: 'Description', model: 'Model No.', size: 'Size', price: 'Price (Rs)', terms: 'Terms &amp; Conditions', continued: 'continued' },
-  ur: { description: 'تفصیل', model: 'ماڈل نمبر', size: 'سائز', price: 'قیمت', terms: 'شرائط و ضوابط', continued: 'جاری' },
+  en: { description: 'Description', model: 'Model No.', size: 'Size', price: 'Price (Rs)', terms: 'Terms &amp; Conditions', continued: 'continued',
+    order: 'Orders &amp; Enquiries', contact: 'Contact', address: 'Address', phone: 'Phone', website: 'Website', email: 'Email', online: 'Online' },
+  ur: { description: 'تفصیل', model: 'ماڈل نمبر', size: 'سائز', price: 'قیمت', terms: 'شرائط و ضوابط', continued: 'جاری',
+    order: 'آرڈر اور معلومات', contact: 'رابطہ', address: 'پتہ', phone: 'فون', website: 'ویب سائٹ', email: 'ای میل', online: 'آن لائن' },
 };
 
 export const PRICE_LIST_LATIN_FONT_URL = '/fonts/inter-latin-wght.woff2';
@@ -43,102 +83,155 @@ const INK = '#18181b';
 
 export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   const ur = lang === 'ur';
+  const urduFont = "'GMS Urdu', 'Noto Nastaliq Urdu', serif";
   return `
   @font-face { font-family: 'GMS Urdu'; src: url('${origin}${PRICE_LIST_FONT_URL}') format('woff2'); font-display: block; }
   @font-face { font-family: 'GMS Sans'; src: url('${origin}${PRICE_LIST_LATIN_FONT_URL}') format('woff2'); font-weight: 100 900; font-display: block; }
-  .pl-sheet, .pl-sheet * { box-sizing: border-box; }
+  .pl-sheet, .pl-sheet * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pl-sheet { margin: 0; color: ${INK}; font-family: 'GMS Sans', Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
   .pl-page { position: relative; width: ${G.pageWidth}mm; height: ${G.pageHeight}mm; padding: ${G.margin}mm; background: #fff; overflow: hidden;
     direction: ${ur ? 'rtl' : 'ltr'}; break-after: page; page-break-after: always; }
   .pl-page:last-child { break-after: auto; page-break-after: auto; }
-  .pl-row { display: flex; gap: ${G.gap}mm; height: ${G.pageHeight - 2 * G.margin}mm; }
-  .pl-banner + .pl-row { height: ${G.pageHeight - 2 * G.margin - G.banner - G.bannerGap}mm; }
-  .pl-urdu { font-family: 'GMS Urdu', 'Noto Nastaliq Urdu', serif; direction: rtl; font-weight: 400; }
+  .pl-page svg { display: block; }
+  .pl-row { display: flex; gap: ${G.gap}mm; align-items: flex-start; }
+  .pl-urdu { font-family: ${urduFont}; direction: rtl; font-weight: 400; }
   .pl-ltr { direction: ltr; unicode-bidi: isolate; }
+  .pl-link { color: inherit; text-decoration: none; }
 
   /* Banner on product pages */
-  .pl-banner { height: ${G.banner}mm; margin-bottom: ${G.bannerGap}mm; display: flex; align-items: center; gap: 4mm; padding-bottom: 1.6mm; border-bottom: 0.6mm solid ${RED}; }
-  .pl-banner img { height: ${G.banner - 2.4}mm; width: auto; flex: none; }
+  .pl-banner { height: ${G.banner}mm; margin-bottom: ${G.bannerGap}mm; display: flex; align-items: center; gap: 4mm; padding-bottom: 2mm; border-bottom: 0.7mm solid ${RED}; }
+  .pl-banner svg { height: ${G.banner - 2.7}mm; width: ${G.banner - 2.7}mm; flex: none; }
   .pl-banner-co { flex: 1 1 auto; min-width: 0; direction: ltr; text-align: ${ur ? 'right' : 'left'}; }
-  .pl-banner-co strong { display: block; font-size: 15pt; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; }
-  .pl-banner-co span { display: block; margin-top: 1.2mm; font-size: 7.6pt; font-weight: 500; color: #52525b; }
-  .pl-banner-title { flex: none; direction: ltr; display: flex; flex-direction: column; align-items: ${ur ? 'flex-start' : 'flex-end'}; gap: 1.2mm; }
-  .pl-banner-title strong { font-size: 12.5pt; font-weight: 800; letter-spacing: 0.08em; line-height: 1; }
-  .pl-pill { display: inline-block; background: ${RED}; color: #fff; font-weight: 800; font-size: 10.5pt; letter-spacing: 0.02em; line-height: 1; padding: 1.3mm 3.2mm; border-radius: 1.2mm; }
+  .pl-banner-co strong { display: block; font-size: 17pt; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; }
+  .pl-banner-co span { display: block; margin-top: 1.1mm; font-size: 9pt; font-weight: 500; color: #3f3f46; }
+  .pl-banner-co i { font-style: normal; }
+  .pl-banner-title { flex: none; direction: ltr; display: flex; align-items: center; gap: 3.5mm; }
+  .pl-banner-title strong { font-size: 17pt; font-weight: 800; letter-spacing: 0.05em; line-height: 1; }
+  .pl-pill { display: inline-block; background: ${RED}; color: #fff; font-weight: 800; font-size: 13pt; line-height: 1; padding: 2.2mm 4mm; border-radius: 1.2mm; white-space: nowrap; }
 
-  /* Product sections */
-  .pl-col { width: ${columnWidth}mm; flex: 0 0 ${columnWidth}mm; display: flex; flex-direction: column; gap: ${G.sectionGap}mm; }
-  .pl-sec { border: 0.35mm solid ${INK}; border-radius: 1mm; overflow: hidden; }
-  .pl-head { height: ${G.header}mm; display: flex; flex-direction: column; }
-  .pl-title { height: 9mm; flex: none; background: ${RED}; color: #fff; display: flex; align-items: center; justify-content: center; gap: 1.5mm;
-    padding: 0 2mm; white-space: nowrap; overflow: hidden; ${ur ? 'font-size: 11pt; line-height: 2; padding-bottom: 1.4mm;' : 'font-size: 10pt; font-weight: 800; letter-spacing: 0.01em; line-height: 1;'} }
-  .pl-cont { font-family: 'GMS Sans', Arial, sans-serif; font-size: 6.2pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; opacity: .85; }
-  .pl-sub { flex: 1; display: flex; align-items: center; justify-content: center; background: #fdf2f3; color: #1d3f9a; font-size: 7.8pt; font-weight: 700; letter-spacing: 0.02em; border-bottom: 0.3mm solid ${INK}; direction: ltr; }
-  .pl-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .pl-table th, .pl-table td { padding: 0 1.2mm; vertical-align: middle; white-space: nowrap; overflow: hidden; }
+  /* Boxes: every table and panel is one. The frame is drawn over the box so it adds nothing to its height. */
+  .pl-box { position: relative; border-radius: 1.4mm; overflow: hidden; background: #fff; }
+  .pl-box::after { content: ''; position: absolute; inset: 0; border: 0.35mm solid ${INK}; border-radius: 1.4mm; pointer-events: none; }
+  .pl-title { background: ${INK}; border-bottom: 0.9mm solid ${RED}; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 3mm; padding: 0 3mm; overflow: hidden; }
+  .pl-title b { font-weight: 800; line-height: 1.05; }
+  .pl-title b.pl-urdu { font-weight: 700; line-height: 2; white-space: nowrap; margin: -10mm 0; }
+  .pl-title span { flex: none; font-size: 8pt; font-weight: 700; color: #e4e4e7; white-space: nowrap; direction: ltr; }
+  .pl-title span.pl-cont { font-weight: 500; ${ur ? `font-family: ${urduFont}; direction: rtl;` : ''} }
+
+  /* Product tables */
+  .pl-col { flex: none; display: flex; flex-direction: column; }
+  .pl-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  .pl-table th, .pl-table td { padding: 0 3mm; vertical-align: middle; overflow: hidden; line-height: 1.12; text-align: center; white-space: nowrap; }
+  .pl-table th { background: #e4e4e7; color: ${INK}; border-bottom: 0.25mm solid ${INK}; line-height: 1;
+    ${ur ? `font-family: ${urduFont}; font-weight: 700; font-size: 6.6pt; overflow: visible;` : 'font-size: 7.4pt; font-weight: 700;'} }
+  .pl-table td { border-bottom: 0.2mm solid #d4d4d8; font-weight: 600; direction: ltr; }
+  .pl-table tbody tr:last-child td { border-bottom: 0; }
+  .pl-table tbody tr:nth-child(even) td { background: #f6f6f7; }
   .pl-table th + th, .pl-table td + td { border-${ur ? 'right' : 'left'}: 0.2mm solid #d4d4d8; }
-  .pl-table th { height: ${G.tableHead}mm; background: #f4f4f5; color: #3f3f46; text-align: center; border-bottom: 0.3mm solid ${INK};
-    ${ur ? 'font-family: \'GMS Urdu\', serif; font-weight: 400; font-size: 7.8pt; line-height: 1.2;' : 'font-size: 5.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1;'} }
-  .pl-table td { height: ${G.row}mm; border-top: 0.2mm solid #e4e4e7; line-height: 1; text-align: center; }
-  .pl-table tbody tr:first-child td { border-top: 0; }
-  .pl-table tbody tr:nth-child(even) td { background: #fafafa; }
-  .pl-table td.pl-desc { text-align: ${ur ? 'right' : 'left'}; ${ur ? 'font-family: \'GMS Urdu\', serif; font-size: 7.8pt;' : 'font-size: 6.3pt; font-weight: 500; padding: 0 1mm;'} }
-  .pl-table td.pl-model { font-size: 5.9pt; font-weight: 700; padding: 0 0.5mm; direction: ltr; }
-  .pl-table td.pl-size { font-size: 5.7pt; font-weight: 500; color: #52525b; padding: 0 0.4mm; direction: ltr; }
-  .pl-table td.pl-price { font-size: 7.2pt; font-weight: 800; direction: ltr; text-align: ${ur ? 'center' : 'right'}; padding: 0 1.4mm; font-feature-settings: 'tnum' 1; }
-  .pl-table td.pl-price.pl-none { color: #a1a1aa; font-weight: 500; }
-  .pl-table col.c-desc { width: 33%; } .pl-table col.c-model { width: 25%; } .pl-table col.c-size { width: 24%; } .pl-table col.c-price { width: 18%; }
-  .pl-no-model col.c-desc { width: 50%; } .pl-no-model col.c-size { width: 30%; } .pl-no-model col.c-price { width: 20%; }
-  .pl-table td.pl-tight { font-size: 5.5pt; letter-spacing: -0.01em; }
+  .pl-table .pl-desc { text-align: ${ur ? 'right' : 'left'}; }
+  .pl-table td.pl-desc { font-weight: 800; color: #09090b; white-space: normal; ${ur ? 'direction: rtl;' : ''} }
+  .pl-table td.pl-desc.pl-urdu { font-weight: 700; line-height: 1; white-space: nowrap; overflow: visible; }
+  .pl-table td.pl-urdu span { display: inline-block; line-height: 2; margin: -10mm 0; }
+  .pl-table td.pl-desc.pl-two { white-space: normal; } .pl-table td.pl-desc.pl-two span { line-height: 1.55; margin: 0; }
+  .pl-table .pl-model, .pl-table .pl-size { padding: 0 1mm; }
+  .pl-table td.pl-model { white-space: normal; overflow-wrap: anywhere; }
+  .pl-table td.pl-size { font-weight: 500; color: #27272a; }
+  .pl-table .pl-price { text-align: right; padding: 0 3mm 0 1mm; }
+  .pl-table td.pl-price { font-weight: 800; color: #09090b; font-feature-settings: 'tnum' 1; }
+  .pl-table td.pl-price.pl-none { color: #71717a; font-weight: 500; }
+  .pl-tight td, .pl-tight th { padding: 0 1.8mm; } .pl-tight th { font-size: 6.4pt; }
+  .pl-tight .pl-price { padding: 0 1.8mm 0 0.6mm; }
 
-  /* Back page */
-  .pl-terms { width: ${columnWidth + 8}mm; flex: 0 0 ${columnWidth + 8}mm; display: flex; flex-direction: column; }
-  .pl-terms.pl-wide { width: 118mm; flex-basis: 118mm; }
-  .pl-terms h2 { margin: 0 0 1mm; background: ${RED}; color: #fff; text-align: center; border-radius: 1mm;
-    ${ur ? 'font-family: \'GMS Urdu\', serif; font-size: 12pt; font-weight: 400; line-height: 2; padding: 0 0 1.4mm;' : 'font-size: 10pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 2.6mm 0;'} }
-  .pl-terms ol { list-style: none; margin: 0; padding: 0; counter-reset: term; }
-  .pl-terms li { counter-increment: term; display: flex; gap: 2.2mm; align-items: baseline; border-bottom: 0.25mm dashed #a1a1aa;
-    ${ur ? 'padding: 1.2mm 0.5mm 2mm; font-size: 8.6pt; line-height: 2;' : 'padding: 2.2mm 0.5mm; font-size: 8pt; line-height: 1.45; color: #27272a;'} }
-  .pl-terms li::before { content: counter(term); flex: none; min-width: 4.2mm; height: 4.2mm; border-radius: 50%; background: #fdf2f3; color: ${RED}; font-family: 'GMS Sans', Arial, sans-serif;
-    font-size: 6.4pt; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; line-height: 1; direction: ltr; ${ur ? 'transform: translateY(-1mm);' : ''} }
-  .pl-terms li span { flex: 1; min-width: 0; }
-  .pl-brand { flex: 1 1 auto; direction: ltr; display: flex; flex-direction: column; align-items: center; padding: 6mm 4mm 0; }
-  .pl-logo { display: block; height: 70mm; width: auto; margin: 2mm auto 7mm; object-fit: contain; }
-  .pl-heading { text-align: center; font-size: 15pt; font-weight: 800; letter-spacing: 0.1em; margin: 0 0 2.5mm; }
-  .pl-brand .pl-pill { font-size: 16pt; padding: 2mm 6mm; border-radius: 1.6mm; }
-  .pl-effective { margin: 2.2mm 0 0; font-size: 8pt; font-weight: 500; color: #52525b; }
-  .pl-company { align-self: stretch; margin-top: auto; padding: 4mm 0 2mm; border-top: 0.6mm solid ${RED}; }
-  .pl-company strong { display: block; font-size: 14pt; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 2.5mm; }
-  .pl-company dl { display: grid; grid-template-columns: 16mm 1fr; gap: 1.6mm 3mm; margin: 0; }
-  .pl-company dt { font-size: 6.4pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #71717a; padding-top: 0.5mm; }
-  .pl-company dd { margin: 0; font-size: 8.6pt; font-weight: 600; }
-  .pl-foot { position: absolute; bottom: 2.4mm; left: ${G.margin}mm; right: ${G.margin}mm; display: flex; justify-content: space-between; direction: ltr;
-    font-size: 6.2pt; font-weight: 500; color: #71717a; }
+  /* Contact rows, in the box on page one and on the last page */
+  .pl-contact { display: flex; flex-direction: column; }
+  .pl-contact .pl-title { flex: none; }
+  .pl-contact dl { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; }
+  .pl-contact dl > div { flex: 1; min-height: 0; display: flex; align-items: center; gap: 3mm; padding: 0 3mm; }
+  .pl-contact dl > div + div { border-top: 0.2mm solid #d4d4d8; }
+  .pl-contact dt { flex: none; width: 17mm; font-size: 8pt; font-weight: 600; color: #52525b; ${ur ? `font-family: ${urduFont}; font-weight: 400; line-height: 1.6;` : ''} }
+  .pl-contact dd { margin: 0; min-width: 0; flex: 1; font-weight: 700; line-height: 1.3; direction: ltr; text-align: ${ur ? 'right' : 'left'}; overflow-wrap: anywhere; }
+  .pl-contact .pl-link[href^='tel:'] { white-space: nowrap; }
+  .pl-contact i { font-style: normal; }
+  .pl-contact .pl-web .pl-link { color: ${RED}; text-decoration: underline; text-decoration-thickness: 0.25mm; text-underline-offset: 0.8mm; }
+
+  /* Last page */
+  .pl-back { height: ${G.pageHeight - 2 * G.margin - G.footerGap - G.footer}mm; align-items: stretch; }
+  .pl-terms { flex: 0 0 157mm; display: flex; flex-direction: column; }
+  .pl-terms .pl-title, .pl-brand .pl-title { height: 11mm; flex: none; }
+  .pl-terms ol { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 1mm 5mm; counter-reset: term; display: flex; flex-direction: column; }
+  .pl-terms li { counter-increment: term; flex: 1 1 auto; max-height: 26mm; display: flex; align-items: center; gap: 4mm; font-weight: 500; }
+  .pl-terms li + li { border-top: 0.2mm solid #d4d4d8; }
+  .pl-terms li::before { content: counter(term); flex: none; width: 7mm; height: 7mm; border-radius: 50%; background: ${RED}; color: #fff; font-family: 'GMS Sans', Arial, sans-serif;
+    font-size: 9pt; font-weight: 800; display: flex; align-items: center; justify-content: center; line-height: 1; direction: ltr; }
+  .pl-terms li span { flex: 1; min-width: 0; text-wrap: pretty; }
+  .pl-terms li.pl-ltr span { line-height: 1.4; } .pl-terms li.pl-urdu span { line-height: 1.95; }
+  .pl-dense li { gap: 3mm; } .pl-dense li::before { width: 5mm; height: 5mm; font-size: 7pt; }
+  .pl-brand { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: ${G.gap}mm; }
+  .pl-cover { flex: 1; min-height: 0; direction: ltr; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .pl-cover svg { height: 74mm; width: 54mm; }
+  .pl-heading { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-top: 8mm; font-size: 19pt; font-weight: 800; letter-spacing: 0.05em; line-height: 1; }
+  .pl-heading .pl-pill { font-size: 15pt; letter-spacing: 0; }
+  .pl-effective { margin: 3.4mm 0 0; font-size: 9.5pt; font-weight: 500; color: #3f3f46; }
+  .pl-brand .pl-contact { flex: none; }
+  .pl-brand .pl-contact dt { font-size: 9pt; }
+
+  .pl-foot { position: absolute; bottom: ${G.margin}mm; left: ${G.margin}mm; right: ${G.margin}mm; height: ${G.footer}mm; display: grid; grid-template-columns: 1fr auto 1fr; gap: 4mm; align-items: end;
+    border-top: 0.25mm solid #a1a1aa; direction: ltr; font-size: 7.4pt; font-weight: 500; line-height: 1; color: #52525b; white-space: nowrap; }
+  .pl-foot span:last-child { text-align: right; }
+  .pl-foot .pl-link { color: ${RED}; font-weight: 700; }
   @page { size: A4 landscape; margin: 0; }
   @media print { html, body { margin: 0; } .pl-page { box-shadow: none !important; } }
   `;
 }
 
 const price = (value: number | null) => value === null ? '—' : value.toLocaleString('en-US');
+const isUrdu = (text: string) => /[\u0600-\u06FF]/.test(text);
 
-function columnMarkup(list: PrintablePriceList, column: PriceListColumn, lang: PriceListLanguage) {
+function titleMarkup(text: string, height: number, width: number, note = '', continued = '') {
+  const urdu = isUrdu(text);
+  const max = Math.min(13, height * (urdu ? 1.17 : 1.55));
+  const room = width - 6 - (note ? 3 + note.length * 1.75 : 0) - (continued ? 3 + continued.length * 1.6 : 0);
+  return `<div class="pl-title" style="height:${height}mm"><b class="${urdu ? 'pl-urdu' : 'pl-latin'}"${pt(urdu ? fit(text, room, max, 6) : fitName(text, room, max, 6))}>${escape(text)}</b>`
+    + `${continued ? `<span class="pl-cont">${continued}</span>` : ''}${note ? `<span>${escape(note)}</span>` : ''}</div>`;
+}
+
+function columnMarkup(list: PrintablePriceList, page: PriceListPage, column: PriceListColumn, lang: PriceListLanguage, closing = '') {
+  const { spec } = page;
   const label = LABELS[lang];
-  const ur = lang === 'ur' ? ' pl-urdu' : '';
-  return `<div class="pl-col">${column.map(placed => {
+  const width = priceListColumnWidth(spec.columns);
+  const tight = spec.columns > 3;
+  const text = Math.min(12.5, spec.row * 1.2);
+  // Prices and sizes each keep one size down the whole list, set by the longest of them.
+  const all = list.sections.flatMap(section => section.rows);
+  const longest = (values: string[]) => values.reduce((long, value) => value.length > long.length ? value : long, '');
+  const [longSize, longPrice] = [longest(all.map(row => row.size)), longest(all.map(row => price(row.price)))];
+  const tables = column.map(placed => {
     const section = list.sections[placed.section];
-    const rows = section.rows.slice(placed.from, placed.to);
-    // Sections whose rows carry no model numbers print without that column, giving the names more room.
+    // A column nobody filled in is left out, giving the names more room.
     const models = section.rows.some(row => row.model);
-    return `<section class="pl-sec">
-      <header class="pl-head"><div class="pl-title${ur}">${escape(sectionTitle(section, lang))}${placed.continued ? `<span class="pl-cont">${label.continued}</span>` : ''}</div>
-        <div class="pl-sub">${escape(section.subtitle)}</div></header>
-      <table class="pl-table${models ? '' : ' pl-no-model'}"><colgroup><col class="c-desc">${models ? '<col class="c-model">' : ''}<col class="c-size"><col class="c-price"></colgroup>
-        <thead><tr><th>${label.description}</th>${models ? `<th>${label.model}</th>` : ''}<th>${label.size}</th><th>${label.price}</th></tr></thead>
-        <tbody>${rows.map(row => `<tr><td class="pl-desc${lang === 'en' && rowDescription(row, lang).length > (models ? 18 : 26) ? ' pl-tight' : ''}">${escape(rowDescription(row, lang))}</td>`
-          + (models ? `<td class="pl-model${row.model.length > 13 ? ' pl-tight' : ''}">${escape(row.model)}</td>` : '')
-          + `<td class="pl-size">${escape(row.size)}</td><td class="pl-price${row.price === null ? ' pl-none' : ''}">${price(row.price)}</td></tr>`).join('')}</tbody>
+    const sizes = section.rows.some(row => row.size);
+    const share = { model: models ? 0.235 : 0, size: sizes ? (models ? 0.22 : 0.26) : 0, price: tight ? 0.21 : 0.2 };
+    const nameWidth = width * (1 - share.model - share.size - share.price) - (tight ? 3.8 : 6.2);
+    const sizeSize = pt(fit(longSize, width * share.size - 1.4, text * 0.8, 4));
+    const priceSize = pt(fit(longPrice, width * share.price - (tight ? 2.4 : 4), text, 5));
+    const rows = section.rows.slice(placed.from, placed.to).map(row => {
+      const name = rowDescription(row, lang);
+      const urdu = isUrdu(name) ? urduName(name, nameWidth, text * 0.88) : null;
+      return `<tr style="height:${spec.row}mm">` + (urdu
+        ? `<td class="pl-desc pl-urdu${urdu.two ? ' pl-two' : ''}"${pt(urdu.size)}><span>${escape(name)}</span></td>`
+        : `<td class="pl-desc"${pt(fitName(name, nameWidth, text, 5))}>${escape(name)}</td>`)
+        + (models ? `<td class="pl-model"${pt(fitName(row.model, width * share.model - 2.4, text * 0.8, 4))}>${escape(row.model)}</td>` : '')
+        + (sizes ? `<td class="pl-size"${sizeSize}>${escape(row.size)}</td>` : '')
+        + `<td class="pl-price${row.price === null ? ' pl-none' : ''}"${priceSize}>${price(row.price)}</td></tr>`;
+    }).join('');
+    const percent = (value: number) => `<col style="width:${(value * 100).toFixed(2)}%">`;
+    return `<section class="pl-box pl-sec">${titleMarkup(sectionTitle(section, lang), spec.title, width, section.subtitle, placed.continued ? label.continued : '')}
+      <table class="pl-table${models ? '' : ' pl-no-model'}${tight ? ' pl-tight' : ''}"><colgroup>${percent(1 - share.model - share.size - share.price)}${models ? percent(share.model) : ''}${sizes ? percent(share.size) : ''}${percent(share.price)}</colgroup>
+        <thead><tr style="height:${spec.head}mm"><th class="pl-desc">${label.description}</th>${models ? `<th class="pl-model">${label.model}</th>` : ''}${sizes ? `<th class="pl-size">${label.size}</th>` : ''}<th class="pl-price">${label.price}</th></tr></thead>
+        <tbody>${rows}</tbody>
       </table></section>`;
-  }).join('')}</div>`;
+  });
+  return `<div class="pl-col" style="width:${width}mm;gap:${spec.sectionGap}mm">${tables.join('')}${closing}</div>`;
 }
 
 const longDate = (date: string) => {
@@ -147,39 +240,64 @@ const longDate = (date: string) => {
 };
 
 /** The pages as HTML elements (without <html>), for the preview, printing and the PDF. */
-export function priceListPagesMarkup(list: PrintablePriceList, lang: PriceListLanguage = 'en', origin = '') {
+export function priceListPagesMarkup(list: PrintablePriceList, lang: PriceListLanguage = 'en') {
   const pages = layoutPriceList(list);
-  const links = list.company.links.split('\n').filter(Boolean);
-  const logo = `${origin}${PRICE_LIST_LOGO_URL}`;
+  const label = LABELS[lang];
+  const { company } = list;
+  const links = company.links.split('\n').filter(line => line.trim()).map(priceListLink);
+  const website = links.find(link => /^https?:/i.test(link.href));
   const effective = longDate(list.effectiveDate);
-  const footer = (index: number) => `<footer class="pl-foot"><span>${escape([list.number, list.company.name, effective && 'Prices effective ' + effective].filter(Boolean).join('  ·  '))}</span>`
-    + `<span>Prices in Pakistani rupees  ·  Page ${index + 1} of ${pages.length}</span></footer>`;
-  const banner = `<header class="pl-banner"><img src="${logo}" alt="GMS">
-    <div class="pl-banner-co"><strong>${escape(list.company.name)}</strong><span>${escape([list.company.address, list.company.contact].filter(Boolean).join('   ·   '))}</span></div>
+
+  const contactBox = (heading: string, titleHeight: number, width: number, height: number, withAddress: boolean) => {
+    const room = width - 27;
+    const count = links.length + (company.contact ? 1 : 0) + (withAddress && company.address ? 1 : 0);
+    const rowHeight = withAddress ? (count > 4 ? 9.5 : 13) : Math.min(19.25, (height - titleHeight) / Math.max(1, count));
+    const size = Math.min(11.5, rowHeight * 1.5);
+    const row = (name: string, value: string, plain: string, className = '') =>
+      `<div${className ? ` class="${className}"` : ''}><dt>${name}</dt><dd${pt(fitName(plain, room, size, 5.5))}>${value}</dd></div>`;
+    const rows = [
+      withAddress && company.address ? row(label.address, escape(company.address), company.address) : '',
+      company.contact ? row(label.phone, phoneLinks(company.contact), company.contact) : '',
+      ...links.map(link => row(link === website ? label.website : link.href.startsWith('mailto:') ? label.email : label.online, linkMarkup(link), link.text, link.href ? 'pl-web' : '')),
+    ].filter(Boolean);
+    return rows.length ? `<section class="pl-box pl-contact" style="height:${titleHeight + rows.length * rowHeight}mm">
+      ${titleMarkup(heading.replace('&amp;', '&'), titleHeight, width)}<dl>${rows.join('')}</dl></section>` : '';
+  };
+
+  const footer = (index: number) => `<footer class="pl-foot"><span>${escape([list.number, effective && 'Prices effective ' + effective].filter(Boolean).join('  ·  '))}</span>`
+    + `<span>${website ? linkMarkup(website) : escape(company.name)}</span><span>Prices in Pakistani rupees  ·  Page ${index + 1} of ${pages.length}</span></footer>`;
+  const banner = `<header class="pl-banner">${GMS_MARK}
+    <div class="pl-banner-co"><strong${pt(fitName(company.name, 155, 17, 9))}>${escape(company.name)}</strong><span${pt(fitName([company.address, company.contact].join('  ·  '), 155, 9, 6))}>${[escape(company.address), phoneLinks(company.contact)].filter(Boolean).join(' &#160;·&#160; ')}</span></div>
     <div class="pl-banner-title"><strong>${escape(list.heading)}</strong><span class="pl-pill">${escape(list.dateLabel)}</span></div></header>`;
+
   const terms = list.terms.map(term => termText(term, lang)).filter(Boolean);
+  const termSize = termsSize(terms);
   return pages.map((page, index) => {
-    if (page.kind === 'products') return `<div class="pl-page">${banner}<div class="pl-row">${page.columns.map(column => columnMarkup(list, column, lang)).join('')}</div>${footer(index)}</div>`;
-    return `<div class="pl-page"><div class="pl-row">
-      ${page.columns[0].length ? columnMarkup(list, page.columns[0], lang) : ''}
-      ${terms.length ? `<div class="pl-terms${page.columns[0].length ? '' : ' pl-wide'}"><h2>${LABELS[lang].terms}</h2><ol>${terms.map(term =>
-        `<li class="${lang === 'ur' && /[\u0600-\u06FF]/.test(term) ? 'pl-urdu' : 'pl-ltr'}"><span>${escape(term)}</span></li>`).join('')}</ol></div>` : ''}
+    if (page.kind === 'products') return `<div class="pl-page">${banner}<div class="pl-row">${page.columns.map((column, position) => columnMarkup(list, page, column, lang,
+      page.panel?.column === position ? contactBox(label.order, page.spec.title, priceListColumnWidth(page.spec.columns), page.panel.height, false) : '')).join('')}</div>${footer(index)}</div>`;
+    return `<div class="pl-page"><div class="pl-row pl-back">
+      ${terms.length ? `<section class="pl-box pl-terms${termSize < 9 ? ' pl-dense' : ''}">${titleMarkup(label.terms.replace('&amp;', '&'), 11, 157)}<ol>${terms.map(term =>
+        `<li class="${lang === 'ur' && isUrdu(term) ? 'pl-urdu' : 'pl-ltr'}"${pt(termSize)}><span>${escape(term)}</span></li>`).join('')}</ol></section>` : ''}
       <div class="pl-brand">
-        <img class="pl-logo" src="${logo}" alt="GMS Fans &amp; Home Appliances">
-        <p class="pl-heading">${escape(list.heading)}</p>
-        <span class="pl-pill">${escape(list.dateLabel)}</span>
-        ${effective ? `<p class="pl-effective">Prices effective from ${escape(effective)}</p>` : ''}
-        <div class="pl-company">
-          <strong>${escape(list.company.name)}</strong>
-          <dl>
-            ${list.company.address ? `<dt>Address</dt><dd>${escape(list.company.address)}</dd>` : ''}
-            ${list.company.contact ? `<dt>Phone</dt><dd>${escape(list.company.contact)}</dd>` : ''}
-            ${links.length ? `<dt>Online</dt><dd>${links.map(escape).join('   ·   ')}</dd>` : ''}
-          </dl>
-        </div>
+        <section class="pl-box pl-cover">${GMS_LOGO}
+          <div class="pl-heading"><span>${escape(list.heading)}</span><span class="pl-pill">${escape(list.dateLabel)}</span></div>
+          ${effective ? `<p class="pl-effective">Prices effective from ${escape(effective)}</p>` : ''}
+        </section>
+        ${contactBox(company.name, 11, terms.length ? 122 : 283, 0, true)}
       </div></div>${footer(index)}
     </div>`;
   }).join('');
+}
+
+/** The largest type at which all the terms fit their box. */
+function termsSize(terms: string[]) {
+  const height = G.pageHeight - 2 * G.margin - G.footerGap - G.footer - 11 - 2;
+  for (let size = 11.5; size > 6; size -= 0.5) {
+    const em = size * 0.3528;
+    const used = terms.reduce((sum, term) => sum + Math.ceil(term.length * em * (isUrdu(term) ? 0.46 : 0.53) / 134) * em * (isUrdu(term) ? 1.95 : 1.4) + Math.min(4, size * 0.35), 0);
+    if (used <= height) return size;
+  }
+  return 6;
 }
 
 export function priceListFileName(list: PrintablePriceList, lang: PriceListLanguage = 'en') {
@@ -190,7 +308,7 @@ export function priceListFileName(list: PrintablePriceList, lang: PriceListLangu
 export function priceListPaperHtml(list: PrintablePriceList, lang: PriceListLanguage = 'en', origin = '') {
   return `<!doctype html><html lang="${lang}" dir="${lang === 'ur' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${escape(priceListFileName(list, lang).slice(0, -4))}</title>
     <style>body { margin: 0; background: #fff; }${priceListStyles(lang, origin)}</style></head>
-    <body class="pl-sheet">${priceListPagesMarkup(list, lang, origin)}</body></html>`;
+    <body class="pl-sheet">${priceListPagesMarkup(list, lang)}</body></html>`;
 }
 
 const embed = async (url: string) => {
@@ -203,16 +321,39 @@ const embed = async (url: string) => {
   });
 };
 
+/** Where each link sits on its page, in millimetres, measured on the real layout. */
+async function linkAreas(list: PrintablePriceList, lang: PriceListLanguage) {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${G.pageWidth + 10}mm;height:${G.pageHeight}mm;border:0;visibility:hidden`;
+  const loaded = new Promise(done => { frame.onload = done; });
+  frame.srcdoc = priceListPaperHtml(list, lang, location.origin);
+  document.body.append(frame);
+  try {
+    await loaded;
+    const doc = frame.contentDocument!;
+    await doc.fonts.ready;
+    const mm = 25.4 / 96;
+    return [...doc.querySelectorAll('.pl-page')].map(page => {
+      const origin = page.getBoundingClientRect();
+      return [...page.querySelectorAll<HTMLAnchorElement>('a[href]')].flatMap(link => [...link.getClientRects()].map(box => ({
+        url: link.getAttribute('href')!, x: (box.left - origin.left) * mm, y: (box.top - origin.top) * mm, width: box.width * mm, height: box.height * mm })));
+    });
+  } finally {
+    frame.remove();
+  }
+}
+
 /**
  * Draws each page as the browser itself lays it out (through an SVG picture, so Urdu joins and reads right
- * to left exactly as in print) and saves the pages as one A4 landscape PDF.
+ * to left exactly as in print), lays the clickable links over it and saves the pages as one A4 landscape PDF.
  */
 export async function priceListPdfFile(list: PrintablePriceList, lang: PriceListLanguage = 'en', scale = 3): Promise<File> {
-  const [{ jsPDF }, font, latin, logo] = await Promise.all([import('jspdf'), embed(PRICE_LIST_FONT_URL), embed(PRICE_LIST_LATIN_FONT_URL), embed(PRICE_LIST_LOGO_URL)]);
+  const [{ jsPDF }, font, latin, areas] = await Promise.all([import('jspdf'), embed(PRICE_LIST_FONT_URL), embed(PRICE_LIST_LATIN_FONT_URL), linkAreas(list, lang)]);
   const width = Math.round(G.pageWidth * 96 / 25.4);
   const height = Math.round(G.pageHeight * 96 / 25.4);
   const css = priceListStyles(lang).replace(PRICE_LIST_FONT_URL, font).replace(PRICE_LIST_LATIN_FONT_URL, latin);
-  const parsed = new DOMParser().parseFromString('<div>' + priceListPagesMarkup(list, lang).split(PRICE_LIST_LOGO_URL).join(logo) + '</div>', 'text/html');
+  const parsed = new DOMParser().parseFromString('<div>' + priceListPagesMarkup(list, lang) + '</div>', 'text/html');
   const pages = [...parsed.querySelectorAll<HTMLElement>('.pl-page')];
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
   pdf.setProperties({ title: list.heading + ' ' + list.dateLabel, author: list.company.name });
@@ -241,6 +382,7 @@ export async function priceListPdfFile(list: PrintablePriceList, lang: PriceList
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     if (index) pdf.addPage('a4', 'landscape');
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, G.pageWidth, G.pageHeight, undefined, 'FAST');
+    for (const area of areas[index] ?? []) pdf.link(area.x, area.y, area.width, area.height, { url: area.url });
   }
   return new File([pdf.output('blob')], priceListFileName(list, lang), { type: 'application/pdf' });
 }
