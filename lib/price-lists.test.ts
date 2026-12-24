@@ -3,8 +3,8 @@ import test from 'node:test';
 import { createBlankLedger } from './erp-seed';
 import { diffLedger, buildLedger, type RowIndex } from './erp-sync';
 import {
-  GMS_WEBSITE, PRICE_LIST_SPECS, copyPriceListInput, deletePriceListRecord, layoutPriceList, normalizePriceList, priceListColumnHeight, priceListColumnUsed,
-  priceListDateLabel, priceListMissingPrices, priceListTemplate, savePriceListRecord, type PriceListInput, type PriceListRow, type PriceListSection,
+  GMS_WEBSITE, PRICE_LIST_GEOMETRY, copyPriceListInput, deletePriceListRecord, layoutPriceList, normalizePriceList, priceListColumnHeight, priceListColumnUsed,
+  priceListDateLabel, priceListMissingPrices, priceListTemplate, savePriceListRecord, type PriceListInput, type PriceListPage, type PriceListRow, type PriceListSection,
 } from './price-lists';
 
 const NOW = '2026-12-17T10:00:00.000Z';
@@ -88,24 +88,39 @@ test('a copy has new ids, the new date and the same prices', () => {
   assert.notEqual(copy.sections[0].rows[0].id, saved.sections[0].rows[0].id);
 });
 
-test('table edges line up: heading, column names and gap add up to whole or half rows, in every size', () => {
-  for (const spec of PRICE_LIST_SPECS) {
-    const halves = (spec.title + spec.head + spec.sectionGap) / spec.row * 2;
-    assert.ok(Math.abs(halves - Math.round(halves)) < 1e-9, JSON.stringify(spec));
-  }
-});
+/** How far down each column of a page ends, in millimetres. */
+const ends = (page: PriceListPage) => page.columns.map((column, index) => priceListColumnUsed(page.spec, column, page.rows[index]));
 
-test('the GMS rate list fills one page at the largest size, with three level columns', () => {
+test('the GMS rate list fills one page: ceiling fans on the left, everything else on the right, both ending level', () => {
   const [front, back, ...more] = layoutPriceList(priceListTemplate('2026-12-24'));
   assert.equal(more.length, 0);
   assert.equal(back.kind, 'back');
-  assert.equal(front.spec.columns, 3);
-  assert.equal(front.spec.row, Math.max(...PRICE_LIST_SPECS.map(spec => spec.row)));
-  assert.deepEqual(front.columns.map(column => column.map(placed => placed.section)), [[0], [1, 2, 3], [4, 5]]);
-  const [first, second, third] = front.columns.map(column => priceListColumnUsed(front.spec, column));
-  assert.ok(Math.abs(first - second) < 1e-9);
-  assert.equal(front.panel!.column, 2);
-  assert.ok(Math.abs(third + front.spec.sectionGap + front.panel!.height - first) < 1e-9);
+  assert.deepEqual(front.columns.map(column => column.map(placed => placed.section)), [[0, 1], [2, 3, 4, 5]]);
+  for (const end of ends(front)) assert.ok(Math.abs(end - priceListColumnHeight()) < 1e-6);
+});
+
+test('the page adjusts itself when products or sections are added or removed', () => {
+  const change = (edit: (sections: PriceListSection[]) => void) => { const list = priceListTemplate('2026-12-24'); edit(list.sections); return layoutPriceList(list)[0]; };
+  const original = change(() => {});
+  const full = (page: PriceListPage) => ends(page).forEach(end => assert.ok(Math.abs(end - priceListColumnHeight()) < 1e-6));
+  const more = change(sections => sections[2].rows.push(...section(3).rows));
+  full(more);
+  assert.notDeepEqual([more.spec, more.rows], [original.spec, original.rows]);
+  const wide = change(sections => sections.push(section(6), section(6), section(6), section(6)));
+  full(wide);
+  assert.ok(wide.spec.columns > original.spec.columns);
+  full(change(sections => sections.splice(3)));
+  // With very few products the rows stop growing at a sensible size, and the columns still end level.
+  const few = change(sections => sections.splice(2));
+  full(few);
+  const small = change(sections => { sections.splice(0, 2); sections.splice(2); });
+  assert.ok(Math.max(...small.rows) <= PRICE_LIST_GEOMETRY.rowMax * 1.35 + 1e-9);
+  assert.ok(Math.abs(ends(small)[0] - ends(small)[1]) < 1e-6);
+});
+
+test('a section that fits in one piece is not divided for a slightly bigger print', () => {
+  const [page] = layoutPriceList({ sections: [section(14)] });
+  assert.deepEqual(page.columns, [[{ section: 0, from: 0, to: 14, continued: false }]]);
 });
 
 test('any list places every row once, in order, inside its columns, with no stranded heading', () => {
@@ -117,9 +132,11 @@ test('any list places every row once, in order, inside its columns, with no stra
     assert.equal(pages.at(-1)!.kind, 'back');
     const seen: string[] = [];
     for (const page of pages.slice(0, -1)) {
-      assert.equal(page.columns.length, page.spec.columns);
+      assert.ok((page.columns.length || !sections.some(s => s.rows.length)) && page.columns.length <= page.spec.columns);
+      assert.equal(page.rows.length, page.columns.length);
       page.columns.forEach((column, index) => {
-        const used = priceListColumnUsed(page.spec, column) + (page.panel?.column === index ? (column.length ? page.spec.sectionGap : 0) + page.panel.height : 0);
+        const used = priceListColumnUsed(page.spec, column, page.rows[index]);
+        assert.ok(page.rows[index] >= PRICE_LIST_GEOMETRY.rowMin - 1e-6);
         assert.ok(used <= priceListColumnHeight() + 1e-6, 'a column runs over the footer');
         for (const placed of column) {
           assert.equal(placed.continued, placed.from > 0);
@@ -134,9 +151,8 @@ test('any list places every row once, in order, inside its columns, with no stra
 
 test('a long list prints smaller before it takes another page', () => {
   const rows = (count: number) => layoutPriceList({ sections: Array.from({ length: count }, () => section(9)) });
-  assert.equal(rows(3)[0].spec.row, 11);
   assert.equal(rows(8).length, 2);
-  assert.ok(rows(8)[0].spec.row < 11);
+  assert.ok(rows(8)[0].spec.row < rows(3)[0].spec.row);
   assert.ok(rows(20).length > 2);
 });
 
@@ -152,7 +168,24 @@ test('the website, email and phone numbers print as links; other text does not',
     for (const page of pages) assert.ok(page.includes(`href="${GMS_WEBSITE}"`) && page.includes('href="tel:03007439216"'));
   }
   const none = priceListPagesMarkup({ ...priceListTemplate('2026-12-24'), company: { name: 'GMS', address: '', contact: '', links: '' } }, 'en');
-  assert.ok(!none.includes('<a ') && !none.includes('pl-contact'));
+  assert.ok(!none.includes('<a ') && !none.includes('class="pl-strip') && !none.includes('pl-address"'));
+});
+
+test('page one holds only products; the last page is the terms beside one company panel', async () => {
+  const { priceListPagesMarkup } = await import('./price-list-paper');
+  for (const lang of ['en', 'ur'] as const) {
+    const [front, back] = priceListPagesMarkup(priceListTemplate('2026-12-24'), lang).split('class="pl-page"').slice(1);
+    const boxes = (page: string) => [...page.matchAll(/class="pl-box ([a-z-]+)/g)].map(match => match[1]);
+    assert.deepEqual(boxes(front), Array(6).fill('pl-sec'));
+    assert.deepEqual(boxes(back), ['pl-terms', 'pl-company']);
+    const panel = back.slice(back.indexOf('pl-company'));
+    for (const text of ['GMS Fans and Home Appliances', 'RATE LIST', '(Dec-2026)', '<b>99.9%</b> COPPER WIRE', '0300-7439216', 'G.M.S INDUSTRIES', 'G.T Road, Near Punjab University, Gujranwala', GMS_WEBSITE])
+      assert.ok(panel.includes(text), text);
+  }
+  // The selling line can be changed or left out.
+  const list = priceListTemplate('2026-12-24');
+  assert.equal(normalizePriceList({ ...list, company: { ...list.company, claim: '  Two  year guarantee ' } }).company.claim, 'Two year guarantee');
+  assert.ok(!priceListPagesMarkup({ ...list, company: { ...list.company, claim: '' } }, 'en').includes('pl-claim"'));
 });
 
 test('price lists sync record by record like every other list', () => {

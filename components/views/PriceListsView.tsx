@@ -308,13 +308,13 @@ function TermDialog({ term, commit, onClose }: { term?: PriceListTerm; commit: C
 
 function DetailsDialog({ list, commit, onClose }: { list: PriceList; commit: Commit; onClose: () => void }) {
   const [form, setForm] = useState({ name: list.name, effectiveDate: list.effectiveDate, dateLabel: list.dateLabel, heading: list.heading,
-    companyName: list.company.name, address: list.company.address, contact: list.company.contact, links: list.company.links });
+    companyName: list.company.name, address: list.company.address, contact: list.company.contact, links: list.company.links, claim: list.company.claim ?? '' });
   const [error, setError] = useState('');
   const set = (patch: Partial<typeof form>) => setForm(previous => ({ ...previous, ...patch }));
   function submit(event: FormEvent) {
     event.preventDefault();
-    const { companyName, address, contact, links, ...details } = form;
-    const result = commit(input => ({ ...input, ...details, company: { name: companyName, address, contact, links } }));
+    const { companyName, address, contact, links, claim, ...details } = form;
+    const result = commit(input => ({ ...input, ...details, company: { name: companyName, address, contact, links, claim } }));
     if (result) setError(result); else onClose();
   }
   return <Modal open onClose={onClose} title="Edit list details" subtitle={list.number + ' · ' + list.name} maxWidth="max-w-3xl"
@@ -343,6 +343,9 @@ function DetailsDialog({ list, commit, onClose }: { list: PriceList; commit: Com
       </Field>
       <Field label="Contact numbers" className="sm:col-span-2">
         <input className={inputClass} maxLength={120} value={form.contact} onChange={event => set({ contact: event.target.value })} />
+      </Field>
+      <Field label="Selling line" hint="Printed beside the phone numbers on the last page, for example 99.9% COPPER WIRE. Leave empty for none." className="sm:col-span-2">
+        <input className={inputClass} maxLength={40} value={form.claim} onChange={event => set({ claim: event.target.value })} />
       </Field>
       <Field label="Website, email and social links" hint="One per line, up to 4." className="sm:col-span-2">
         <textarea className={cn(inputClass, 'min-h-[76px] py-2')} value={form.links} onChange={event => set({ links: event.target.value })} />
@@ -581,6 +584,7 @@ function PriceListDetail({ list, onBack, onOpen }: { list: PriceList; onBack: ()
         {([
           ['List name', list.name], ['Number', list.number], ['Prices start on', formatDate(list.effectiveDate)], ['Date printed on the list', list.dateLabel],
           ['Heading', list.heading], ['Company name', list.company.name], ['Address', list.company.address], ['Contact numbers', list.company.contact],
+          ['Selling line', list.company.claim ?? ''],
           ['Website, email and social links', list.company.links.split('\n').filter(Boolean).join(' · ')], ['Last saved', savedAt(list.updatedAt)],
         ] as const).map(([label, value]) => <div key={label}>
           <dt className="text-xs font-medium text-fg-3">{label}</dt>

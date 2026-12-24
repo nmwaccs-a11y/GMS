@@ -1,9 +1,9 @@
 import { GMS_LOGO, GMS_MARK } from './gms-logo';
-import { PRICE_LIST_GEOMETRY as G, layoutPriceList, priceListColumnWidth, type PriceList, type PriceListColumn, type PriceListInput, type PriceListLanguage, type PriceListPage } from './price-lists';
+import { PRICE_LIST_GEOMETRY as G, layoutPriceList, priceListColumnWidth, textEms, type PriceList, type PriceListColumn, type PriceListInput, type PriceListLanguage, type PriceListPage } from './price-lists';
 
 /**
  * The printed price list: A4 landscape pages with the logo banner and the products in boxed tables, and a last
- * page with the terms in one box beside the logo and the contact details. The website, email and phone
+ * page with the terms in one box beside the company's own panel: logo, date, phone numbers and address. The website, email and phone
  * numbers are links. English pages read left to right; Urdu pages read right to left, with Urdu headings,
  * descriptions and terms.
  */
@@ -15,9 +15,6 @@ export const PRICE_LIST_FONT_URL = '/fonts/noto-nastaliq-urdu-arabic.woff2';
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (value: string) => value.replace(/[&<>"']/g, character => entities[character]);
 
-/** About how wide bold text runs, in ems. Slightly generous, so a fitted text never touches its box. */
-const textEms = (text: string) => /[\u0600-\u06FF]/.test(text) ? text.length * 0.56
-  : [...text].reduce((sum, letter) => sum + (/[A-Z@&%—]/.test(letter) ? 0.73 : /\d/.test(letter) ? 0.68 : /[a-z]/.test(letter) ? 0.57 : /[ .,:;'|/()]/.test(letter) ? 0.34 : 0.48), 0);
 /**
  * The largest size in points, up to `max`, at which `text` fits `lines` lines of `width` millimetres. Long names
  * print a little smaller instead of being cut off.
@@ -29,7 +26,7 @@ function fit(text: string, width: number, max: number, min: number, lines = 1) {
 /** One line at full size when it fits; otherwise two smaller lines. */
 const fitName = (text: string, width: number, max: number, min: number) => {
   const single = fit(text, width, max, 1);
-  return single >= max * 0.7 ? single : fit(text, width, max * 0.7, min, 2);
+  return single >= max * 0.64 ? single : fit(text, width, max * 0.7, min, 2);
 };
 /** Urdu needs taller lines, so it goes to two lines only when one would be hard to read. */
 function urduName(text: string, width: number, max: number) {
@@ -47,6 +44,13 @@ export function priceListLink(line: string): PriceListLink {
     return { text: text.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''), href: /^https?:/i.test(text) ? text : 'https://' + text };
   return { text, href: '' };
 }
+const icon = (path: string) => `<svg class="pl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const ICONS = {
+  phone: icon('<path d="M5 3h4l2 5-2.6 1.6a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2A2 2 0 0 1 5 3z"/>'),
+  pin: icon('<path d="M12 21.5s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="9.5" r="2.6"/>'),
+  globe: icon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9s1.3-6.3 3.9-9z"/>'),
+  mail: icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>'),
+};
 const linkMarkup = ({ text, href }: PriceListLink) =>
   href ? `<a class="pl-link" href="${escape(href)}" target="_blank" rel="noopener noreferrer">${escape(text)}</a>` : `<span>${escape(text)}</span>`;
 const phoneLinks = (contact: string) => contact.split(',').map(part => part.trim()).filter(Boolean).map(part => {
@@ -70,16 +74,15 @@ export const missingUrdu = (list: Pick<PriceListInput, 'terms' | 'sections'>) =>
   + termsWithoutUrdu(list);
 
 const LABELS = {
-  en: { description: 'Description', model: 'Model No.', size: 'Size', price: 'Price (Rs)', terms: 'Terms &amp; Conditions', continued: 'continued',
-    order: 'Orders &amp; Enquiries', contact: 'Contact', address: 'Address', phone: 'Phone', website: 'Website', email: 'Email', online: 'Online' },
-  ur: { description: 'تفصیل', model: 'ماڈل نمبر', size: 'سائز', price: 'قیمت', terms: 'شرائط و ضوابط', continued: 'جاری',
-    order: 'آرڈر اور معلومات', contact: 'رابطہ', address: 'پتہ', phone: 'فون', website: 'ویب سائٹ', email: 'ای میل', online: 'آن لائن' },
+  en: { description: 'Description', model: 'Model No.', size: 'Size', price: 'Price (Rs)', terms: 'Terms &amp; Conditions', continued: 'continued' },
+  ur: { description: 'تفصیل', model: 'ماڈل نمبر', size: 'سائز', price: 'قیمت', terms: 'شرائط و ضوابط', continued: 'جاری' },
 };
 
 export const PRICE_LIST_LATIN_FONT_URL = '/fonts/inter-latin-wght.woff2';
 
 const RED = '#c8102e';
 const INK = '#18181b';
+const GREY = '#d4d4d8';
 
 export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   const ur = lang === 'ur';
@@ -94,6 +97,7 @@ export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   .pl-page:last-child { break-after: auto; page-break-after: auto; }
   .pl-page svg { display: block; }
   .pl-row { display: flex; gap: ${G.gap}mm; align-items: flex-start; }
+  .pl-products { justify-content: center; }
   .pl-urdu { font-family: ${urduFont}; direction: rtl; font-weight: 400; }
   .pl-ltr { direction: ltr; unicode-bidi: isolate; }
   .pl-link { color: inherit; text-decoration: none; }
@@ -123,7 +127,7 @@ export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   .pl-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
   .pl-table th, .pl-table td { padding: 0 3mm; vertical-align: middle; overflow: hidden; line-height: 1.12; text-align: center; white-space: nowrap; }
   .pl-table th { background: #e4e4e7; color: ${INK}; border-bottom: 0.25mm solid ${INK}; line-height: 1;
-    ${ur ? `font-family: ${urduFont}; font-weight: 700; font-size: 6.6pt; overflow: visible;` : 'font-size: 7.4pt; font-weight: 700;'} }
+    ${ur ? `font-family: ${urduFont}; font-weight: 700; overflow: visible;` : 'font-size: 7.4pt; font-weight: 700;'} }
   .pl-table td { border-bottom: 0.2mm solid #d4d4d8; font-weight: 600; direction: ltr; }
   .pl-table tbody tr:last-child td { border-bottom: 0; }
   .pl-table tbody tr:nth-child(even) td { background: #f6f6f7; }
@@ -142,22 +146,11 @@ export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   .pl-tight td, .pl-tight th { padding: 0 1.8mm; } .pl-tight th { font-size: 6.4pt; }
   .pl-tight .pl-price { padding: 0 1.8mm 0 0.6mm; }
 
-  /* Contact rows, in the box on page one and on the last page */
-  .pl-contact { display: flex; flex-direction: column; }
-  .pl-contact .pl-title { flex: none; }
-  .pl-contact dl { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; }
-  .pl-contact dl > div { flex: 1; min-height: 0; display: flex; align-items: center; gap: 3mm; padding: 0 3mm; }
-  .pl-contact dl > div + div { border-top: 0.2mm solid #d4d4d8; }
-  .pl-contact dt { flex: none; width: 17mm; font-size: 8pt; font-weight: 600; color: #52525b; ${ur ? `font-family: ${urduFont}; font-weight: 400; line-height: 1.6;` : ''} }
-  .pl-contact dd { margin: 0; min-width: 0; flex: 1; font-weight: 700; line-height: 1.3; direction: ltr; text-align: ${ur ? 'right' : 'left'}; overflow-wrap: anywhere; }
-  .pl-contact .pl-link[href^='tel:'] { white-space: nowrap; }
-  .pl-contact i { font-style: normal; }
-  .pl-contact .pl-web .pl-link { color: ${RED}; text-decoration: underline; text-decoration-thickness: 0.25mm; text-underline-offset: 0.8mm; }
-
-  /* Last page */
+  /* Last page: the terms and the company panel share one black, red and grey band across the top */
   .pl-back { height: ${G.pageHeight - 2 * G.margin - G.footerGap - G.footer}mm; align-items: stretch; }
+  .pl-band { flex: none; height: 19mm; background: ${INK}; border-bottom: 4mm solid ${GREY}; box-shadow: inset 0 -1.4mm 0 ${RED}; display: flex; align-items: center; justify-content: center; padding-bottom: 1.4mm; }
+  .pl-band h2 { margin: 0; color: #fff; font-size: 17pt; font-weight: 800; line-height: 1; ${ur ? 'font-weight: 700; font-size: 16pt; line-height: 2; margin: -10mm 0;' : ''} }
   .pl-terms { flex: 0 0 157mm; display: flex; flex-direction: column; }
-  .pl-terms .pl-title, .pl-brand .pl-title { height: 11mm; flex: none; }
   .pl-terms ol { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 1mm 5mm; counter-reset: term; display: flex; flex-direction: column; }
   .pl-terms li { counter-increment: term; flex: 1 1 auto; max-height: 26mm; display: flex; align-items: center; gap: 4mm; font-weight: 500; }
   .pl-terms li + li { border-top: 0.2mm solid #d4d4d8; }
@@ -166,14 +159,24 @@ export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   .pl-terms li span { flex: 1; min-width: 0; text-wrap: pretty; }
   .pl-terms li.pl-ltr span { line-height: 1.4; } .pl-terms li.pl-urdu span { line-height: 1.95; }
   .pl-dense li { gap: 3mm; } .pl-dense li::before { width: 5mm; height: 5mm; font-size: 7pt; }
-  .pl-brand { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: ${G.gap}mm; }
-  .pl-cover { flex: 1; min-height: 0; direction: ltr; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .pl-cover svg { height: 74mm; width: 54mm; }
-  .pl-heading { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-top: 8mm; font-size: 19pt; font-weight: 800; letter-spacing: 0.05em; line-height: 1; }
-  .pl-heading .pl-pill { font-size: 15pt; letter-spacing: 0; }
-  .pl-effective { margin: 3.4mm 0 0; font-size: 9.5pt; font-weight: 500; color: #3f3f46; }
-  .pl-brand .pl-contact { flex: none; }
-  .pl-brand .pl-contact dt { font-size: 9pt; }
+  .pl-company { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; direction: ltr; text-align: center; }
+  .pl-company p { margin: 0; }
+  .pl-cover { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 3mm 0; }
+  .pl-cover svg { height: 70mm; width: 51.1mm; flex: none; }
+  .pl-heading strong { display: block; font-weight: 800; letter-spacing: 0.02em; line-height: 1; }
+  .pl-heading span { display: block; margin-top: 2.2mm; font-size: 15pt; font-weight: 700; line-height: 1; }
+  .pl-icon { width: 1.35em; height: 1.35em; flex: none; }
+  .pl-strip { flex: none; height: 10mm; background: ${GREY}; display: flex; align-items: center; justify-content: space-between; padding: 0 6mm; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .pl-strip.pl-single { justify-content: center; }
+  .pl-claim { font-weight: 800; color: #8f3a06; } .pl-claim b { font-weight: 800; color: ${INK}; }
+  .pl-phone { display: flex; align-items: center; gap: 1.6mm; } .pl-phone i { font-style: normal; }
+  .pl-base { flex: none; background: ${INK}; border-top: 1.4mm solid ${RED}; color: #fff; padding: 4.6mm 5mm 5mm; }
+  .pl-name { display: flex; align-items: center; justify-content: center; gap: 2mm; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1; color: #ffc20e; }
+  .pl-name .pl-icon { color: #fff; background: ${RED}; border-radius: 50%; padding: 0.24em; width: 1.5em; height: 1.5em; }
+  .pl-address { margin-top: 2mm !important; font-weight: 600; line-height: 1.25; }
+  .pl-online { margin-top: 3mm !important; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6mm 6mm; font-weight: 700; line-height: 1.2; }
+  .pl-online > span { display: inline-flex; align-items: center; gap: 1.4mm; }
+  .pl-online .pl-link { text-decoration: underline; text-decoration-thickness: 0.2mm; text-underline-offset: 0.8mm; }
 
   .pl-foot { position: absolute; bottom: ${G.margin}mm; left: ${G.margin}mm; right: ${G.margin}mm; height: ${G.footer}mm; display: grid; grid-template-columns: 1fr auto 1fr; gap: 4mm; align-items: end;
     border-top: 0.25mm solid #a1a1aa; direction: ltr; font-size: 7.4pt; font-weight: 500; line-height: 1; color: #52525b; white-space: nowrap; }
@@ -195,12 +198,12 @@ function titleMarkup(text: string, height: number, width: number, note = '', con
     + `${continued ? `<span class="pl-cont">${continued}</span>` : ''}${note ? `<span>${escape(note)}</span>` : ''}</div>`;
 }
 
-function columnMarkup(list: PrintablePriceList, page: PriceListPage, column: PriceListColumn, lang: PriceListLanguage, closing = '') {
+function columnMarkup(list: PrintablePriceList, page: PriceListPage, column: PriceListColumn, rowHeight: number, lang: PriceListLanguage) {
   const { spec } = page;
   const label = LABELS[lang];
   const width = priceListColumnWidth(spec.columns);
   const tight = spec.columns > 3;
-  const text = Math.min(12.5, spec.row * 1.2);
+  const { text } = spec;
   // Prices and sizes each keep one size down the whole list, set by the longest of them.
   const all = list.sections.flatMap(section => section.rows);
   const longest = (values: string[]) => values.reduce((long, value) => value.length > long.length ? value : long, '');
@@ -216,8 +219,8 @@ function columnMarkup(list: PrintablePriceList, page: PriceListPage, column: Pri
     const priceSize = pt(fit(longPrice, width * share.price - (tight ? 2.4 : 4), text, 5));
     const rows = section.rows.slice(placed.from, placed.to).map(row => {
       const name = rowDescription(row, lang);
-      const urdu = isUrdu(name) ? urduName(name, nameWidth, text * 0.88) : null;
-      return `<tr style="height:${spec.row}mm">` + (urdu
+      const urdu = isUrdu(name) ? urduName(name, nameWidth, Math.min(text * 0.88, spec.row * 1.08)) : null;
+      return `<tr style="height:${rowHeight.toFixed(3)}mm">` + (urdu
         ? `<td class="pl-desc pl-urdu${urdu.two ? ' pl-two' : ''}"${pt(urdu.size)}><span>${escape(name)}</span></td>`
         : `<td class="pl-desc"${pt(fitName(name, nameWidth, text, 5))}>${escape(name)}</td>`)
         + (models ? `<td class="pl-model"${pt(fitName(row.model, width * share.model - 2.4, text * 0.8, 4))}>${escape(row.model)}</td>` : '')
@@ -227,11 +230,11 @@ function columnMarkup(list: PrintablePriceList, page: PriceListPage, column: Pri
     const percent = (value: number) => `<col style="width:${(value * 100).toFixed(2)}%">`;
     return `<section class="pl-box pl-sec">${titleMarkup(sectionTitle(section, lang), spec.title, width, section.subtitle, placed.continued ? label.continued : '')}
       <table class="pl-table${models ? '' : ' pl-no-model'}${tight ? ' pl-tight' : ''}"><colgroup>${percent(1 - share.model - share.size - share.price)}${models ? percent(share.model) : ''}${sizes ? percent(share.size) : ''}${percent(share.price)}</colgroup>
-        <thead><tr style="height:${spec.head}mm"><th class="pl-desc">${label.description}</th>${models ? `<th class="pl-model">${label.model}</th>` : ''}${sizes ? `<th class="pl-size">${label.size}</th>` : ''}<th class="pl-price">${label.price}</th></tr></thead>
+        <thead><tr style="height:${spec.head}mm${lang === 'ur' ? `;font-size:${(spec.head * 1.22).toFixed(1)}pt` : ''}"><th class="pl-desc">${label.description}</th>${models ? `<th class="pl-model">${label.model}</th>` : ''}${sizes ? `<th class="pl-size">${label.size}</th>` : ''}<th class="pl-price">${label.price}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></section>`;
   });
-  return `<div class="pl-col" style="width:${width}mm;gap:${spec.sectionGap}mm">${tables.join('')}${closing}</div>`;
+  return `<div class="pl-col" style="width:${width}mm;gap:${spec.sectionGap}mm">${tables.join('')}</div>`;
 }
 
 const longDate = (date: string) => {
@@ -248,22 +251,6 @@ export function priceListPagesMarkup(list: PrintablePriceList, lang: PriceListLa
   const website = links.find(link => /^https?:/i.test(link.href));
   const effective = longDate(list.effectiveDate);
 
-  const contactBox = (heading: string, titleHeight: number, width: number, height: number, withAddress: boolean) => {
-    const room = width - 27;
-    const count = links.length + (company.contact ? 1 : 0) + (withAddress && company.address ? 1 : 0);
-    const rowHeight = withAddress ? (count > 4 ? 9.5 : 13) : Math.min(19.25, (height - titleHeight) / Math.max(1, count));
-    const size = Math.min(11.5, rowHeight * 1.5);
-    const row = (name: string, value: string, plain: string, className = '') =>
-      `<div${className ? ` class="${className}"` : ''}><dt>${name}</dt><dd${pt(fitName(plain, room, size, 5.5))}>${value}</dd></div>`;
-    const rows = [
-      withAddress && company.address ? row(label.address, escape(company.address), company.address) : '',
-      company.contact ? row(label.phone, phoneLinks(company.contact), company.contact) : '',
-      ...links.map(link => row(link === website ? label.website : link.href.startsWith('mailto:') ? label.email : label.online, linkMarkup(link), link.text, link.href ? 'pl-web' : '')),
-    ].filter(Boolean);
-    return rows.length ? `<section class="pl-box pl-contact" style="height:${titleHeight + rows.length * rowHeight}mm">
-      ${titleMarkup(heading.replace('&amp;', '&'), titleHeight, width)}<dl>${rows.join('')}</dl></section>` : '';
-  };
-
   const footer = (index: number) => `<footer class="pl-foot"><span>${escape([list.number, effective && 'Prices effective ' + effective].filter(Boolean).join('  ·  '))}</span>`
     + `<span>${website ? linkMarkup(website) : escape(company.name)}</span><span>Prices in Pakistani rupees  ·  Page ${index + 1} of ${pages.length}</span></footer>`;
   const banner = `<header class="pl-banner">${GMS_MARK}
@@ -273,25 +260,38 @@ export function priceListPagesMarkup(list: PrintablePriceList, lang: PriceListLa
   const terms = list.terms.map(term => termText(term, lang)).filter(Boolean);
   const termSize = termsSize(terms);
   return pages.map((page, index) => {
-    if (page.kind === 'products') return `<div class="pl-page">${banner}<div class="pl-row">${page.columns.map((column, position) => columnMarkup(list, page, column, lang,
-      page.panel?.column === position ? contactBox(label.order, page.spec.title, priceListColumnWidth(page.spec.columns), page.panel.height, false) : '')).join('')}</div>${footer(index)}</div>`;
+    if (page.kind === 'products') return `<div class="pl-page">${banner}<div class="pl-row pl-products">${page.columns.map((column, position) =>
+      columnMarkup(list, page, column, page.rows[position], lang)).join('')}</div>${footer(index)}</div>`;
     return `<div class="pl-page"><div class="pl-row pl-back">
-      ${terms.length ? `<section class="pl-box pl-terms${termSize < 9 ? ' pl-dense' : ''}">${titleMarkup(label.terms.replace('&amp;', '&'), 11, 157)}<ol>${terms.map(term =>
+      ${terms.length ? `<section class="pl-box pl-terms${termSize < 9 ? ' pl-dense' : ''}"><div class="pl-band"><h2 class="${lang === 'ur' ? 'pl-urdu' : ''}">${label.terms}</h2></div><ol>${terms.map(term =>
         `<li class="${lang === 'ur' && isUrdu(term) ? 'pl-urdu' : 'pl-ltr'}"${pt(termSize)}><span>${escape(term)}</span></li>`).join('')}</ol></section>` : ''}
-      <div class="pl-brand">
-        <section class="pl-box pl-cover">${GMS_LOGO}
-          <div class="pl-heading"><span>${escape(list.heading)}</span><span class="pl-pill">${escape(list.dateLabel)}</span></div>
-          ${effective ? `<p class="pl-effective">Prices effective from ${escape(effective)}</p>` : ''}
-        </section>
-        ${contactBox(company.name, 11, terms.length ? 122 : 283, 0, true)}
-      </div></div>${footer(index)}
-    </div>`;
+      ${companyPanel(list, links, terms.length ? 122 : G.pageWidth - 2 * G.margin)}
+    </div>${footer(index)}</div>`;
   }).join('');
+}
+
+/** The company's panel, laid out like the cover of the GMS rate list: one frame from the logo down to the address. */
+function companyPanel(list: PrintablePriceList, links: PriceListLink[], width: number) {
+  const { company } = list;
+  const [, figure = '', words = ''] = /^([\d.,]+\s*%?)?\s*(.*)$/.exec(company.claim ?? '') ?? [];
+  const claim = company.claim ? `<span class="pl-claim">${figure ? `<b>${escape(figure)}</b> ` : ''}${escape(words)}</span>` : '';
+  const phone = company.contact ? `<span class="pl-phone">${ICONS.phone}<span>${phoneLinks(company.contact)}</span></span>` : '';
+  const strip = claim || phone ? `<div class="pl-strip${claim && phone ? '' : ' pl-single'}"${pt(fit((company.claim ?? '') + company.contact, width - 26, 10.5, 5.5))}>${claim}${phone}</div>` : '';
+  const online = links.length ? `<p class="pl-online"${pt(fit(links.map(link => link.text).join('      '), (width - 24) * (links.length > 2 ? 1.7 : 1), 11, 7))}>${links.map(link =>
+    `<span>${link.href.startsWith('mailto:') ? ICONS.mail : ICONS.globe}${linkMarkup(link)}</span>`).join('')}</p>` : '';
+  return `<section class="pl-box pl-company"><div class="pl-band"></div>
+    <div class="pl-cover">${GMS_LOGO}<div class="pl-heading"><strong${pt(fit(list.heading, width - 16, 30, 12))}>${escape(list.heading)}</strong><span>(${escape(list.dateLabel)})</span></div></div>
+    ${strip}
+    <div class="pl-base">
+      <p class="pl-name"${pt(fitName(company.name, width - 24, 19, 9))}>${ICONS.pin}<span>${escape(company.name)}</span></p>
+      ${company.address ? `<p class="pl-address"${pt(fitName(company.address, width - 14, 11, 7))}>${escape(company.address)}</p>` : ''}
+      ${online}
+    </div></section>`;
 }
 
 /** The largest type at which all the terms fit their box. */
 function termsSize(terms: string[]) {
-  const height = G.pageHeight - 2 * G.margin - G.footerGap - G.footer - 11 - 2;
+  const height = G.pageHeight - 2 * G.margin - G.footerGap - G.footer - 19 - 2;
   for (let size = 11.5; size > 6; size -= 0.5) {
     const em = size * 0.3528;
     const used = terms.reduce((sum, term) => sum + Math.ceil(term.length * em * (isUrdu(term) ? 0.46 : 0.53) / 134) * em * (isUrdu(term) ? 1.95 : 1.4) + Math.min(4, size * 0.35), 0);

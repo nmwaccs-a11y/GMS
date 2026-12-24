@@ -43,6 +43,8 @@ export interface PriceListCompany {
   contact: string;
   /** Website, email and social links, one per line. */
   links: string;
+  /** A short selling line printed beside the phone numbers on the last page. */
+  claim?: string;
 }
 
 export interface PriceList {
@@ -73,6 +75,7 @@ export const DEFAULT_PRICE_LIST_COMPANY: PriceListCompany = {
   address: 'G.T Road, Near Punjab University, Gujranwala',
   contact: '0300-7439216, 055-3413116',
   links: GMS_WEBSITE,
+  claim: '99.9% COPPER WIRE',
 };
 
 /** The terms printed on the GMS rate list, in English and in the company's own Urdu. Both can be edited on each list. */
@@ -234,6 +237,7 @@ export function normalizePriceList(input: PriceListInput): PriceListInput {
     address: within('The address', clean(input.company?.address), 120),
     contact: within('The contact numbers', clean(input.company?.contact), 120),
     links: within('The website and links', String(input.company?.links ?? '').split('\n').map(clean).filter(Boolean).slice(0, 4).join('\n'), 240),
+    claim: within('The selling line', clean(input.company?.claim), 40),
   };
   if (!company.name) throw new Error('Enter the company name to print on the list.');
   return { name, heading: within('The heading', clean(input.heading), 40) || 'RETAIL PRICE LIST', dateLabel, effectiveDate: input.effectiveDate, company, terms, sections };
@@ -270,31 +274,21 @@ export const priceListMissingPrices = (list: Pick<PriceList, 'sections'>) =>
 /* ---------- Page layout ---------- */
 
 /** Sizes in millimetres on an A4 landscape page; the printed sheet uses the same numbers. */
-export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, banner: 17, bannerGap: 3, footer: 5.5, footerGap: 3, panelMin: 34, panelMax: 60 };
+export const PRICE_LIST_GEOMETRY = { pageWidth: 297, pageHeight: 210, margin: 7, gap: 4, banner: 17, bannerGap: 3, footer: 5.5, footerGap: 3, widest: 190, rowMin: 6.2, rowMax: 13 };
 /** Room for the tables between the banner and the footer of a product page. */
 export const priceListColumnHeight = () => {
   const g = PRICE_LIST_GEOMETRY;
   return g.pageHeight - 2 * g.margin - g.banner - g.bannerGap - g.footerGap - g.footer;
 };
 
-/** How large the tables print. */
-export interface PriceListSpec { columns: number; title: number; head: number; row: number; sectionGap: number }
-/**
- * From roomy to compact. A heading, its column names and the space after a table always add up to one and a
- * half or two rows, so rows and table edges line up across the columns.
- */
-export const PRICE_LIST_SPECS: PriceListSpec[] = [
-  { columns: 2, title: 8, head: 5.5, row: 11, sectionGap: 3 },
-  { columns: 3, title: 8, head: 5.5, row: 11, sectionGap: 3 },
-  { columns: 3, title: 7.2, head: 4.6, row: 9.6, sectionGap: 2.6 },
-  { columns: 3, title: 8, head: 5.3, row: 8.4, sectionGap: 3.5 },
-  { columns: 4, title: 8, head: 5.3, row: 8.4, sectionGap: 3.5 },
-  { columns: 4, title: 7.2, head: 4.8, row: 7.4, sectionGap: 2.8 },
-  { columns: 4, title: 6.4, head: 4.4, row: 6.6, sectionGap: 2.4 },
-];
+/** How large the tables print. Everything follows from the row height, which follows from how much there is to print. */
+export interface PriceListSpec { columns: number; row: number; title: number; head: number; sectionGap: number; text: number }
+const between = (low: number, value: number, high: number) => Math.min(high, Math.max(low, value));
+export const priceListSpec = (columns: number, row: number): PriceListSpec =>
+  ({ columns, row, title: between(6.2, row * 0.9, 10), head: between(4.4, row * 0.65, 6), sectionGap: between(2.4, row * 0.38, 4), text: Math.min(13.5, row * 1.45) });
 export const priceListColumnWidth = (columns: number) => {
   const g = PRICE_LIST_GEOMETRY;
-  return (g.pageWidth - 2 * g.margin - (columns - 1) * g.gap) / columns;
+  return Math.min(g.widest, (g.pageWidth - 2 * g.margin - (columns - 1) * g.gap) / columns);
 };
 
 export interface PlacedSection { section: number; from: number; to: number; continued: boolean }
@@ -303,64 +297,108 @@ export interface PriceListPage {
   kind: 'products' | 'back';
   columns: PriceListColumn[];
   spec: PriceListSpec;
-  /** The contact box that closes the last column of the last product page, when there is room for it. */
-  panel?: { column: number; height: number };
+  /** The row height of each column: a column with fewer rows spaces them out, so all columns end level. */
+  rows: number[];
 }
 
-const tableHeight = (spec: PriceListSpec, rows: number) => spec.title + spec.head + rows * spec.row;
-export const priceListColumnUsed = (spec: PriceListSpec, column: PriceListColumn) =>
-  column.reduce((sum, placed, index) => sum + (index ? spec.sectionGap : 0) + tableHeight(spec, placed.to - placed.from), 0);
+const rowsIn = (column: PriceListColumn) => column.reduce((sum, placed) => sum + placed.to - placed.from, 0);
+/** The height of a column's headings and gaps, without its rows. */
+const headings = (spec: PriceListSpec, column: PriceListColumn) => column.length * (spec.title + spec.head) + Math.max(0, column.length - 1) * spec.sectionGap;
+export const priceListColumnUsed = (spec: PriceListSpec, column: PriceListColumn, row = spec.row) => headings(spec, column) + rowsIn(column) * row;
 
-/** Flows the sections into columns. Without `split`, only a section longer than a whole column is divided. */
-function flow(sections: PriceListSection[], spec: PriceListSpec, split: boolean) {
-  const height = priceListColumnHeight();
+/**
+ * Flows the sections, in their order, into columns of at most `height`. Without `split`, only a section longer
+ * than a full page column is divided. Returns null when a section cannot fit a column this short.
+ */
+function flow(sections: Pick<PriceListSection, 'rows'>[], spec: PriceListSpec, split: boolean, height: number) {
   const fits = (space: number) => Math.floor((space - spec.title - spec.head + 1e-6) / spec.row);
+  const longest = fits(priceListColumnHeight());
   const columns: PriceListColumn[] = [[]];
-  sections.forEach((section, index) => {
+  for (const [index, section] of sections.entries()) {
     const total = section.rows.length;
     let from = 0;
     while (from < total) {
       const column = columns[columns.length - 1];
       const room = fits(height - (column.length ? priceListColumnUsed(spec, column) + spec.sectionGap : 0));
       const left = total - from;
-      // A heading is never left with fewer than two rows under it.
-      const needed = split || left > fits(height) ? Math.min(2, left) : left;
-      if (room < needed) { columns.push([]); continue; }
-      const take = Math.min(room, left);
+      const divide = split || total > longest;
+      // A heading never has fewer than two rows under it, here or where the section carries on.
+      let take = divide ? Math.min(room, left) : left;
+      if (divide && left - take === 1) take -= 1;
+      if (room < take || take < Math.min(2, left)) {
+        if (!column.length) return null;
+        columns.push([]);
+        continue;
+      }
       column.push({ section: index, from, to: from + take, continued: from > 0 });
       from += take;
     }
-  });
+  }
   return columns.filter(column => column.length);
 }
 
+/** About how wide bold text runs, in ems. Slightly generous, so a fitted text never touches its box. */
+export const textEms = (text: string) => /[\u0600-\u06FF]/.test(text) ? text.length * 0.56
+  : [...text].reduce((sum, letter) => sum + (/[A-Z@&%—]/.test(letter) ? 0.73 : /\d/.test(letter) ? 0.68 : /[a-z]/.test(letter) ? 0.57 : /[ .,:;'|/()]/.test(letter) ? 0.34 : 0.48), 0);
+
+interface Arrangement { spec: PriceListSpec; columns: PriceListColumn[]; score: number }
+
+/** The best way to print the sections on `pages` pages with this many columns, or null when they do not fit. */
+function arrange(sections: Pick<PriceListSection, 'rows'>[], pages: number, count: number, split: boolean, nameEms: number): Arrangement | null {
+  const g = PRICE_LIST_GEOMETRY;
+  const full = priceListColumnHeight();
+  const slots = count * pages;
+  for (let row = g.rowMax; row >= g.rowMin - 1e-9; row -= 0.1) {
+    const spec = priceListSpec(count, row);
+    let columns = flow(sections, spec, split, full);
+    if (!columns || columns.length > slots) continue;
+    // The shortest columns that still fit are the most even ones.
+    let low = 0, high = full;
+    for (let step = 0; step < 14; step++) {
+      const middle = (low + high) / 2;
+      const tried = flow(sections, spec, split, middle);
+      if (tried && tried.length <= slots) { columns = tried; high = middle; } else low = middle;
+    }
+    if (columns.length <= slots - count || (pages === 1 && columns.length < count)) return null;
+    // Rows of about the same height in every column read as one table; stretched ones do not.
+    const rows = columns.map(column => (full - headings(spec, column)) / rowsIn(column));
+    const even = Math.min(...rows) / Math.max(...rows);
+    const text = Math.min(spec.text, priceListColumnWidth(count) * (sections.some(section => section.rows.some(entry => entry.model)) ? 0.32 : 0.47) / (nameEms * 0.3528));
+    // Dividing a section that could have stayed whole is the last resort.
+    const divided = columns.flat().some(placed => placed.continued && priceListColumnUsed(priceListSpec(count, g.rowMin), [{ ...placed, from: 0, to: sections[placed.section].rows.length }]) <= full);
+    return { spec, columns, score: text * even * (divided ? 0.55 : 1) * (count === 1 ? 0.8 : 1) };
+  }
+  return null;
+}
+
 /**
- * The product pages, then the page with the terms and the company. The list prints on the fewest pages it can,
- * at the largest size that fits them, keeping each section in one piece where possible; a divided section
- * carries on in the next column under its repeated heading.
+ * The product pages, then the page with the terms and the company. Nothing here is a fixed size: the list prints on
+ * the fewest pages it can, in whichever number of columns gives the largest, most even tables, and the rows are
+ * then spaced to fill the page and end every column on one straight edge. Sections keep their order and stay in one
+ * piece where possible; a divided one carries on in the next column under its repeated heading.
  */
 export function layoutPriceList(list: Pick<PriceList, 'sections'>): PriceListPage[] {
   const g = PRICE_LIST_GEOMETRY;
-  const choices = [false, true].flatMap(split => PRICE_LIST_SPECS.map(spec => {
-    const columns = flow(list.sections, spec, split);
-    return { spec, columns, pages: Math.max(1, Math.ceil(columns.length / spec.columns)) };
-  }));
-  const fewest = Math.min(...choices.map(choice => choice.pages));
-  const { spec, columns, pages: count } = choices.find(choice => choice.pages === fewest)!;
-  const pages: PriceListPage[] = Array.from({ length: count }, (_, page) => ({
-    kind: 'products', spec, columns: Array.from({ length: spec.columns }, (_, column) => columns[page * spec.columns + column] ?? []),
-  }));
-
-  const last = pages[count - 1];
-  const heights = last.columns.map(column => priceListColumnUsed(spec, column));
-  const tallest = Math.max(...heights);
-  const spaceFrom = (column: number) => heights[column] ? heights[column] + spec.sectionGap : 0;
-  const room = (column: number) => priceListColumnHeight() - spaceFrom(column) >= g.panelMin;
-  const filled = heights.filter(Boolean).length;
-  const column = filled < spec.columns ? filled : room(filled - 1) ? filled - 1 : -1;
-  // The box ends level with the tallest column, so the page closes on one straight edge.
-  if (column >= 0) last.panel = { column, height: Math.min(g.panelMax, Math.max(g.panelMin, tallest - spaceFrom(column))) };
-
-  pages.push({ kind: 'back', spec, columns: [] });
+  const { sections } = list;
+  const names = sections.flatMap(section => section.rows.map(entry => textEms(entry.description || entry.descriptionUr || ''))).sort((a, b) => a - b);
+  const nameEms = Math.max(4, names[Math.floor(names.length * 0.85)] ?? 0);
+  let best: Arrangement | null = null;
+  let count = names.length ? 0 : 1;
+  while (!best && names.length && count < 60) {
+    count++;
+    for (const columns of [1, 2, 3, 4]) for (const split of [false, true]) {
+      const tried = arrange(sections, count, columns, split, nameEms);
+      if (tried && tried.score > (best?.score ?? 0)) best = tried;
+    }
+  }
+  const spec = best?.spec ?? priceListSpec(1, g.rowMax);
+  const pages: PriceListPage[] = Array.from({ length: count }, (_, page) => {
+    const columns = (best?.columns ?? []).slice(page * spec.columns, (page + 1) * spec.columns);
+    const spaced = (column: PriceListColumn, height: number) => (height - headings(spec, column)) / rowsIn(column);
+    // As tall as the page, unless even the fullest column would need oversized rows for that.
+    const level = Math.min(priceListColumnHeight(), ...columns.map(column => priceListColumnUsed(spec, column, Math.max(g.rowMax, spec.row))).sort((a, b) => b - a).slice(0, 1));
+    return { kind: 'products', spec, columns, rows: columns.map(column => Math.min(spaced(column, level), Math.max(g.rowMax, spec.row) * 1.35)) };
+  });
+  pages.push({ kind: 'back', spec, columns: [], rows: [] });
   return pages;
 }
