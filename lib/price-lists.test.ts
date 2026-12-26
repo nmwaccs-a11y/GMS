@@ -18,18 +18,22 @@ test('the template is the GMS rate list: every model at its rate, the GMS addres
   assert.equal(draft.company.name, 'G.M.S INDUSTRIES');
   assert.equal(draft.company.links, GMS_WEBSITE);
   assert.equal(draft.terms.length, 9);
-  assert.deepEqual(draft.sections.map(s => s.title), ['Ceiling Fans', 'Ceiling Fans AC / DC', 'Pedestal Fans', 'Bracket Fans (Special Steel)', 'Exhaust Fans (Metal Body)', 'Other Products']);
-  assert.deepEqual(draft.sections.map(s => s.rows.length), [14, 5, 3, 3, 6, 2]);
+  assert.deepEqual(draft.sections.map(s => s.title), ['Ceiling Fans', 'Ceiling Fans 30 Watt', 'Ceiling Fans AC / DC', 'Pedestal Fans', 'Bracket Fans (Special Steel)',
+    'Exhaust Fans (Metal Body)', 'Exhaust Fans (Plastic Body)', 'Washing & Dryer Machines', 'Other Products']);
+  assert.deepEqual(draft.sections.map(s => s.rows.length), [14, 24, 5, 3, 4, 6, 3, 2, 2]);
   const rate = (section: number, description: string, size = '') => draft.sections[section].rows.find(r => r.description === description && r.size.startsWith(size))?.price;
   assert.equal(rate(0, 'GM Special', '36"'), 7495);
   assert.equal(rate(0, 'GM Special', '56"'), 11500);
   assert.equal(rate(0, 'GM Waterproof'), 13500);
-  assert.equal(rate(1, 'Magnum (V.I.P)'), 9550);
-  assert.equal(rate(2, 'Pedestal Fan', '26"'), 15500);
-  assert.equal(rate(3, 'Air Master', '20"'), 11300);
-  assert.equal(rate(4, 'Exhaust', '16"'), 7070);
-  assert.equal(rate(5, 'Madhani'), 6600);
-  assert.equal(priceListMissingPrices(draft), 0);
+  assert.equal(rate(2, 'Magnum (V.I.P)'), 9550);
+  assert.equal(rate(3, 'Pedestal Fan', '26"'), 15500);
+  assert.equal(rate(4, 'Air Master', '20"'), 11300);
+  assert.equal(rate(5, 'Exhaust', '16"'), 7070);
+  assert.equal(rate(8, 'Madhani'), 6600);
+  // The 2027 catalogue shows models without rates, so its new products wait for a price instead of borrowing one.
+  assert.equal(priceListMissingPrices(draft), 30);
+  assert.ok(draft.sections[1].rows.every(r => r.price === null));
+  assert.equal(draft.sections[1].rows.filter(r => r.model).length, 21);
   const rows = draft.sections.flatMap(s => s.rows);
   assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
 });
@@ -91,16 +95,19 @@ test('a copy has new ids, the new date and the same prices', () => {
 /** How far down each column of a page ends, in millimetres. */
 const ends = (page: PriceListPage) => page.columns.map((column, index) => priceListColumnUsed(page.spec, column, page.rows[index]));
 
-test('the GMS rate list fills one page: ceiling fans on the left, everything else on the right, both ending level', () => {
+test('the GMS rate list fills one page, cuts only the long 30 watt section, once, and ends every column level', () => {
   const [front, back, ...more] = layoutPriceList(priceListTemplate('2026-12-24'));
   assert.equal(more.length, 0);
   assert.equal(back.kind, 'back');
-  assert.deepEqual(front.columns.map(column => column.map(placed => placed.section)), [[0, 1], [2, 3, 4, 5]]);
+  assert.deepEqual(front.columns.map(column => column.map(placed => placed.section)), [[0, 1], [1], [2, 3, 4], [5, 6, 7, 8]]);
+  assert.equal(front.columns.flat().filter(placed => placed.continued).length, 1);
   for (const end of ends(front)) assert.ok(Math.abs(end - priceListColumnHeight()) < 1e-6);
 });
 
 test('the page adjusts itself when products or sections are added or removed', () => {
-  const change = (edit: (sections: PriceListSection[]) => void) => { const list = priceListTemplate('2026-12-24'); edit(list.sections); return layoutPriceList(list)[0]; };
+  // The priced part of the rate list: short enough for two columns, so that there is room to grow.
+  const change = (edit: (sections: PriceListSection[]) => void) => { const list = priceListTemplate('2026-12-24');
+    list.sections = list.sections.map(s => ({ ...s, rows: s.rows.filter(r => r.price !== null) })).filter(s => s.rows.length); edit(list.sections); return layoutPriceList(list)[0]; };
   const original = change(() => {});
   const full = (page: PriceListPage) => ends(page).forEach(end => assert.ok(Math.abs(end - priceListColumnHeight()) < 1e-6));
   const more = change(sections => sections[2].rows.push(...section(3).rows));
@@ -176,7 +183,7 @@ test('page one holds only products; the last page is the terms beside one compan
   for (const lang of ['en', 'ur'] as const) {
     const [front, back] = priceListPagesMarkup(priceListTemplate('2026-12-24'), lang).split('class="pl-page"').slice(1);
     const boxes = (page: string) => [...page.matchAll(/class="pl-box ([a-z-]+)/g)].map(match => match[1]);
-    assert.deepEqual(boxes(front), Array(6).fill('pl-sec'));
+    assert.deepEqual(boxes(front), Array(10).fill('pl-sec'));
     assert.deepEqual(boxes(back), ['pl-terms', 'pl-company']);
     const panel = back.slice(back.indexOf('pl-company'));
     for (const text of ['GMS Fans and Home Appliances', 'RATE LIST', '(Dec-2026)', '<b>99.9%</b> COPPER WIRE', '0300-7439216', 'G.M.S INDUSTRIES', 'G.T Road, Near Punjab University, Gujranwala', GMS_WEBSITE])

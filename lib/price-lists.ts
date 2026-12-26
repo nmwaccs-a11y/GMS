@@ -132,17 +132,45 @@ const TEMPLATE_URDU: Record<string, string> = {
   'Exhaust': 'ایگزاسٹ',
   'Fix Fan': 'فکس فین',
   'Madhani': 'مدھانی',
+  'Ceiling Fans 30 Watt': 'سیلنگ فین تیس واٹ',
+  'Exhaust Fans (Plastic Body)': 'ایگزاسٹ فین (پلاسٹک باڈی)',
+  'Washing & Dryer Machines': 'واشنگ اور ڈرائر مشین',
+  'GM White': 'جی ایم وائٹ',
+  'GM Golden': 'جی ایم گولڈن',
+  'GM Wood': 'جی ایم ووڈ',
+  'CM': 'سی ایم',
+  'Supreme': 'سپریم',
+  'Tulip': 'ٹیولپ',
+  'Horizone': 'ہورائزن',
+  'SM': 'ایس ایم',
+  'Icon': 'آئیکون',
+  'Prince-G': 'پرنس جی',
+  'Prince-S': 'پرنس ایس',
+  'Mega Bracket Fan': 'میگا بریکٹ فین',
+  'Exhaust (Plastic)': 'ایگزاسٹ (پلاسٹک)',
+  'Washing Machine': 'واشنگ مشین',
+  'Dryer Machine': 'ڈرائر مشین',
 };
-const row = (description: string, size: string, price: number | null = null): Omit<PriceListRow, 'id'> =>
-  ({ description, descriptionUr: TEMPLATE_URDU[description], model: '', size, price });
+const row = (description: string, size: string, price: number | null = null, model = ''): Omit<PriceListRow, 'id'> =>
+  ({ description, descriptionUr: TEMPLATE_URDU[description], model, size, price });
+/** A product of the 2027 catalogue, which shows models but no rates. */
+const unpriced = (description: string, model = '', size = in56) => row(description, size, null, model);
 
-/** The GMS rate list, section by section, with its rates. */
+/** The GMS rate list, section by section, with its rates, and the 2027 catalogue's products that it did not have yet. */
 const GMS_TEMPLATE: { title: string; subtitle: string; rows: Omit<PriceListRow, 'id'>[] }[] = [
   { title: 'Ceiling Fans', subtitle: 'AC 220v', rows: [
     row('GM Special', inch(36), 7495), row('Deluxe', in56, 6895), row('AD', in56, 7295), row('Prince', in56, 7495),
     row('Crystal', in56, 7495), row('Smile', in56, 7960), row('Magnum (V.I.P)', in56, 8700), row('Magnum', in56, 8160),
     row('SP 4 Blade', in56, 9800), row('SP', in56, 9200), row('GM', in56, 11000), row('GM Special', in56, 11500),
     row('SP Golden', in56, 9500), row('GM Waterproof', in56, 13500),
+  ] },
+  { title: 'Ceiling Fans 30 Watt', subtitle: 'Inverter', rows: [
+    unpriced('GM', '1016', inch(36)), unpriced('GM', '1010'), unpriced('GM', '1012'), unpriced('GM', '1014'),
+    unpriced('GM White'), unpriced('GM Golden'), unpriced('GM Wood'), unpriced('CM', '1013'), unpriced('CM', '1015'),
+    unpriced('SP', '1012'), unpriced('SP', '1013'), unpriced('SP', '1014'), unpriced('Magnum', '1019'), unpriced('Icon', '1019'),
+    unpriced('Supreme', '1020'), unpriced('Tulip', '1022'), unpriced('Horizone', '1018'), unpriced('SM', '1018'),
+    unpriced('Smile', '1016'), unpriced('Smile', '1017'), unpriced('AD', '1018'), unpriced('Prince-G', '1019'), unpriced('Prince-S', '1020'),
+    unpriced('Deluxe', '1021'),
   ] },
   { title: 'Ceiling Fans AC / DC', subtitle: 'AC / DC', rows: [
     row('Prince', in56, 8250), row('Crystal', in56, 8250), row('Smile', in56, 8720), row('Magnum (V.I.P)', in56, 9550), row('SP', in56, 9750),
@@ -152,11 +180,16 @@ const GMS_TEMPLATE: { title: string; subtitle: string; rows: Omit<PriceListRow, 
   ] },
   { title: 'Bracket Fans (Special Steel)', subtitle: 'AC 220v', rows: [
     row('Air Master', inch(18), 10300), row('Air Master', inch(20), 11300), row('Air Master', inch(24), 11500),
+    unpriced('Mega Bracket Fan', '', ''),
   ] },
   { title: 'Exhaust Fans (Metal Body)', subtitle: 'AC 220v', rows: [
     row('Exhaust (Metal)', inch(8), 4300), row('Exhaust (Metal)', inch(10), 4500), row('Exhaust (Metal)', inch(12), 4700),
     row('Exhaust', inch(14), 5200), row('Exhaust', inch(16), 7070), row('Exhaust', inch(18), 7800),
   ] },
+  { title: 'Exhaust Fans (Plastic Body)', subtitle: 'AC 220v', rows: [
+    unpriced('Exhaust (Plastic)', '', inch(8)), unpriced('Exhaust (Plastic)', '', inch(10)), unpriced('Exhaust (Plastic)', '', inch(12)),
+  ] },
+  { title: 'Washing & Dryer Machines', subtitle: 'AC 220v', rows: [unpriced('Washing Machine', 'GM-1600', ''), unpriced('Dryer Machine', 'GM-1610', '')] },
   { title: 'Other Products', subtitle: 'AC 220v', rows: [row('Fix Fan', '', 11000), row('Madhani', '', 6600)] },
 ];
 
@@ -383,7 +416,7 @@ function flow(sections: Pick<PriceListSection, 'rows'>[], spec: PriceListSpec, s
 
 /** About how wide bold text runs, in ems. Slightly generous, so a fitted text never touches its box. */
 export const textEms = (text: string) => /[\u0600-\u06FF]/.test(text) ? text.length * 0.56
-  : [...text].reduce((sum, letter) => sum + (/[A-Z@&%—]/.test(letter) ? 0.73 : /\d/.test(letter) ? 0.68 : /[a-z]/.test(letter) ? 0.57 : /[ .,:;'|/()]/.test(letter) ? 0.34 : 0.48), 0);
+  : [...text].reduce((sum, letter) => sum + (/[MW]/.test(letter) ? 0.92 : /[mw]/.test(letter) ? 0.84 : /[A-Z@&%—]/.test(letter) ? 0.73 : /\d/.test(letter) ? 0.68 : /[a-z]/.test(letter) ? 0.57 : /[ .,:;'|/()]/.test(letter) ? 0.34 : 0.48), 0);
 
 interface Arrangement { spec: PriceListSpec; columns: PriceListColumn[]; score: number }
 
@@ -392,27 +425,37 @@ function arrange(sections: Pick<PriceListSection, 'rows'>[], pages: number, coun
   const g = PRICE_LIST_GEOMETRY;
   const full = priceListColumnHeight();
   const slots = count * pages;
-  for (let row = g.rowMax; row >= g.rowMin - 1e-9; row -= 0.1) {
+  let best: Arrangement | null = null;
+  let largest = 0;
+  // Rows a touch smaller than the largest that fit can leave a section in fewer pieces.
+  for (let row = g.rowMax; row >= Math.max(g.rowMin, largest * 0.93) - 1e-9; row -= 0.1) {
     const spec = priceListSpec(count, row);
-    let columns = flow(sections, spec, split, full);
-    if (!columns || columns.length > slots) continue;
-    // The shortest columns that still fit are the most even ones.
+    const whole = flow(sections, spec, split, full);
+    if (!whole || whole.length > slots) continue;
+    // Shorter columns are more even ones, but may cut a section into more pieces: every way that fits is weighed.
+    const ways = [whole];
     let low = 0, high = full;
     for (let step = 0; step < 14; step++) {
       const middle = (low + high) / 2;
       const tried = flow(sections, spec, split, middle);
-      if (tried && tried.length <= slots) { columns = tried; high = middle; } else low = middle;
+      if (tried && tried.length <= slots) { ways.push(tried); high = middle; } else low = middle;
     }
-    if (columns.length <= slots - count || (pages === 1 && columns.length < count)) return null;
-    // Rows of about the same height in every column read as one table; stretched ones do not.
-    const rows = columns.map(column => (full - headings(spec, column)) / rowsIn(column));
-    const even = Math.min(...rows) / Math.max(...rows);
-    const text = Math.min(spec.text, priceListColumnWidth(count) * (sections.some(section => section.rows.some(entry => entry.model)) ? 0.32 : 0.47) / (nameEms * 0.3528));
-    // Dividing a section that could have stayed whole is the last resort.
-    const divided = columns.flat().some(placed => placed.continued && priceListColumnUsed(priceListSpec(count, g.rowMin), [{ ...placed, from: 0, to: sections[placed.section].rows.length }]) <= full);
-    return { spec, columns, score: text * even * (divided ? 0.55 : 1) * (count === 1 ? 0.8 : 1) };
+    const filled = ways.filter(columns => columns.length > slots - count && (pages > 1 || columns.length === count));
+    if (!filled.length) return best;
+    largest ||= row;
+    for (const columns of filled) {
+      // Rows of about the same height in every column read as one table; stretched ones do not.
+      const rows = columns.map(column => (full - headings(spec, column)) / rowsIn(column));
+      const even = Math.min(...rows) / Math.max(...rows);
+      const text = Math.min(spec.text, priceListColumnWidth(count) * (sections.some(section => section.rows.some(entry => entry.model)) ? 0.32 : 0.47) / (nameEms * 0.3528));
+      const continued = columns.flat().filter(placed => placed.continued);
+      // Dividing a section that could have stayed whole is the last resort, and more than one cut is worse still.
+      const divided = continued.some(placed => priceListColumnUsed(priceListSpec(count, g.rowMin), [{ ...placed, from: 0, to: sections[placed.section].rows.length }]) <= full);
+      const score = text * even * (divided ? 0.55 : 1) * (count === 1 ? 0.8 : 1) * 0.7 ** Math.max(0, continued.length - 1);
+      if (!best || score > best.score) best = { spec, columns, score };
+    }
   }
-  return null;
+  return best;
 }
 
 /**

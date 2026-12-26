@@ -178,7 +178,7 @@ test('the list fills only its gaps, reuses known spellings and never changes typ
   assert.equal(filled.terms.at(-1)!.textUr, UR['100% copper']);
   // A spelling saved in this list wins over other lists and the standard one.
   const other = priceListTemplate('2026-12-24');
-  other.sections[0].rows[1].descriptionUr = 'ڈی لکس';
+  other.sections.flatMap(section => section.rows).filter(row => row.description === 'Deluxe').forEach(row => { row.descriptionUr = 'ڈی لکس'; });
   const own = priceListTemplate('2026-12-24');
   assert.equal(knownPriceListUrdu({ sections: [], terms: [] }, [other]).get(urduKey('DELUXE'))!.ur, 'ڈی لکس');
   assert.equal(knownPriceListUrdu(own, [other]).get('deluxe')!.ur, 'ڈیلکس');

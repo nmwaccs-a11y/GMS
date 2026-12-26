@@ -213,7 +213,9 @@ function columnMarkup(list: PrintablePriceList, page: PriceListPage, column: Pri
     // A column nobody filled in is left out, giving the names more room.
     const models = section.rows.some(row => row.model);
     const sizes = section.rows.some(row => row.size);
-    const share = { model: models ? 0.235 : 0, size: sizes ? (models ? 0.22 : 0.26) : 0, price: tight ? 0.21 : 0.2 };
+    // Short model numbers take a narrow column and leave the room to the sizes, which are long and would print small.
+    const model = models ? Math.min(0.235, Math.max(0.15, (Math.max(...section.rows.map(row => textEms(row.model))) * text * 0.8 * 0.3528 + 2.6) / width)) : 0;
+    const share = { model, size: sizes ? (models ? Math.min(0.28, 0.455 - model) : 0.26) : 0, price: tight ? 0.21 : 0.2 };
     const nameWidth = width * (1 - share.model - share.size - share.price) - (tight ? 3.8 : 6.2);
     const sizeSize = pt(fit(longSize, width * share.size - 1.4, text * 0.8, 4));
     const priceSize = pt(fit(longPrice, width * share.price - (tight ? 2.4 : 4), text, 5));
@@ -230,7 +232,7 @@ function columnMarkup(list: PrintablePriceList, page: PriceListPage, column: Pri
     const percent = (value: number) => `<col style="width:${(value * 100).toFixed(2)}%">`;
     return `<section class="pl-box pl-sec">${titleMarkup(sectionTitle(section, lang), spec.title, width, section.subtitle, placed.continued ? label.continued : '')}
       <table class="pl-table${models ? '' : ' pl-no-model'}${tight ? ' pl-tight' : ''}"><colgroup>${percent(1 - share.model - share.size - share.price)}${models ? percent(share.model) : ''}${sizes ? percent(share.size) : ''}${percent(share.price)}</colgroup>
-        <thead><tr style="height:${spec.head}mm${lang === 'ur' ? `;font-size:${(spec.head * 1.22).toFixed(1)}pt` : ''}"><th class="pl-desc">${label.description}</th>${models ? `<th class="pl-model">${label.model}</th>` : ''}${sizes ? `<th class="pl-size">${label.size}</th>` : ''}<th class="pl-price">${label.price}</th></tr></thead>
+        <thead><tr style="height:${spec.head}mm${lang === 'ur' ? `;font-size:${(spec.head * 1.22).toFixed(1)}pt` : ''}"><th class="pl-desc">${label.description}</th>${models ? `<th class="pl-model">${lang === 'en' && width * share.model < 14 ? 'Model' : label.model}</th>` : ''}${sizes ? `<th class="pl-size">${label.size}</th>` : ''}<th class="pl-price">${label.price}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></section>`;
   });
