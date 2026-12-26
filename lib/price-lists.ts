@@ -156,25 +156,34 @@ const row = (description: string, size: string, price: number | null = null, mod
 /** A product of the 2027 catalogue, which shows models but no rates. */
 const unpriced = (description: string, model = '', size = in56) => row(description, size, null, model);
 
+type FanType = 'ac220' | 'acdc' | 'watt30';
+/**
+ * Every ceiling fan: name, catalogue number, its rate as AC 220v and as AC / DC, and the types it is not made in.
+ * Each is sold in all three types at a different rate. The catalogue gives none for the 30 watt fans.
+ */
+const CEILING_FANS: { name: string; model?: string; size?: string; ac220?: number; acdc?: number; not?: FanType[] }[] = [
+  { name: 'GM Special', model: '1016', size: inch(36), ac220: 7495 },
+  { name: 'GM', model: '1010', ac220: 11000 }, { name: 'GM', model: '1012', ac220: 11000 }, { name: 'GM', model: '1014', ac220: 11000 },
+  { name: 'GM White', ac220: 11000 }, { name: 'GM Golden', ac220: 11000 }, { name: 'GM Wood', ac220: 11000 },
+  { name: 'GM Special', ac220: 11500 }, { name: 'GM Waterproof', ac220: 13500 },
+  { name: 'CM', model: '1013' }, { name: 'CM', model: '1015' },
+  { name: 'SP', model: '1012', ac220: 9200, acdc: 9750 }, { name: 'SP', model: '1013', ac220: 9200, acdc: 9750 }, { name: 'SP', model: '1014', ac220: 9200, acdc: 9750 },
+  { name: 'SP 4 Blade', ac220: 9800 }, { name: 'SP Golden', ac220: 9500 },
+  { name: 'Magnum', model: '1019', ac220: 8160 }, { name: 'Magnum (V.I.P)', ac220: 8700, acdc: 9550 },
+  { name: 'Prince-G', model: '1019', ac220: 7495, acdc: 8250 }, { name: 'Prince-S', model: '1020', ac220: 7495, acdc: 8250 },
+  { name: 'Deluxe', model: '1021', ac220: 6895 },
+  { name: 'Icon', model: '1019' }, { name: 'Supreme', model: '1020' }, { name: 'Tulip', model: '1022' }, { name: 'Horizone', model: '1018' }, { name: 'SM', model: '1018' },
+  { name: 'Smile', model: '1016', acdc: 8720, not: ['ac220'] }, { name: 'Smile', model: '1017', acdc: 8720, not: ['ac220'] },
+  { name: 'AD', model: '1018', not: ['ac220'] }, { name: 'Crystal', acdc: 8250, not: ['ac220', 'watt30'] },
+];
+const ceilingFans = (type: FanType) => CEILING_FANS.filter(fan => !fan.not?.includes(type))
+  .map(fan => row(fan.name, fan.size ?? in56, (type === 'watt30' ? undefined : fan[type]) ?? null, fan.model));
+
 /** The GMS rate list, section by section, with its rates, and the 2027 catalogue's products that it did not have yet. */
 const GMS_TEMPLATE: { title: string; subtitle: string; rows: Omit<PriceListRow, 'id'>[] }[] = [
-  { title: 'Ceiling Fans', subtitle: 'AC 220v', rows: [
-    row('GM Special', inch(36), 7495), row('Deluxe', in56, 6895), row('AD', in56, 7295), row('Prince', in56, 7495),
-    row('Crystal', in56, 7495), row('Smile', in56, 7960), row('Magnum (V.I.P)', in56, 8700), row('Magnum', in56, 8160),
-    row('SP 4 Blade', in56, 9800), row('SP', in56, 9200), row('GM', in56, 11000), row('GM Special', in56, 11500),
-    row('SP Golden', in56, 9500), row('GM Waterproof', in56, 13500),
-  ] },
-  { title: 'Ceiling Fans 30 Watt', subtitle: 'Inverter', rows: [
-    unpriced('GM', '1016', inch(36)), unpriced('GM', '1010'), unpriced('GM', '1012'), unpriced('GM', '1014'),
-    unpriced('GM White'), unpriced('GM Golden'), unpriced('GM Wood'), unpriced('CM', '1013'), unpriced('CM', '1015'),
-    unpriced('SP', '1012'), unpriced('SP', '1013'), unpriced('SP', '1014'), unpriced('Magnum', '1019'), unpriced('Icon', '1019'),
-    unpriced('Supreme', '1020'), unpriced('Tulip', '1022'), unpriced('Horizone', '1018'), unpriced('SM', '1018'),
-    unpriced('Smile', '1016'), unpriced('Smile', '1017'), unpriced('AD', '1018'), unpriced('Prince-G', '1019'), unpriced('Prince-S', '1020'),
-    unpriced('Deluxe', '1021'),
-  ] },
-  { title: 'Ceiling Fans AC / DC', subtitle: 'AC / DC', rows: [
-    row('Prince', in56, 8250), row('Crystal', in56, 8250), row('Smile', in56, 8720), row('Magnum (V.I.P)', in56, 9550), row('SP', in56, 9750),
-  ] },
+  { title: 'Ceiling Fans', subtitle: 'AC 220v', rows: ceilingFans('ac220') },
+  { title: 'Ceiling Fans AC / DC', subtitle: 'AC / DC', rows: ceilingFans('acdc') },
+  { title: 'Ceiling Fans 30 Watt', subtitle: 'Inverter', rows: ceilingFans('watt30') },
   { title: 'Pedestal Fans', subtitle: 'AC 220v', rows: [
     row('Pedestal Fan', inch(24), 11800), row('Pedestal Fan Special', inch(24), 14000), row('Pedestal Fan', inch(26), 15500),
   ] },

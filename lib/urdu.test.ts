@@ -170,11 +170,11 @@ test('the list fills only its gaps, reuses known spellings and never changes typ
   list.terms.push({ id: 't', text: '100% copper' });
   assert.deepEqual(priceListUrduGaps(list).map(gap => [gap.kind, gap.en]), [['Product', 'Royal Breeze'], ['Heading', 'Turbo'], ['Term', '100% copper']]);
   const before = structuredClone(list);
-  const filled = normalizePriceList(fillPriceListUrdu(list, [...TEXTS.map(en => ({ en, ur: UR[en] })), { en: 'Prince', ur: 'غلط' }]));
+  const filled = normalizePriceList(fillPriceListUrdu(list, [...TEXTS.map(en => ({ en, ur: UR[en] })), { en: 'Deluxe', ur: 'غلط' }]));
   assert.deepEqual(list, before);
   assert.equal(missingUrdu(filled), 0);
   assert.equal(filled.sections[0].rows[1].descriptionUr, UR['Royal Breeze']);
-  assert.equal(filled.sections[0].rows.find(row => row.description === 'Prince')!.descriptionUr, 'پرنس');
+  assert.equal(filled.sections[0].rows.find(row => row.description === 'Deluxe')!.descriptionUr, 'ڈیلکس');
   assert.equal(filled.terms.at(-1)!.textUr, UR['100% copper']);
   // A spelling saved in this list wins over other lists and the standard one.
   const other = priceListTemplate('2026-12-24');
