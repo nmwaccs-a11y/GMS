@@ -36,9 +36,11 @@ export const DUE_SOON_DAYS = 7;
 
 const days = (from: string, to: string) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86_400_000);
 
+const statusAt = (past: number): CollectionStatus =>
+  past > 0 ? 'overdue' : past === 0 ? 'due_today' : -past <= DUE_SOON_DAYS ? 'due_soon' : 'upcoming';
+
 export function collectionStatus(dueDate: string, today: string): CollectionStatus {
-  const past = days(dueDate, today);
-  return past > 0 ? 'overdue' : past === 0 ? 'due_today' : -past <= DUE_SOON_DAYS ? 'due_soon' : 'upcoming';
+  return statusAt(days(dueDate, today));
 }
 
 /** Every posted sales invoice and older opening balance with money still to collect, soonest due first. */
@@ -123,25 +125,40 @@ export function whatsappLink(phone: string | undefined, message: string) {
 const reminderDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const reminderMoney = (value: number) => 'PKR ' + value.toLocaleString('en-PK', { maximumFractionDigits: 2 });
 
+/** What a reminder asks for when it differs from the books. `dueDate: null` asks for the amount without naming a date. */
+export interface ReminderTerms {
+  amount: number;
+  dueDate: string | null;
+}
+
+export const reminderShowDate = (date: string) => reminderDate.format(new Date(date + 'T00:00:00Z'));
+
 /** A polite payment reminder for one invoice or opening balance, ready to send on WhatsApp. */
-export function collectionReminder(row: CollectionRow, customer: string, company: string, others: CollectionRow[] = []) {
-  const showDate = (date: string) => reminderDate.format(new Date(date + 'T00:00:00Z'));
+export function collectionReminder(row: CollectionRow, customer: string, company: string, others: CollectionRow[] = [],
+  terms: ReminderTerms = { amount: row.balance, dueDate: row.dueDate }) {
+  const showDate = reminderShowDate;
   const what = row.kind === 'invoice' ? 'invoice ' + row.reference + ' dated ' + showDate(row.date) : 'opening balance ' + row.reference;
-  const when = row.status === 'overdue' ? 'was due on ' + showDate(row.dueDate) + ' and is now ' + collectionStatusLabel(row)
-    : row.status === 'due_today' ? 'is due today' : 'is due on ' + showDate(row.dueDate);
+  const dueDate = terms.dueDate ?? row.dueDate;
+  const daysPastDue = row.daysPastDue + days(dueDate, row.dueDate);
+  const due = { dueDate, daysPastDue, status: statusAt(daysPastDue) };
+  const when = due.status === 'overdue' ? 'was due on ' + showDate(due.dueDate) + ' and is now ' + collectionStatusLabel(due)
+    : due.status === 'due_today' ? 'is due today' : 'is due on ' + showDate(due.dueDate);
   const lines = [
     'Assalam-o-Alaikum ' + customer + ',',
     '',
     'This is a payment reminder from ' + company + ' for ' + what + '.',
     '',
-    '• Amount due: ' + reminderMoney(row.balance),
+    '• Amount due: ' + reminderMoney(terms.amount),
   ];
-  if (row.collected > 0) lines.push('• Invoice total: ' + reminderMoney(row.total) + ', received ' + reminderMoney(row.collected));
-  lines.push('• The payment ' + when + '.');
+  if (terms.amount < row.balance) lines.push('• Full balance: ' + reminderMoney(row.balance));
+  else if (terms.amount === row.balance && row.collected > 0) lines.push('• ' + (row.kind === 'invoice' ? 'Invoice total: ' : 'Opening balance: ') + reminderMoney(row.total) + ', received ' + reminderMoney(row.collected));
+  lines.push(terms.dueDate === null ? '• This amount is due from your side.' : '• The payment ' + when + '.');
   const rest = others.filter(other => other.id !== row.id && other.status === 'overdue');
   if (rest.length) {
-    const total = rest.reduce((sum, other) => sum + other.balance, 0) + row.balance;
-    lines.push('', 'Other overdue: ' + rest.map(other => other.reference + ' (' + reminderMoney(other.balance) + ')').join(', ') + '. Total overdue with us: ' + reminderMoney(total) + '.');
+    const total = rest.reduce((sum, other) => sum + other.balance, 0) + Math.max(row.balance, terms.amount);
+    const word = terms.dueDate !== null && due.status === 'overdue' ? 'overdue' : 'due';
+    lines.push('', (terms.dueDate === null ? 'Other amounts due: ' : 'Other overdue: ') + rest.map(other => other.reference + ' (' + reminderMoney(other.balance) + ')').join(', ')
+      + '. Total ' + word + ' with us: ' + reminderMoney(total) + '.');
   }
   lines.push('', 'Kindly arrange the payment at your earliest. If you have already paid, please share the payment details so we can update our records.', '', 'Thank you,', company);
   return lines.join('\n');

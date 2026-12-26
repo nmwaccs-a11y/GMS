@@ -12,6 +12,8 @@ export type PurchaseDocument = {
   supplier?: Pick<Supplier, 'name' | 'code' | 'city'>;
   partyLabel?: string;
   itemLabel?: string;
+  /** Table headings, for papers that do not list goods by quantity and price. */
+  columns?: [string, string, string, string];
   details: DocumentField[];
   breakdown?: DocumentField[];
   total: DocumentField;

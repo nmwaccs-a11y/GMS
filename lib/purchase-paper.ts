@@ -74,6 +74,7 @@ export function purchaseFileName(record: PurchaseDocument) {
 
 function paperMarkup(record: PurchaseDocument, company: CompanyHeader) {
   const { title, reference, date, supplier, details, breakdown, total, note, signature, partyLabel = 'Supplier', itemLabel = 'Material' } = record;
+  const columns = record.columns ?? [itemLabel, 'Quantity', 'Unit price', 'Amount'];
   const lines = 'lines' in record ? record.lines : [record.line];
   return `<article class="gms-paper">
     <header class="paper-head">
@@ -87,7 +88,7 @@ function paperMarkup(record: PurchaseDocument, company: CompanyHeader) {
     <dl class="paper-meta">${details.map(({ label, value }) =>
       `<div><dt class="paper-label">${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
     <table class="paper-lines">
-      <thead><tr><th scope="col" class="paper-label">${escape(itemLabel)}</th><th scope="col" class="paper-label">Quantity</th><th scope="col" class="paper-label">Unit price</th><th scope="col" class="paper-label">Amount</th></tr></thead>
+      <thead><tr>${columns.map(column => `<th scope="col" class="paper-label">${escape(column)}</th>`).join('')}</tr></thead>
       <tbody>${lines.map(line => `<tr><td><strong>${escape(line.material)}</strong>${line.sku ? `<small class="paper-muted">${escape(line.sku)}</small>` : ''}${line.detail ? `<small class="paper-muted">${escape(line.detail)}</small>` : ''}</td>
         <td>${escape(line.quantity)}</td><td>${escape(line.rate)}</td><td>${escape(line.amount)}</td></tr>`).join('')}</tbody>
     </table>
@@ -108,19 +109,41 @@ export function purchasePaperHtml(record: PurchaseDocument, company: CompanyHead
     <body>${paperMarkup(record, company)}</body></html>`;
 }
 
-export async function purchasePdfFile(record: PurchaseDocument, company: CompanyHeader) {
+const PDF_MARGIN = [7, 6, 7, 6];
+const PDF_WIDTH = 198;
+const PDF_WINDOW = 720;
+
+/** The document as an A4 PDF. Several documents go into one file, each starting on its own page. */
+export async function purchasePdfFile(record: PurchaseDocument | PurchaseDocument[], company: CompanyHeader, name?: string) {
   const { jsPDF } = await import('jspdf');
-  const filename = purchaseFileName(record);
+  const records = Array.isArray(record) ? record : [record];
+  const filename = name ?? purchaseFileName(records[0]);
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
-  pdf.setProperties({ title: record.title + ' ' + record.reference, author: company.name });
-  const paper = document.createElement('div');
-  paper.innerHTML = '<style>' + sheetStyles + '</style>' + paperMarkup(record, company);
-  await pdf.html(paper, {
-    margin: [7, 6, 7, 6],
-    width: 198,
-    windowWidth: 720,
-    autoPaging: 'text',
-    html2canvas: { windowWidth: 720, logging: false },
-  });
+  pdf.setProperties({ title: records.map(entry => entry.title + ' ' + entry.reference).join(', '), author: company.name });
+  const pageHeight = pdf.internal.pageSize.getHeight() - PDF_MARGIN[0] - PDF_MARGIN[2];
+  for (const [index, entry] of records.entries()) {
+    const paper = document.createElement('div');
+    paper.innerHTML = '<style>' + sheetStyles + '</style>' + paperMarkup(entry, company);
+    // The library measures down from the first page, so a later document starts whole pages further down.
+    const pagesBefore = index ? pdf.getNumberOfPages() : 0;
+    await pdf.html(paper, {
+      margin: PDF_MARGIN,
+      y: pagesBefore * pageHeight,
+      width: PDF_WIDTH,
+      windowWidth: PDF_WINDOW,
+      autoPaging: 'text',
+      html2canvas: { windowWidth: PDF_WINDOW, logging: false },
+    });
+  }
+  // On later pages the library closes drawing states it never opened, which strict PDF readers report as damage.
+  for (const page of (pdf.internal as unknown as { pages: (string[] | undefined)[] }).pages) {
+    let depth = 0;
+    let missing = 0;
+    for (const line of page ?? []) {
+      if (line === 'q') depth++;
+      else if (line === 'Q' && --depth < -missing) missing = -depth;
+    }
+    page?.unshift(...Array.from({ length: missing }, () => 'q'));
+  }
   return new File([pdf.output('blob')], filename, { type: 'application/pdf' });
 }
