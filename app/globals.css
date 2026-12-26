@@ -380,7 +380,7 @@
 }
 .erp-input-group input::-webkit-inner-spin-button,
 .erp-input-group input::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.erp-input-group input:read-only { color: var(--fg-3); }
+.erp-input-group input:read-only:not([data-wheel]) { color: var(--fg-3); }
 .erp-input-addon {
   display: flex;
   flex: none;
@@ -796,3 +796,8 @@ input[type="radio"] { accent-color: var(--accent-fill); }
   :where([class~="text-[14px]"]) { line-height: calc(20 / 14); }
   :where([class~="text-[15px]"]) { line-height: calc(22 / 15); }
 }
+
+/* Number boxes are for typing: no up and down arrows. NumberInputGuard stops the wheel and the arrow keys. */
+input[type='number'] { appearance: textfield; }
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { appearance: none; margin: 0; }

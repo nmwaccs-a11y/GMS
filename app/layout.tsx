@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
+import { NumberInputGuard } from '@/components/ui/NumberInputGuard';
 import './globals.css';
 
 const inter = localFont({
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         suppressHydrationWarning
       >
         {children}
+        <NumberInputGuard />
       </body>
     </html>
   );
