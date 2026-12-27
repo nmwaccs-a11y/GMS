@@ -1,3 +1,4 @@
+import { PAID_BY_CUSTOMER, PAID_TO_SUPPLIER } from './direct-payments';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, CatalogItem, SalesInvoice, SalesPriceNote, SubPageId } from './erp-types';
 import { controlBalanceAt, financialAccountType, stockReconciliation } from './posted-reports';
@@ -944,8 +945,8 @@ function paymentVouchers(ctx: ReportContext): ReportResult {
   const live = vouchers.filter(voucher => !voucher.reversal);
   const rows = vouchers.map(voucher => ({ id: voucher.id, values: {
     number: voucher.voucherNo, date: voucher.date, payee: voucher.payeeName, type: PAYEE_TYPES[voucher.payeeType] ?? voucher.payeeType,
-    method: voucher.method, linked: voucher.linkedRef || null, amount: voucher.amount,
-    status: voucher.reversal ? 'reversed' : voucher.reconciled ? 'matched' : 'pending',
+    method: voucher.direct ? voucher.method + ' · ' + voucher.direct.partyName : voucher.method, linked: voucher.linkedRef || null, amount: voucher.amount,
+    status: voucher.reversal ? 'reversed' : voucher.direct ? 'no_bank_entry' : voucher.reconciled ? 'matched' : 'pending',
   } })).sort((a, b) => String(b.values.date).localeCompare(String(a.values.date)));
   const by = (method: string) => sum(live.filter(voucher => voucher.method === method).map(voucher => voucher.amount));
   return {
@@ -954,6 +955,7 @@ function paymentVouchers(ctx: ReportContext): ReportResult {
       { label: 'Cash', value: by('Cash'), format: 'money' },
       { label: 'Bank transfer', value: by('Bank Transfer'), format: 'money' },
       { label: 'Cheque', value: by('Cheque'), format: 'money' },
+      ...(by(PAID_BY_CUSTOMER) ? [{ label: 'Paid by customers', value: by(PAID_BY_CUSTOMER), format: 'money' as const, detail: 'No cash or bank used' }] : []),
     ],
     columns: [
       { key: 'number', label: 'Voucher' }, { key: 'date', label: 'Date', format: 'date' }, { key: 'payee', label: 'Paid to' },
@@ -1181,6 +1183,7 @@ function collections(ctx: ReportContext): ReportResult {
       { label: 'Cash', value: by('Cash'), format: 'money' },
       { label: 'Bank transfer', value: by('Bank Transfer'), format: 'money' },
       { label: 'Cheque', value: by('Cheque'), format: 'money' },
+      ...(by(PAID_TO_SUPPLIER) ? [{ label: 'Paid to suppliers', value: by(PAID_TO_SUPPLIER), format: 'money' as const, detail: 'Did not reach our cash or bank' }] : []),
     ],
     columns: [
       { key: 'date', label: 'Date', format: 'date' }, { key: 'number', label: 'Receipt' }, { key: 'customer', label: 'Customer' },
@@ -1188,7 +1191,7 @@ function collections(ctx: ReportContext): ReportResult {
       { key: 'amount', label: 'Amount', format: 'money' },
     ],
     rows: receipts.map(receipt => ({ id: receipt.id, values: { date: receipt.date, number: receipt.receiptNumber,
-      customer: dealerName(ctx.data, receipt.dealerId), invoice: receipt.invoiceNumber || null, method: receipt.method,
+      customer: dealerName(ctx.data, receipt.dealerId), invoice: receipt.invoiceNumber || null, method: receipt.direct ? receipt.method + ' · ' + receipt.direct.partyName : receipt.method,
       reference: receipt.reference || null, amount: receipt.amount } })),
     totals: { amount: sum(receipts.map(receipt => receipt.amount)) },
     note: 'Parchi settlements are listed in the Parchi report.',

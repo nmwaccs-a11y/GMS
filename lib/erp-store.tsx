@@ -25,6 +25,7 @@ import { applySale, type SaleAction } from './sales';
 import { adjustProductionRate } from './cost-adjustments';
 import { reversePosting, type ReversalInput } from './posting-reversals';
 import { postSupplierPayment } from './party-ledger';
+import { postDirectPayment, type DirectPaymentInput } from './direct-payments';
 import { postCustomerRefund, postCustomerPayment, type CustomerPaymentInput } from './customer-payments';
 import { monthRange, type DashboardRange } from './dashboard-data';
 import { buildCatalogItem, type NewItemInput } from './item-master';
@@ -170,6 +171,8 @@ interface ErpContextValue {
   correctBatchRate: (runId: string, rate: number, reason: string) => { reference: string } | { error: string };
   reverseDocument: (input: ReversalInput) => { reference: string } | { error: string };
   recordSupplierPayment: (input: Parameters<typeof postSupplierPayment>[1]) => { reference: string } | { error: string };
+  /** A customer paid our supplier: settles both in one entry. */
+  recordDirectPayment: (input: DirectPaymentInput) => { reference: string } | { error: string };
   closeAccountingThrough: (date: string, reason: string) => string | undefined;
   saveFinanceEntry: (input: AccountSetup | CashbookInput) => { error: string } | undefined;
 }
@@ -770,6 +773,17 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   }, [role, setData, showToast]);
 
+  const recordDirectPayment = useCallback((input: DirectPaymentInput) => {
+    try {
+      const result = postDirectPayment(currentData.current, input, crypto.randomUUID(), role, factoryDate());
+      setData(result.data);
+      showToast('Direct payment posted', result.reference);
+      return { reference: result.reference };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Unable to post the direct payment.' };
+    }
+  }, [role, setData, showToast]);
+
   const savePurchase = useCallback((action: PurchaseAction) => {
     const id = crypto.randomUUID();
     try {
@@ -1223,6 +1237,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         recordCustomerRefund,
         saveFinanceEntry,
         recordSupplierPayment,
+        recordDirectPayment,
         reverseDocument,
         correctBatchRate,
         closeAccountingThrough,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Banknote, Pencil, Receipt, Truck, Users, Wallet } from '@/components/ui/icons';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Pencil, Receipt, Truck, Users, Wallet } from '@/components/ui/icons';
 import { PageTabs, Card, EmptyState, PageHeader, RegisterSearch, inputClass } from '@/components/ui/Primitives';
 import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { DateField } from '@/components/ui/DateField';
@@ -17,10 +17,11 @@ import type { JournalEntry, PaymentVoucher } from '@/lib/erp-types';
 import { cn } from '@/lib/utils';
 import { DashboardDatePicker } from './DashboardDatePicker';
 import { CustomerPaymentForm } from './CustomerPaymentsView';
+import { DirectPaymentDialog, MoneyRoute } from './DirectPaymentDialog';
 import { PayrollConfigDialog, PayrollFormSection, PayrollPreview, PayrollPreviewRow } from './PayrollConfigDialog';
 
 type EntryMode = 'expense' | 'receipt' | 'payment';
-type OpenForm = { kind: 'cash'; mode: EntryMode; journal?: JournalEntry } | { kind: 'customer' } | { kind: 'supplier' };
+type OpenForm = { kind: 'cash'; mode: EntryMode; journal?: JournalEntry } | { kind: 'customer' } | { kind: 'supplier' } | { kind: 'direct' };
 
 const TYPE_LABEL: Record<MoneyEntryType, string> = { expense: 'Expense', receipt: 'Receipt', payment: 'Payment', transfer: 'Transfer' };
 const TYPE_TONE: Record<MoneyEntryType, string> = {
@@ -81,6 +82,7 @@ export function MoneyEntriesView() {
       <ActionCard icon={Banknote} title="Payments" text="Money paid against supplier bills, loans or the owner's account.">
         <SecondaryButton type="button" onClick={() => setForm({ kind: 'supplier' })}><Truck className="size-4" /> To a supplier</SecondaryButton>
         <SecondaryButton type="button" onClick={() => setForm({ kind: 'cash', mode: 'payment' })}>Other payment</SecondaryButton>
+        <SecondaryButton type="button" onClick={() => setForm({ kind: 'direct' })}><ArrowLeftRight className="size-4" /> Customer pays supplier</SecondaryButton>
       </ActionCard>
     </div>}
 
@@ -143,6 +145,7 @@ export function MoneyEntriesView() {
     {form?.kind === 'cash' && canManage && <CashEntryDialog mode={form.mode} journal={form.journal} close={() => setForm(null)} />}
     {form?.kind === 'customer' && canManage && <CustomerPaymentForm onClose={() => setForm(null)} />}
     {form?.kind === 'supplier' && canManage && <SupplierPaymentDialog close={() => setForm(null)} />}
+    {form?.kind === 'direct' && canManage && <DirectPaymentDialog side="customer" onClose={() => setForm(null)} />}
   </div>;
 }
 
@@ -233,6 +236,7 @@ const METHODS: PaymentVoucher['method'][] = ['Bank Transfer', 'Cheque', 'Cash'];
 
 export function SupplierPaymentDialog({ close }: { close: () => void }) {
   const { data, recordSupplierPayment } = useErp();
+  const [direct, setDirect] = useState(false);
   const id = useId();
   const today = factoryDate();
   const [supplierId, setSupplier] = useState('');
@@ -260,6 +264,9 @@ export function SupplierPaymentDialog({ close }: { close: () => void }) {
     if ('error' in result) setError(result.error); else close();
   }
 
+  if (direct) return <DirectPaymentDialog side="supplier" onBack={() => setDirect(false)} onClose={close}
+    preset={{ supplierId, supplierBillId: documentId, amount }} />;
+
   return <PayrollConfigDialog formId={id} title="Pay a supplier" saveLabel="Post payment" error={error} onClose={close} onSubmit={save}
     preview={<PayrollPreview title="Payment preview">
       <p className="text-2xl font-semibold tabular-nums">{amount ? formatPKR(entered) : '—'}</p>
@@ -272,6 +279,7 @@ export function SupplierPaymentDialog({ close }: { close: () => void }) {
       </dl>
       <p className="mt-3 text-sm text-[var(--erp-chart-caption)]">Reduces what you owe the supplier and the cash or bank balance.</p>
     </PayrollPreview>}>
+    <MoneyRoute side="supplier" direct={false} onChange={setDirect} />
     <PayrollFormSection title="Supplier and bill" icon={Receipt}>
       {!documents.length && <p className="text-sm text-fg-3">No supplier bills are waiting for payment.</p>}
       <div className="space-y-1 text-sm font-medium"><span>Supplier</span>

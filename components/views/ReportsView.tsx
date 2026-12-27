@@ -342,7 +342,7 @@ function BarChart({ result }: { result: ReportResult }) {
 const STATUS_LABELS: Record<string, string> = {
   paid: 'Paid', partial: 'Part paid', unpaid: 'Unpaid', overdue: 'Overdue', open: 'Open', partially_received: 'Part received',
   ready_to_ship: 'Ready to ship', dispatched: 'On the road', delivered: 'Delivered', matched: 'OK', variance_review: 'Review',
-  pending: 'Pending', reversed: 'Reversed', low_stock: 'Low stock', out_of_stock: 'Out of stock',
+  pending: 'Pending', no_bank_entry: 'No bank entry', reversed: 'Reversed', low_stock: 'Low stock', out_of_stock: 'Out of stock',
 };
 
 const numeric = (format?: CellFormat) => format === 'money' || format === 'qty' || format === 'count' || format === 'pct' || format === 'days';

@@ -10,6 +10,10 @@ import { moneyIn, settlementLedgerEffect } from './parchi';
 type PartySide = 'ar' | 'ap';
 type Activity = { id: string; date: string; reference: string; description: string; amount: number; invoiceId?: string; opening?: boolean; sequence?: number; dueDate?: string };
 
+/** Names the other party on a payment that went straight from a customer to a supplier. */
+const paymentNote = (text: string, direct: PaymentVoucher['direct'], side: PartySide) =>
+  direct ? text + (side === 'ar' ? ' · paid to ' : ' · paid by ') + direct.partyName : text;
+
 export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, Activity[]> {
   const result = new Map<string, Activity[]>();
   const postingOrder = new Map([...data.journalEntries].reverse().map((entry, index) => [entry.sourceRef, index]));
@@ -26,7 +30,7 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     let represented = 0;
     for (const row of receipts) {
       if (!row.reversal) represented += paise(row.amount);
-      add(party, { ...row, amount: -row.amount, invoiceId: invoice.id, reference: row.number, description: 'Payment' });
+      add(party, { ...row, amount: -row.amount, invoiceId: invoice.id, reference: row.number, description: paymentNote('Payment', row.direct, side) });
       if (row.reversal) add(party, { id: row.id + '-rev', date: row.reversal.date, reference: row.reversal.number,
         description: 'Payment reversal', amount: row.amount, invoiceId: invoice.id });
     }
@@ -49,7 +53,7 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
       const opening = openingFor(receipt.dealerId, receipt.invoiceNumber);
       const bill = opening ? undefined : billFor(receipt.dealerId, receipt.invoiceNumber);
       add(receipt.dealerId, { ...receipt, amount: -receipt.amount, reference: receipt.receiptNumber, invoiceId: opening?.id ?? bill?.id,
-        description: opening ? 'Payment on opening balance' : bill ? 'Payment on damage invoice' : 'Payment on imported invoice' });
+        description: paymentNote(opening ? 'Payment on opening balance' : bill ? 'Payment on damage invoice' : 'Payment on imported invoice', receipt.direct, side) });
     }
     for (const receipt of data.customerReceipts.filter(row => row.manualInvoice && row.reversal)) add(receipt.dealerId, {
       id: receipt.id + '-rev', date: receipt.reversal!.date, reference: receipt.reversal!.number, description: 'Payment reversal', amount: receipt.amount,
@@ -72,7 +76,7 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
   } else {
     for (const opening of openings) {
       for (const row of data.payments.filter(entry => entry.payeeType === 'supplier' && entry.linkedRef === opening.number)) {
-        add(opening.partyId, { ...row, amount: -row.amount, invoiceId: opening.id, reference: row.voucherNo, description: 'Payment on opening balance' });
+        add(opening.partyId, { ...row, amount: -row.amount, invoiceId: opening.id, reference: row.voucherNo, description: paymentNote('Payment on opening balance', row.direct, side) });
         if (row.reversal) add(opening.partyId, { id: row.id + '-rev', date: row.reversal.date, reference: row.reversal.number,
           description: 'Payment reversal', amount: row.amount, invoiceId: opening.id });
       }

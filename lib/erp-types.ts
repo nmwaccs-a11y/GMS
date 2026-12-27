@@ -750,9 +750,11 @@ export interface CustomerReceipt {
   manualInvoice?: boolean;
   date: string;
   amount: number;
-  method: 'Bank Transfer' | 'Cheque' | 'Cash';
+  method: 'Bank Transfer' | 'Cheque' | 'Cash' | 'Paid to supplier';
   reference: string;
   reversal?: { number: string; date: string };
+  /** The supplier who received the money, when the customer paid them instead of us. */
+  direct?: { partyId: string; partyName: string };
 }
 
 export interface CustomerRefund {
@@ -829,10 +831,12 @@ export interface PaymentVoucher {
   payeeType: 'supplier' | 'thursday_theka' | 'expense';
   payeeName: string;
   linkedRef: string;
-  method: 'Cash' | 'Bank Transfer' | 'Cheque';
+  method: 'Cash' | 'Bank Transfer' | 'Cheque' | 'Paid by customer';
   amount: number;
   reconciled: boolean;
   reversal?: { number: string; date: string };
+  /** The customer who paid this supplier for us. No cash or bank account moved. */
+  direct?: { partyId: string; partyName: string };
 }
 
 export interface JournalLine {

@@ -4,6 +4,7 @@ import type { ErpSeedData } from './erp-seed';
 import type { JournalEntry, StockMovement, UserRole } from './erp-types';
 import { checkStockDate, paise, valueMovement } from './inventory-cost';
 import { availableStock, roundQuantity } from './item-master';
+import { isDirectPayment, reverseDirectPayment } from './direct-payments';
 import { partyActivity, requireSettlementDate } from './party-ledger';
 import { checkDate, documentNumber, orderProgress, receiptInvoice } from './procurement';
 
@@ -24,6 +25,10 @@ export function reversePosting(data: ErpSeedData, input: ReversalInput, id: stri
     throw new Error('The reversal date must follow the original posting, and an entry can be reversed only once.');
   }
   const number = documentNumber('REV', date, data.journalEntries.map(entry => entry.sourceRef));
+  if (kind === 'customer_payment' || kind === 'supplier_payment') {
+    // A customer who paid our supplier is one entry with two sides: both are undone, whichever list it is reversed from.
+    if (isDirectPayment(data, reference)) return { reference: number, data: reverseDirectPayment(data, original, { number, date, reason }, id) };
+  }
   const reversal = { number, date };
   let next = { ...data };
   let dealerId: string | undefined;

@@ -80,6 +80,8 @@ export function entryEditor(data: ErpSeedData, collection: EditableCollection, i
   if (!record || (collection === 'stockMovements' && (!('sourceType' in record) || !['scrap_adjustment', 'quality_hold', 'quality_release'].includes(record.sourceType)))) return;
   if (collection === 'productionRuns' && (!('batchNumber' in record) || record.status !== 'posted' && record.status !== 'reversed')) return;
   if (collection === 'thekaLines' || collection === 'thekaExceptions') return;
+  // A customer paid the supplier for us: there is no cash or bank line to reconcile.
+  if (collection === 'payments' && 'direct' in record && record.direct) return;
   const [title, configured] = definitions[collection];
   let fields: readonly Field[] = configured;
   let limitation = '';

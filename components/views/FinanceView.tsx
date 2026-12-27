@@ -152,9 +152,10 @@ export function FinanceView() {
                         <div className="font-mono text-xs text-[var(--accent-ink)]">{reference}</div>
                         {batches && <div className="mt-0.5 text-[11px] leading-4 text-fg-4">Batches {batches}</div>}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs">{pv.method}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs">{pv.method}{pv.direct && <span className="block text-[11px] text-fg-4">{pv.direct.partyName}</span>}</td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {pv.reversal ? <StatusLabel status="reversed" label={'Reversed · ' + pv.reversal.number} />
+                          : pv.direct ? <StatusLabel status="none" label="No bank entry" />
                           : pv.reconciled ? <StatusLabel status="matched" label="Reconciled" />
                             : <StatusLabel status="pending" label="Not reconciled" />}
                       </td>
@@ -163,7 +164,7 @@ export function FinanceView() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-0.5">
-                          {canEditVouchers && <IconAction icon={Pencil} label={'Edit ' + pv.voucherNo} hint="Edit voucher"
+                          {canEditVouchers && !pv.direct && <IconAction icon={Pencil} label={'Edit ' + pv.voucherNo} hint="Edit voucher"
                             onClick={() => setEditingVoucher(pv.id)} />}
                           {canReverse && <ReversePostingButton kind="supplier_payment" reference={pv.voucherNo} iconOnly />}
                         </div>

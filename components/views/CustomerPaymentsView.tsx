@@ -9,6 +9,7 @@ import { PeriodButton, PeriodNote, filterByPeriod, periodLabel, useListPeriod } 
 import { IconAction } from '@/components/ui/IconAction';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { ReversePostingButton } from './ReversePostingButton';
+import { DirectPaymentDialog, MoneyRoute } from './DirectPaymentDialog';
 import { useErp } from '@/lib/erp-store';
 import { formatPKR, formatQty } from '@/lib/erp-engine';
 import { factoryDate } from '@/lib/procurement';
@@ -16,6 +17,7 @@ import { invoiceBalance, salesAmount } from '@/lib/sales';
 import { isRecordedInvoiceNumber } from '@/lib/customer-payments';
 import { openingBalanceDue } from '@/lib/party-ledger';
 import { openingByNumber } from '@/lib/party-master';
+import { canManageFinance } from '@/lib/finance-registers';
 import type { CustomerReceipt } from '@/lib/erp-types';
 import { documentEntryLayout, ProcurementDate, procurementInputClass as inputClass } from './ProcurementControls';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
@@ -37,7 +39,8 @@ function PaymentSummaryRow({ label, children }: { label: string; children: React
 export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: CustomerReceipt;
   /** Opens a new payment already pointed at one invoice, as from the collections page. */
   preset?: { customerId: string; invoiceNumber: string; amount?: number }; onClose: () => void }) {
-  const { data, recordCustomerReceipt } = useErp();
+  const { data, role, recordCustomerReceipt } = useErp();
+  const [direct, setDirect] = useState(false);
   const update = useEntryUpdate();
   const fields = edit && update.editor('customerReceipts', edit.id);
   const amountLocked = !!edit && !(fields && 'amount' in fields.values);
@@ -93,6 +96,9 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
     else onClose();
   }
 
+  if (direct) return <DirectPaymentDialog side="customer" onBack={() => setDirect(false)} onClose={onClose}
+    preset={{ customerId, customerBillNumber: manualInvoice ? olderInvoice.trim() : invoiceNumber, amount }} />;
+
   return <Modal open compact expandable title={edit ? 'Edit customer payment' : 'Record customer payment'}
     subtitle={edit?.receiptNumber ?? 'Apply a payment to an open sales invoice.'}
     maxWidth="max-w-5xl" bodyClassName={documentEntryLayout.body} onClose={onClose}
@@ -105,6 +111,7 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
     </>}>
     <form id={id} className={documentEntryLayout.form + ' text-sm'} onSubmit={submit}>
       <div className={documentEntryLayout.fields}>
+        {!edit && canManageFinance(role) && <MoneyRoute side="customer" direct={false} onChange={setDirect} />}
         <section aria-labelledby={id + '-invoice-heading'} className="space-y-2.5">
           <h3 id={id + '-invoice-heading'} className={documentEntryLayout.heading}>Customer and invoice</h3>
           <div className="space-y-1">
@@ -165,7 +172,7 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
               <label htmlFor={id + '-method'} className={documentEntryLayout.label}>Payment method</label>
               <SearchableDropdown id={id + '-method'} aria-label="Payment method" value={method}
                 onChange={value => { setMethod(value as CustomerReceipt['method']); setError(''); }}
-                disabled={methodLocked} options={paymentOptions.map(value => ({ value, label: value }))} />
+                disabled={methodLocked} options={(edit?.direct ? [edit.method] : paymentOptions).map(value => ({ value, label: value }))} />
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -214,7 +221,7 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
         <dl className={documentEntryLayout.totals + ' mt-auto'} aria-live="polite">
           {edit && <PaymentSummaryRow label="Original payment">{formatPKR(edit.amount)}</PaymentSummaryRow>}
           <PaymentSummaryRow label={edit ? 'Updated payment' : 'Payment amount'}>{formatPKR(previewAmount)}</PaymentSummaryRow>
-          <PaymentSummaryRow label="Method">{method}</PaymentSummaryRow>
+          <PaymentSummaryRow label="Method">{edit?.direct ? method + ' ' + edit.direct.partyName : method}</PaymentSummaryRow>
           {reference.trim() && <PaymentSummaryRow label="Reference">{reference.trim()}</PaymentSummaryRow>}
           <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[var(--erp-card-border)] pt-2.5">
             <dt className="font-semibold">{(projectedBalance ?? 0) < 0 ? 'Customer credit after payment' : manualInvoice ? 'Customer balance after payment' : 'Balance after payment'}</dt>
@@ -232,9 +239,13 @@ export function CustomerPaymentsView() {
   const [period, setPeriod] = useListPeriod('customer_payments');
   const { shown: payments, hidden } = filterByPeriod([...data.customerReceipts].sort((a, b) => b.date.localeCompare(a.date)), period, payment => payment.date);
   const customers = new Map(data.dealers.map(dealer => [dealer.id, dealer.name]));
+  const live = payments.filter(payment => !payment.reversal);
+  const received = salesAmount(live.reduce((sum, payment) => sum + payment.amount, 0));
+  const paidToSuppliers = salesAmount(live.reduce((sum, payment) => sum + (payment.direct ? payment.amount : 0), 0));
   const tiles = [
     { label: 'Payments recorded · ' + periodLabel(period), value: formatQty(payments.length), icon: Receipt },
-    { label: 'Total received', value: formatPKR(payments.reduce((sum, payment) => sum + (payment.reversal ? 0 : payment.amount), 0)), icon: Banknote },
+    { label: 'Total received', value: formatPKR(received), icon: Banknote,
+      detail: paidToSuppliers ? formatPKR(paidToSuppliers) + ' of this went straight to suppliers' : undefined },
     { label: 'Customers who paid', value: formatQty(new Set(payments.map(payment => payment.dealerId)).size), icon: Users },
   ];
 
@@ -244,9 +255,10 @@ export function CustomerPaymentsView() {
         <Plus className="size-4" aria-hidden="true" /> Record payment
       </PrimaryButton>} />
     <section aria-label="Customer payment summary" className="grid gap-3 sm:grid-cols-3">
-      {tiles.map(({ label, value, icon: Icon }) => <Card key={label} className="space-y-2 p-4">
+      {tiles.map(({ label, value, icon: Icon, detail }) => <Card key={label} className="space-y-2 p-4">
         <p className="flex items-center gap-2 text-sm font-medium"><Icon className="size-4" aria-hidden="true" />{label}</p>
         <p className="text-xl font-semibold tabular-nums">{value}</p>
+        {detail && <p className={muted}>{detail}</p>}
       </Card>)}
     </section>
     <CustomerRefunds />
@@ -268,7 +280,7 @@ export function CustomerPaymentsView() {
               <td className="whitespace-nowrap px-4 py-3">{payment.date}</td>
               <td className="px-4 py-3">{customers.get(payment.dealerId) ?? '—'}</td>
               <td className="whitespace-nowrap px-4 py-3">{payment.invoiceNumber}{payment.manualInvoice && <span className={muted + ' block'}>Manual reference</span>}</td>
-              <td className="whitespace-nowrap px-4 py-3">{payment.method}</td>
+              <td className="whitespace-nowrap px-4 py-3">{payment.method}{payment.direct && <span className={muted + ' block'}>{payment.direct.partyName}</span>}</td>
               <td className="px-4 py-3">{payment.reference || '—'}</td>
               <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatPKR(payment.amount)}</td>
               <td className="px-4 py-3"><IconAction icon={Pencil} label={'Edit ' + payment.receiptNumber} hint="Edit customer payment"
