@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { NumberInputGuard } from '@/components/ui/NumberInputGuard';
+import { THEME_SCRIPT } from '@/lib/theme-script';
 import './globals.css';
 
 const inter = localFont({
@@ -43,6 +44,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${inter.variable} ${jetBrainsMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body
         className="bg-canvas font-sans text-[14px] text-fg antialiased"
         suppressHydrationWarning
