@@ -1,5 +1,5 @@
 /**
- * The credit for OaKDuO, who built this ERP: on every printed page, the sign-in screen and the side menu.
+ * The credit for OaKDuO, who built this ERP: on every printed page and at the foot of the side menu.
  * The shapes are the brand kit's own, in the heavier cut it gives for small sizes. Do not redraw them by hand.
  */
 export const OAKDUO_RINGS = 'M-6.5 81.56L-6.53 58.06A2.01 2.01 0 0 0 -8.37 56.38A57.01 57.01 0 0 1 -7.9 -56.48A2 2 0 0 0 -6.5 -58.38L-6.53 -81.88A2 2 0 0 0 -8.71 -83.55A83.98 83.98 0 0 0 -8.38 83.55A2 2 0 0 0 -6.5 81.56Z';
