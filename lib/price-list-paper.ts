@@ -1,4 +1,5 @@
 import { GMS_LOGO, GMS_MARK } from './gms-logo';
+import { MAKER_LINE, OAKDUO_LOGO } from './maker-credit';
 import { PRICE_LIST_GEOMETRY as G, layoutPriceList, priceListColumnWidth, textEms, type PriceList, type PriceListColumn, type PriceListInput, type PriceListLanguage, type PriceListPage } from './price-lists';
 
 /**
@@ -178,9 +179,11 @@ export function priceListStyles(lang: PriceListLanguage = 'en', origin = '') {
   .pl-online > span { display: inline-flex; align-items: center; gap: 1.4mm; }
   .pl-online .pl-link { text-decoration: underline; text-decoration-thickness: 0.2mm; text-underline-offset: 0.8mm; }
 
-  .pl-foot { position: absolute; bottom: ${G.margin}mm; left: ${G.margin}mm; right: ${G.margin}mm; height: ${G.footer}mm; display: grid; grid-template-columns: 1fr auto 1fr; gap: 4mm; align-items: end;
+  .pl-foot { position: absolute; bottom: ${G.margin}mm; left: ${G.margin}mm; right: ${G.margin}mm; height: ${G.footer}mm; display: grid; grid-template-columns: 1fr auto 1fr; gap: 4mm; align-items: center;
     border-top: 0.25mm solid #a1a1aa; direction: ltr; font-size: 7.4pt; font-weight: 500; line-height: 1; color: #52525b; white-space: nowrap; }
-  .pl-foot span:last-child { text-align: right; }
+  .pl-foot > span:last-child { display: flex; align-items: center; justify-content: flex-end; }
+  .pl-foot .pl-maker { display: flex; align-items: center; gap: 1.5mm; margin-left: 3mm; padding-left: 3mm; border-left: 0.25mm solid #a1a1aa; }
+  .pl-foot .pl-maker svg { display: block; width: auto; height: 4.2mm; }
   .pl-foot .pl-link { color: ${RED}; font-weight: 700; }
   @page { size: A4 landscape; margin: 0; }
   @media print { html, body { margin: 0; } .pl-page { box-shadow: none !important; } }
@@ -254,7 +257,7 @@ export function priceListPagesMarkup(list: PrintablePriceList, lang: PriceListLa
   const effective = longDate(list.effectiveDate);
 
   const footer = (index: number) => `<footer class="pl-foot"><span>${escape([list.number, effective && 'Prices effective ' + effective].filter(Boolean).join('  ·  '))}</span>`
-    + `<span>${website ? linkMarkup(website) : escape(company.name)}</span><span>Prices in Pakistani rupees  ·  Page ${index + 1} of ${pages.length}</span></footer>`;
+    + `<span>${website ? linkMarkup(website) : escape(company.name)}</span><span>Prices in Pakistani rupees  ·  Page ${index + 1} of ${pages.length}<span class="pl-maker">${MAKER_LINE} ${OAKDUO_LOGO}</span></span></footer>`;
   const banner = `<header class="pl-banner">${GMS_MARK}
     <div class="pl-banner-co"><strong${pt(fitName(company.name, 155, 17, 9))}>${escape(company.name)}</strong><span${pt(fitName([company.address, company.contact].join('  ·  '), 155, 9, 6))}>${[escape(company.address), phoneLinks(company.contact)].filter(Boolean).join(' &#160;·&#160; ')}</span></div>
     <div class="pl-banner-title"><strong>${escape(list.heading)}</strong><span class="pl-pill">${escape(list.dateLabel)}</span></div></header>`;

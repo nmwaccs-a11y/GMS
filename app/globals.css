@@ -690,6 +690,9 @@ textarea.urdu-input { line-height: 2.6; padding-block: 0.3em; min-height: calc(5
 @media print {
   .erp-backdrop, .glass-card { background: none; }
   .glass-card { box-shadow: none; }
+  [data-slot="toast-region"] { display: none !important; }
+  /* The grand total belongs once, after the last row, not at the foot of every page. */
+  tfoot { display: table-row-group; }
 }
 
 /* White on red in both themes, as on iris. */

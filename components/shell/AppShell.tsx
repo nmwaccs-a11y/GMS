@@ -19,6 +19,7 @@ import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, Gla
 import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu';
 import { GlassPopover, GlassPopoverContent, GlassPopoverTitle, GlassPopoverTrigger } from '@/components/liquid-glass/glass-popover';
 import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from '@/components/liquid-glass/glass-search';
+import { MakerCredit } from '@/components/ui/MakerCredit';
 import { GlassToaster, toast as glassToast } from '@/components/liquid-glass/glass-toast';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from '@/components/ui/Loading';
@@ -165,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const openReport = route.section === 'reports' && currentPage && !currentPage.hidden ? reportById(route.selectedId) : undefined;
 
   return (
-    <div className="min-h-dvh bg-chrome md:flex" onKeyDown={(event) => {
+    <div className="min-h-dvh bg-chrome md:flex print:block print:min-h-0" onKeyDown={(event) => {
       if (event.key === 'Escape') {
         if (mobileMenu) closeNavigation();
       }
@@ -244,11 +245,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className={cn('truncate', fadeLabel(collapsed))}>{signingOut ? 'Signing out…' : 'Sign out'}</span>
             </button>
           )}
+          <MakerCredit mark={collapsed && !mobileMenu} className="px-2.5 pt-2.5" />
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 md:py-2 md:pr-2">
-        <div className="erp-backdrop min-h-dvh md:min-h-[calc(100dvh-1rem)] md:rounded-xl md:shadow-(--panel-shadow)">
+      <div className="min-w-0 flex-1 md:py-2 md:pr-2 print:table print:p-0">
+        {/* On paper: the credit at the foot of every page, and a repeating table footer that keeps the page clear of it. */}
+        <div className="hidden break-inside-avoid print:table-footer-group"><div className="h-[12mm]" /></div>
+        <MakerCredit className="fixed inset-x-0 bottom-0 hidden justify-end border-t border-[#dedee3] pt-2 text-[#52525b] print:flex" />
+        <div className="erp-backdrop min-h-dvh md:min-h-[calc(100dvh-1rem)] print:min-h-0 md:rounded-xl md:shadow-(--panel-shadow)">
         <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-2.5 bg-surface shadow-[inset_0_-1px_0_var(--erp-card-border)] px-3 md:rounded-t-xl sm:px-5">
           <button type="button" ref={menuTrigger} aria-label="Open navigation" aria-expanded={mobileMenu} aria-controls="factory-menu" onClick={() => setMobileMenu(true)} className={cn(iconButtonClass, 'md:hidden')}>
             <Menu className="size-4" aria-hidden="true" />

@@ -7,6 +7,7 @@ import { PrimaryButton, SecondaryButton } from '@/components/ui/Glass';
 import { GlassCard } from '@/components/liquid-glass/glass-card';
 import { supabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
+import { MakerCredit } from '@/components/ui/MakerCredit';
 import { Bone, BusyLabel } from '@/components/ui/Loading';
 
 type SetupStatus = { ready: boolean; needsSetup: boolean; error?: string };
@@ -24,6 +25,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle: str
           <h1 className="text-lg font-semibold tracking-[-0.01em]">{title}</h1>
           <p className="mt-1 text-[13px] leading-5 text-fg-3">{subtitle}</p>
           <div className="mt-5">{children}</div>
+          <MakerCredit className="mt-5 justify-center border-t border-line pt-4" />
         </GlassCard>
       </div>
     </main>

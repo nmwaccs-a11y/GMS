@@ -1,4 +1,5 @@
 import type { PurchaseDocument } from '@/lib/print-purchase';
+import { MAKER_LINE, OAKDUO_LOGO, oakduoWidth } from '@/lib/maker-credit';
 
 type CompanyHeader = { name: string; address: string };
 
@@ -34,6 +35,8 @@ const sheetStyles = `
   .gms-paper .paper-footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #dedee3; }
   .gms-paper .paper-note { white-space: pre-wrap; margin-top: 5px; }
   .gms-paper .paper-signature { margin-top: 32px; margin-left: auto; max-width: 180px; padding-top: 5px; border-top: 1px solid #8c8c94; text-align: center; }
+  .gms-paper .paper-maker { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin: 24px 0 0; padding-top: 8px; border-top: 1px solid #dedee3; color: #52525b; font: 10px/1 Arial, Helvetica, sans-serif; }
+  .gms-paper .paper-maker svg { display: block; width: auto; height: 18px; }
   @media screen and (max-width: 500px) {
     .gms-paper { padding: 16px; font-size: 12px; }
     .gms-paper h1, .gms-paper h2 { font-size: 16px; }
@@ -42,7 +45,10 @@ const sheetStyles = `
   }
   @media print {
     @page { size: A4; margin: 14mm; }
-    .gms-paper { padding: 0; }
+    /* The credit sits at the foot of every page; the repeating table footer keeps the document clear of it. */
+    .gms-paper { display: table; padding: 0; }
+    .gms-paper::after { content: ''; display: table-footer-group; height: 12mm; break-inside: avoid; }
+    .gms-paper .paper-maker { position: fixed; right: 0; bottom: 0; left: 0; margin: 0; background: #fff; }
     .gms-paper tr, .gms-paper .paper-head, .gms-paper .paper-totals, .gms-paper .paper-signature { break-inside: avoid; }
   }
 `;
@@ -72,7 +78,9 @@ export function purchaseFileName(record: PurchaseDocument) {
   return (record.title + '-' + record.reference).replace(/[^a-zA-Z0-9-]+/g, '-') + '.pdf';
 }
 
-function paperMarkup(record: PurchaseDocument, company: CompanyHeader) {
+const MAKER = `<p class="paper-maker">${MAKER_LINE} ${OAKDUO_LOGO}</p>`;
+
+function paperMarkup(record: PurchaseDocument, company: CompanyHeader, maker = MAKER) {
   const { title, reference, date, supplier, details, breakdown, total, note, signature, partyLabel = 'Supplier', itemLabel = 'Material' } = record;
   const columns = record.columns ?? [itemLabel, 'Quantity', 'Unit price', 'Amount'];
   const lines = 'lines' in record ? record.lines : [record.line];
@@ -100,6 +108,7 @@ function paperMarkup(record: PurchaseDocument, company: CompanyHeader) {
       ${note ? `<p class="paper-label">${escape(note.label)}</p><p class="paper-note">${escape(note.value)}</p>` : ''}
       ${signature ? `<p class="paper-label paper-signature">${escape(signature)}</p>` : ''}
     </footer>` : ''}
+    ${maker}
   </article>`;
 }
 
@@ -109,9 +118,75 @@ export function purchasePaperHtml(record: PurchaseDocument, company: CompanyHead
     <body>${paperMarkup(record, company)}</body></html>`;
 }
 
-const PDF_MARGIN = [7, 6, 7, 6];
+/** Leaves room at the foot of each page for the credit. */
+const PDF_MARGIN = [7, 6, 15, 6];
 const PDF_WIDTH = 198;
 const PDF_WINDOW = 720;
+
+const WHOLE = '.paper-head, .paper-party, .paper-meta > div, .paper-lines tr, .paper-totals, .paper-footer';
+
+/**
+ * Moves every row and block that a page break would cut to the top of the next page. Left to itself the PDF library
+ * moves only the cut line of text, and with it everything drawn later, so names and codes end up on top of each other.
+ * Measured in a frame as wide as the PDF, because a phone's own width would lay the document out differently.
+ */
+async function keepWhole(paper: HTMLElement, pageHeight: number) {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${PDF_WINDOW}px;height:1000px;border:0;visibility:hidden`;
+  const loaded = new Promise(done => { frame.onload = done; });
+  frame.srcdoc = '<!doctype html><html><body style="margin:0">' + paper.innerHTML + '</body></html>';
+  document.body.append(frame);
+  try {
+    await loaded;
+    const measured = [...frame.contentDocument!.querySelectorAll<HTMLElement>(WHOLE)];
+    const page = pageHeight * PDF_WINDOW / PDF_WIDTH;
+    let moved = 0;
+    for (const [index, block] of [...paper.querySelectorAll<HTMLElement>(WHOLE)].entries()) {
+      const box = measured[index].getBoundingClientRect();
+      const top = box.top + moved;
+      // A block taller than a page has to break somewhere.
+      if (box.height > page - 2 || Math.floor((top + 1) / page) === Math.floor((top + box.height + 1) / page)) continue;
+      const gap = Math.ceil(page - top % page) + 1;
+      const spacer = document.createElement(block.tagName === 'TR' ? 'tr' : 'div');
+      spacer.innerHTML = block.tagName === 'TR' ? `<td colspan="4" style="height:${gap}px;padding:0;border:0"></td>` : '';
+      spacer.style.height = gap + 'px';
+      block.before(spacer);
+      moved += gap;
+    }
+  } finally {
+    frame.remove();
+  }
+}
+
+/** Draws "Software by OaKDuO" at the foot of every page. */
+async function creditPages(pdf: import('jspdf').jsPDF) {
+  const height = 4.8;
+  const width = oakduoWidth(height);
+  const canvas = document.createElement('canvas');
+  canvas.height = 168;
+  canvas.width = Math.round(oakduoWidth(canvas.height));
+  const image = new Image();
+  await new Promise<void>((done, fail) => {
+    image.onload = () => done();
+    image.onerror = () => fail(new Error('The page foot could not be drawn.'));
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(OAKDUO_LOGO.replace('<svg ', `<svg width="${canvas.width}" height="${canvas.height}" `));
+  });
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const logo = canvas.toDataURL('image/png');
+  const right = pdf.internal.pageSize.getWidth() - 14;
+  const top = pdf.internal.pageSize.getHeight() - 11;
+  for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
+    pdf.setPage(page);
+    pdf.setDrawColor('#dedee3').setLineWidth(0.25).line(14, top - 2, right, top - 2);
+    pdf.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor('#52525b');
+    pdf.text(MAKER_LINE, right - width - 2, top + height / 2, { align: 'right', baseline: 'middle' });
+    pdf.addImage(logo, 'PNG', right - width, top, width, height, 'oakduo', 'FAST');
+  }
+}
 
 /** The document as an A4 PDF. Several documents go into one file, each starting on its own page. */
 export async function purchasePdfFile(record: PurchaseDocument | PurchaseDocument[], company: CompanyHeader, name?: string) {
@@ -123,7 +198,9 @@ export async function purchasePdfFile(record: PurchaseDocument | PurchaseDocumen
   const pageHeight = pdf.internal.pageSize.getHeight() - PDF_MARGIN[0] - PDF_MARGIN[2];
   for (const [index, entry] of records.entries()) {
     const paper = document.createElement('div');
-    paper.innerHTML = '<style>' + sheetStyles + '</style>' + paperMarkup(entry, company);
+    // Without the space below the document, which could start a last page with nothing on it.
+    paper.innerHTML = '<style>' + sheetStyles + '.gms-paper { padding-bottom: 0; }</style>' + paperMarkup(entry, company, '');
+    await keepWhole(paper, pageHeight);
     // The library measures down from the first page, so a later document starts whole pages further down.
     const pagesBefore = index ? pdf.getNumberOfPages() : 0;
     await pdf.html(paper, {
@@ -145,5 +222,6 @@ export async function purchasePdfFile(record: PurchaseDocument | PurchaseDocumen
     }
     page?.unshift(...Array.from({ length: missing }, () => 'q'));
   }
+  await creditPages(pdf);
   return new File([pdf.output('blob')], filename, { type: 'application/pdf' });
 }

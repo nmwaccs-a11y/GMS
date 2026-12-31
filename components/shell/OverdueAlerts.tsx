@@ -227,7 +227,7 @@ export function OverdueAlerts({ lifted }: { lifted: boolean }) {
 
   return <>
     {step && <section aria-label="Overdue payments" aria-live="polite" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      className={cn('erp-toast fixed inset-x-4 z-40 overflow-hidden rounded-xl border border-edge bg-surface shadow-(--overlay-shadow) transition-[bottom] duration-200 sm:left-auto sm:right-5 sm:w-[23rem]',
+      className={cn('erp-toast print:hidden fixed inset-x-4 z-40 overflow-hidden rounded-xl border border-edge bg-surface shadow-(--overlay-shadow) transition-[bottom] duration-200 sm:left-auto sm:right-5 sm:w-[23rem]',
         lifted ? 'bottom-24 sm:bottom-28' : 'bottom-4 sm:bottom-5')}>
       <span className="absolute inset-y-0 left-0 w-1 bg-danger" aria-hidden="true" />
       <div className="flex items-center gap-2 py-2 pl-4 pr-2 text-xs text-fg-3">
