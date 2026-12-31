@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ERP_NAVIGATION, sectionForPage } from '@/components/shell/nav-config';
 import { useAuth } from './auth';
+import { toggleDarkMode, useDarkMode } from './theme';
 import { LiveLedger, type LiveStatus, type SyncStatus } from './erp-live';
 import { remoteChangeNotice } from './live-notice';
 import { AppSkeleton } from '@/components/ui/Loading';
@@ -249,7 +250,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const role = auth.profile?.role ?? demoRole;
   const setRole = useCallback((next: UserRole) => { if (!auth.enabled) setDemoRole(next); }, [auth.enabled]);
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>(() => monthRange(factoryDate().slice(0, 7)));
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useDarkMode();
   const [toast, setToast] = useState<ToastNotice | null>(null);
 
   // Signed in through Supabase: the ledger lives in the database and is shared by the whole team.
@@ -329,12 +330,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     };
   }, [auth.enabled]);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) root.classList.add('dark');
-    else root.classList.remove('dark');
-  }, [darkMode]);
-
   const showToast = useCallback((title: string, detail?: string, tone: ToastNotice['tone'] = 'success') => {
     const id = `t-${Date.now()}`;
     setToast({ id, title, detail, tone });
@@ -353,10 +348,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
-
-  const toggleDarkMode = useCallback(() => {
-    setDarkMode((prev) => !prev);
-  }, []);
 
   const createParty: ErpContextValue['createParty'] = (kind, input) => {
     if (role !== 'owner_admin' && role !== 'accounts_officer') return { error: 'An accounts user must add customers and suppliers.' };
