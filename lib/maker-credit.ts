@@ -11,7 +11,9 @@ export const OAKDUO_MARK_BOX = '-84 -84 168 168';
 export const OAKDUO_LOGO_BOX = '-84 -84 740.8 168';
 export const OAKDUO_COLORS = { rings: '#e58a4c', leaf: '#0e2a22', word: '#0e2a22' };
 
-export const MAKER_LINE = 'Software by';
+export const MAKER_LINE = 'Developed by';
+export const MAKER_PHONES = ['0322-7424012', '0343-2321098'];
+export const MAKER_CONTACT = MAKER_PHONES.join('  ·  ');
 
 /** The logo for white paper, written into the page so nothing is left to load when it is printed. */
 export const OAKDUO_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${OAKDUO_LOGO_BOX}" role="img" aria-label="OaKDuO">`

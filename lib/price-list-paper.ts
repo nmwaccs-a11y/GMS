@@ -1,5 +1,5 @@
 import { GMS_LOGO, GMS_MARK } from './gms-logo';
-import { MAKER_LINE, OAKDUO_LOGO } from './maker-credit';
+import { MAKER_CONTACT, MAKER_LINE, OAKDUO_LOGO } from './maker-credit';
 import { PRICE_LIST_GEOMETRY as G, layoutPriceList, priceListColumnWidth, textEms, type PriceList, type PriceListColumn, type PriceListInput, type PriceListLanguage, type PriceListPage } from './price-lists';
 
 /**
@@ -256,8 +256,8 @@ export function priceListPagesMarkup(list: PrintablePriceList, lang: PriceListLa
   const website = links.find(link => /^https?:/i.test(link.href));
   const effective = longDate(list.effectiveDate);
 
-  const footer = (index: number) => `<footer class="pl-foot"><span>${escape([list.number, effective && 'Prices effective ' + effective].filter(Boolean).join('  ·  '))}</span>`
-    + `<span>${website ? linkMarkup(website) : escape(company.name)}</span><span>Prices in Pakistani rupees  ·  Page ${index + 1} of ${pages.length}<span class="pl-maker">${MAKER_LINE} ${OAKDUO_LOGO}</span></span></footer>`;
+  const footer = (index: number) => `<footer class="pl-foot"><span>${escape([list.number, effective && 'Prices effective ' + effective, 'Prices in Pakistani rupees'].filter(Boolean).join('  ·  '))}</span>`
+    + `<span>${website ? linkMarkup(website) : escape(company.name)}</span><span>Page ${index + 1} of ${pages.length}<span class="pl-maker">${MAKER_LINE} ${OAKDUO_LOGO} ${MAKER_CONTACT}</span></span></footer>`;
   const banner = `<header class="pl-banner">${GMS_MARK}
     <div class="pl-banner-co"><strong${pt(fitName(company.name, 155, 17, 9))}>${escape(company.name)}</strong><span${pt(fitName([company.address, company.contact].join('  ·  '), 155, 9, 6))}>${[escape(company.address), phoneLinks(company.contact)].filter(Boolean).join(' &#160;·&#160; ')}</span></div>
     <div class="pl-banner-title"><strong>${escape(list.heading)}</strong><span class="pl-pill">${escape(list.dateLabel)}</span></div></header>`;

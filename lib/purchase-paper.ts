@@ -1,5 +1,5 @@
 import type { PurchaseDocument } from '@/lib/print-purchase';
-import { MAKER_LINE, OAKDUO_LOGO, oakduoWidth } from '@/lib/maker-credit';
+import { MAKER_CONTACT, MAKER_LINE, OAKDUO_LOGO, oakduoWidth } from '@/lib/maker-credit';
 
 type CompanyHeader = { name: string; address: string };
 
@@ -78,7 +78,7 @@ export function purchaseFileName(record: PurchaseDocument) {
   return (record.title + '-' + record.reference).replace(/[^a-zA-Z0-9-]+/g, '-') + '.pdf';
 }
 
-const MAKER = `<p class="paper-maker">${MAKER_LINE} ${OAKDUO_LOGO}</p>`;
+const MAKER = `<p class="paper-maker">${MAKER_LINE} ${OAKDUO_LOGO} <span>${MAKER_CONTACT}</span></p>`;
 
 function paperMarkup(record: PurchaseDocument, company: CompanyHeader, maker = MAKER) {
   const { title, reference, date, supplier, details, breakdown, total, note, signature, partyLabel = 'Supplier', itemLabel = 'Material' } = record;
@@ -159,7 +159,7 @@ async function keepWhole(paper: HTMLElement, pageHeight: number) {
   }
 }
 
-/** Draws "Software by OaKDuO" at the foot of every page. */
+/** Draws "Developed by OaKDuO" and its phone numbers at the foot of every page. */
 async function creditPages(pdf: import('jspdf').jsPDF) {
   const height = 4.8;
   const width = oakduoWidth(height);
@@ -183,8 +183,10 @@ async function creditPages(pdf: import('jspdf').jsPDF) {
     pdf.setPage(page);
     pdf.setDrawColor('#dedee3').setLineWidth(0.25).line(14, top - 2, right, top - 2);
     pdf.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor('#52525b');
-    pdf.text(MAKER_LINE, right - width - 2, top + height / 2, { align: 'right', baseline: 'middle' });
-    pdf.addImage(logo, 'PNG', right - width, top, width, height, 'oakduo', 'FAST');
+    const logoRight = right - pdf.getTextWidth(MAKER_CONTACT) - 2.5;
+    pdf.text(MAKER_CONTACT, right, top + height / 2, { align: 'right', baseline: 'middle' });
+    pdf.text(MAKER_LINE, logoRight - width - 2, top + height / 2, { align: 'right', baseline: 'middle' });
+    pdf.addImage(logo, 'PNG', logoRight - width, top, width, height, 'oakduo', 'FAST');
   }
 }
 
