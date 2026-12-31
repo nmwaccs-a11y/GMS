@@ -13,16 +13,20 @@ import { invoiceBalance } from './sales';
  *   (they owe us less). No cash or bank account is posted.
  * - The customer side is kept as customer receipts and the supplier side as payment vouchers, all under one DIR number,
  *   so balances, statements, aging and collections read them like any other payment.
+ * - Naming a bill is optional on either side. Without one, the oldest due bills are settled and whatever is left
+ *   stays on that party's account as an advance, so the entry can always be recorded.
  * - Both sides are reversed together, never one alone.
  */
 
 export const PAID_TO_SUPPLIER = 'Paid to supplier';
 export const PAID_BY_CUSTOMER = 'Paid by customer';
+/** Shown in place of a bill number on the part of a payment that is not tied to a bill. */
+export const ON_ACCOUNT = 'On account';
 
 export type OpenBill = { id: string; kind: 'invoice' | 'opening' | 'damage'; number: string; date: string; dueDate: string; balance: number };
 export type DirectPaymentInput = {
   customerId: string; supplierId: string; amount: number; date: string; reference: string;
-  /** One bill to settle on that side. Left out, the oldest due bills are settled first. */
+  /** One bill to settle on that side. Left out, the oldest due bills are settled first and the rest is kept on account. */
   customerBillId?: string; supplierBillId?: string;
 };
 
@@ -87,18 +91,18 @@ export function postDirectPayment(data: ErpSeedData, input: DirectPaymentInput, 
   if (!Number.isFinite(amount) || amount <= 0 || paise(amount) / 100 !== amount) throw new Error('Enter a valid payment amount.');
 
   const pick = (bills: OpenBill[], billId: string | undefined, whose: string) => {
-    const chosen = billId ? bills.filter(bill => bill.id === billId) : bills;
-    if (!chosen.length) throw new Error(billId ? 'The chosen ' + whose + ' bill is not open on ' + date + '. Choose another bill or date.'
-      : whose === 'customer' ? customer.name + ' has no open bill that a payment dated ' + date + ' can settle. Check the date and what they owe.'
-        : 'You have no open bill from ' + supplier.name + ' that a payment dated ' + date + ' can settle. Record their bill or opening balance first, or check the date.');
+    if (!billId) return bills;
+    const chosen = bills.filter(bill => bill.id === billId);
+    if (!chosen.length) throw new Error('The chosen ' + whose + ' bill is not open on ' + date + '. Choose another bill or date, or leave the bill out.');
+    if (paise(amount) > paise(chosen[0].balance)) {
+      throw new Error(chosen[0].number + ' has ' + rupees(chosen[0].balance) + ' due. Enter that amount or less, or leave the ' + whose + ' bill out.');
+    }
     return chosen;
   };
   const customerBills = pick(customerOpenBills(data, customer.id, date), input.customerBillId, 'customer');
   const supplierBills = pick(supplierOpenBills(data, supplier.id, date), input.supplierBillId, 'supplier');
   const received = spreadPayment(customerBills, amount);
   const paid = spreadPayment(supplierBills, amount);
-  if (received.unused) throw new Error(customer.name + ' owes ' + rupees(billsTotal(customerBills)) + ' here. Enter that amount or less.');
-  if (paid.unused) throw new Error('You owe ' + supplier.name + ' ' + rupees(billsTotal(supplierBills)) + ' here. Enter that amount or less.');
 
   const number = documentNumber('DIR', date, data.journalEntries.map(entry => entry.sourceRef));
   const reference = input.reference.trim();
@@ -111,6 +115,14 @@ export function postDirectPayment(data: ErpSeedData, input: DirectPaymentInput, 
     id: id + '-s' + index, voucherNo: number, date, payeeType: 'supplier', payeeName: supplier.name, linkedRef: part.bill.number,
     method: PAID_BY_CUSTOMER, amount: part.amount, reconciled: false, direct: { partyId: customer.id, partyName: customer.name },
   }));
+  if (received.unused) receipts.push({
+    id: id + '-ca', receiptNumber: number, dealerId: customer.id, invoiceNumber: ON_ACCOUNT, manualInvoice: true, onAccount: true, date,
+    amount: received.unused, method: PAID_TO_SUPPLIER, reference, direct: { partyId: supplier.id, partyName: supplier.name },
+  });
+  if (paid.unused) vouchers.push({
+    id: id + '-sa', voucherNo: number, date, payeeType: 'supplier', payeeName: supplier.name, linkedRef: ON_ACCOUNT, onAccount: supplier.id,
+    method: PAID_BY_CUSTOMER, amount: paid.unused, reconciled: false, direct: { partyId: customer.id, partyName: customer.name },
+  });
   const receivedOn = new Map(received.parts.map(part => [part.bill.id, part]));
   const paidOn = new Map(paid.parts.map(part => [part.bill.id, part]));
   const overdue = received.parts.filter(part => part.bill.kind !== 'damage' && part.bill.dueDate < today).reduce((sum, part) => sum + paise(part.amount), 0);
@@ -156,7 +168,8 @@ export function reverseDirectPayment(data: ErpSeedData, original: JournalEntry, 
     throw new Error('Choose a direct payment that has not been reversed.');
   }
   // Later payments or returns on the same bills were made against the balance this payment left behind.
-  for (const [side, partyId, numbers] of [['ar', original.dealerId!, receipts.map(row => row.invoiceNumber)], ['ap', original.supplierId!, vouchers.map(row => row.linkedRef)]] as const) {
+  for (const [side, partyId, numbers] of [['ar', original.dealerId!, receipts.filter(row => !row.onAccount).map(row => row.invoiceNumber)],
+    ['ap', original.supplierId!, vouchers.filter(row => !row.onAccount).map(row => row.linkedRef)]] as const) {
     const activity = partyActivity(data, side).get(partyId) ?? [];
     const bills = new Set(activity.filter(line => line.reference === original.sourceRef && line.invoiceId).map(line => line.invoiceId));
     const later = activity.find(line => line.invoiceId && bills.has(line.invoiceId) && line.date > date);
@@ -164,7 +177,7 @@ export function reverseDirectPayment(data: ErpSeedData, original: JournalEntry, 
   }
   const reversal = { number, date };
   const received = new Map(receipts.filter(row => !row.manualInvoice).map(row => [row.invoiceNumber, paise(row.amount)]));
-  const paid = new Map(vouchers.map(row => [row.linkedRef, paise(row.amount)]));
+  const paid = new Map(vouchers.filter(row => !row.onAccount).map(row => [row.linkedRef, paise(row.amount)]));
   return appendJournal({
     ...data,
     customerReceipts: data.customerReceipts.map(row => receipts.includes(row) ? { ...row, reversal } : row),

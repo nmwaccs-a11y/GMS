@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertBooksIntegrity, balance } from './books-integrity';
+import { assertBooksIntegrity, balance, sum } from './books-integrity';
 import { pendingCollections } from './collections';
 import { postCustomerPayment } from './customer-payments';
 import { billsTotal, customerOpenBills, postDirectPayment, supplierOpenBills, type DirectPaymentInput } from './direct-payments';
@@ -107,20 +107,54 @@ test('a chosen bill is settled on its own, up to its balance', () => {
   assertBooksIntegrity(paid, 'chosen bills', TODAY);
   assert.equal(paid.salesInvoices[0].paidAmount, 60000);
   assert.equal(paid.purchaseInvoices.find(row => row.id === bill.id)!.status, 'paid');
-  assert.throws(() => pay(data, { supplierBillId: bill.id, amount: 60001 }), /You owe Copper House PKR 60,000 here/);
-  assert.throws(() => pay(data, { customerBillId: 'ob-c', amount: 50000.5 }), /City Fans owes PKR 50,000 here/);
+  assert.throws(() => pay(data, { supplierBillId: bill.id, amount: 60001 }), /has PKR 60,000 due\. Enter that amount or less, or leave the supplier bill out/);
+  assert.throws(() => pay(data, { customerBillId: 'ob-c', amount: 50000.5 }), /has PKR 50,000 due/);
   assert.throws(() => pay(data, { customerBillId: 'missing' }), /customer bill is not open/);
+});
+
+test('without a bill the entry is still recorded, and what the bills do not need stays on account', () => {
+  const before = book();
+  const { data, reference } = pay(before, { amount: 150000 });
+  assertBooksIntegrity(data, 'more than either side owes', TODAY);
+  assert.deepEqual([customer(data).outstandingBalance, supplier(data).payableBalance], [-20000, -50000]);
+  assert.deepEqual(data.customerReceipts.map(row => [row.invoiceNumber, row.amount]).at(-1), ['On account', 20000]);
+  assert.deepEqual(data.payments.map(row => [row.linkedRef, row.amount]).at(-1), ['On account', 50000]);
+  const ap = partyStatement(partyActivity(data, 'ap').get('sup')!, '2026-01-01', TODAY);
+  assert.equal(ap.closing, -50000);
+  assert.ok(ap.lines.some(line => line.description === 'Payment on account · paid by City Fans'));
+  for (const kind of ['customer_payment', 'supplier_payment'] as const) {
+    const back = reversePosting(data, { kind, reference, reason: 'x', date: '2026-12-02' }, 'rev', OWNER).data;
+    assertBooksIntegrity(back, 'advance reversed', TODAY);
+    assert.deepEqual([customer(back).outstandingBalance, supplier(back).payableBalance], [130000, 100000]);
+    assert.deepEqual(back.salesInvoices.map(row => row.paidAmount), before.salesInvoices.map(row => row.paidAmount));
+  }
+});
+
+test('it works for parties with no bills at all, and with a bill on one side only', () => {
+  const data = { ...book(), suppliers: [...book().suppliers, { ...book().suppliers[0], id: 'new', code: 'SUP-9', name: 'New Supplier', payableBalance: 0 }] };
+  const none = pay(data, { customerId: 'dlr2', supplierId: 'new', amount: 5000 }).data;
+  assertBooksIntegrity(none, 'no bills', TODAY);
+  assert.deepEqual([none.dealers[1].outstandingBalance, none.suppliers[2].payableBalance], [-5000, -5000]);
+  const undone = reversePosting(none, { kind: 'supplier_payment', reference: 'DIR-2026-001', reason: 'x', date: TODAY }, 'rev', OWNER).data;
+  assertBooksIntegrity(undone, 'no bills reversed', TODAY);
+  assert.deepEqual([undone.dealers[1].outstandingBalance, undone.suppliers[2].payableBalance], [0, 0]);
+  const invoice = data.salesInvoices[0];
+  const mixed = pay(data, { customerBillId: invoice.id, supplierId: 'new', amount: 30000 }).data;
+  assertBooksIntegrity(mixed, 'one bill', TODAY);
+  assert.equal(mixed.salesInvoices[0].paidAmount, 30000);
+  assert.equal(mixed.suppliers[2].payableBalance, -30000);
+  // Dated before the bills existed, it settles none of them.
+  const early = pay(data, { date: '2026-09-01', amount: 10000 }).data;
+  assertBooksIntegrity(early, 'before the bills', TODAY);
+  assert.ok(early.customerReceipts[0].onAccount && early.payments[0].onAccount);
 });
 
 test('it refuses what cannot be posted', () => {
   const data = book();
-  assert.throws(() => pay(data, { amount: 100000.01 }), /You owe Copper House PKR 100,000/);
   for (const amount of [0, -5, NaN, 10.005]) assert.throws(() => pay(data, { amount }), /valid payment amount/);
-  assert.throws(() => pay(data, { customerId: 'dlr2' }), /Other Customer has no open bill/);
   assert.throws(() => pay(data, { customerId: '' }), /Choose the customer/);
   assert.throws(() => pay(data, { supplierId: '' }), /Choose the supplier/);
   assert.throws(() => pay(data, { date: '2026-12-11' }), /in the future/);
-  assert.throws(() => pay(data, { date: '2026-09-01' }), /no open bill that a payment dated 2026-09-01/, 'before anything was owed');
   assert.throws(() => pay({ ...data, accountingClosedThrough: '2026-12-05' }), /closed through/);
   assert.throws(() => pay(data, {}, 'd1', 'dispatch_clerk'), /accounts approver/);
   const posted = pay(data).data;
@@ -154,6 +188,7 @@ test('reports keep it apart from cash and bank, and there is no bank line to rec
 
 test('random direct, cash and reversed payments always leave the books exact', () => {
   let seed = 7;
+  let advances = 0;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let run = 0; run < 25; run++) {
     let data = applyCashbookEntry(book(), { kind: 'receipt', date: '2026-11-10', amount: 500000, cashCode: '1010', offsetCode: '3010', memo: 'Capital' }, 'cap', TODAY);
@@ -169,11 +204,15 @@ test('random direct, cash and reversed payments always leave the books exact', (
           if (direct.length) data = reversePosting(data, { kind: 'supplier_payment', reference: direct[Math.floor(random() * direct.length)], reason: 'test', date: TODAY }, id, OWNER).data;
         }
       } catch (error) {
-        assert.match(String(error), /Enter that amount or less|within its balance|no open bill/);
+        assert.match(String(error), /within its balance|enter a payment/);
       }
       assertBooksIntegrity(data, id, TODAY);
-      assert.equal(billsTotal(customerOpenBills(data, 'dlr', TODAY)), customer(data).outstandingBalance);
-      assert.equal(billsTotal(supplierOpenBills(data, 'sup', TODAY)), supplier(data).payableBalance);
+      // What is owed is the open bills less whatever stands on account.
+      const onAccount = (rows: { amount: number; onAccount?: unknown; reversal?: unknown }[]) => sum(rows.filter(row => row.onAccount && !row.reversal).map(row => row.amount));
+      assert.equal(sum([billsTotal(customerOpenBills(data, 'dlr', TODAY)), -onAccount(data.customerReceipts)]), customer(data).outstandingBalance);
+      assert.equal(sum([billsTotal(supplierOpenBills(data, 'sup', TODAY)), -onAccount(data.payments)]), supplier(data).payableBalance);
+      if (customer(data).outstandingBalance < 0) advances++;
     }
   }
+  assert.ok(advances > 0, 'the run covers balances that turned into advances');
 });

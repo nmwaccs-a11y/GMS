@@ -25,7 +25,7 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     if ('reversal' in invoice && invoice.reversal) add(party, { id: invoice.id + '-rev', invoiceId: invoice.id,
       date: invoice.reversal.date, reference: invoice.reversal.number, description: 'Invoice reversal', amount: -invoice.totalAmount });
     const receipts = 'dealerId' in invoice ? data.customerReceipts.filter(row => !row.manualInvoice && row.dealerId === party && row.invoiceNumber === invoice.invoiceNumber)
-      .map(row => ({ ...row, number: row.receiptNumber })) : data.payments.filter(row => row.payeeType === 'supplier' && row.linkedRef === invoice.invoiceNumber)
+      .map(row => ({ ...row, number: row.receiptNumber })) : data.payments.filter(row => row.payeeType === 'supplier' && !row.onAccount && row.linkedRef === invoice.invoiceNumber)
       .map(row => ({ ...row, number: row.voucherNo }));
     let represented = 0;
     for (const row of receipts) {
@@ -50,14 +50,14 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     const billFor = (partyId: string, number: string) => repairBills.find(claim => claim.dealerId === partyId
       && [claim.number, claim.resolution!.invoice?.number].some(value => value?.toLowerCase() === number.trim().toLowerCase()));
     for (const receipt of data.customerReceipts.filter(row => row.manualInvoice)) {
-      const opening = openingFor(receipt.dealerId, receipt.invoiceNumber);
-      const bill = opening ? undefined : billFor(receipt.dealerId, receipt.invoiceNumber);
+      const opening = receipt.onAccount ? undefined : openingFor(receipt.dealerId, receipt.invoiceNumber);
+      const bill = opening || receipt.onAccount ? undefined : billFor(receipt.dealerId, receipt.invoiceNumber);
       add(receipt.dealerId, { ...receipt, amount: -receipt.amount, reference: receipt.receiptNumber, invoiceId: opening?.id ?? bill?.id,
-        description: paymentNote(opening ? 'Payment on opening balance' : bill ? 'Payment on damage invoice' : 'Payment on imported invoice', receipt.direct, side) });
+        description: paymentNote(opening ? 'Payment on opening balance' : bill ? 'Payment on damage invoice' : receipt.onAccount ? 'Payment on account' : 'Payment on imported invoice', receipt.direct, side) });
     }
     for (const receipt of data.customerReceipts.filter(row => row.manualInvoice && row.reversal)) add(receipt.dealerId, {
       id: receipt.id + '-rev', date: receipt.reversal!.date, reference: receipt.reversal!.number, description: 'Payment reversal', amount: receipt.amount,
-      invoiceId: openingFor(receipt.dealerId, receipt.invoiceNumber)?.id ?? billFor(receipt.dealerId, receipt.invoiceNumber)?.id });
+      invoiceId: receipt.onAccount ? undefined : openingFor(receipt.dealerId, receipt.invoiceNumber)?.id ?? billFor(receipt.dealerId, receipt.invoiceNumber)?.id });
     for (const refund of data.customerRefunds ?? []) {
       const invoice = data.salesInvoices.find(row => row.id === refund.invoiceId);
       if (invoice) add(invoice.dealerId, { ...refund, reference: refund.number, description: 'Customer refund' });
@@ -75,11 +75,16 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
     }
   } else {
     for (const opening of openings) {
-      for (const row of data.payments.filter(entry => entry.payeeType === 'supplier' && entry.linkedRef === opening.number)) {
+      for (const row of data.payments.filter(entry => entry.payeeType === 'supplier' && !entry.onAccount && entry.linkedRef === opening.number)) {
         add(opening.partyId, { ...row, amount: -row.amount, invoiceId: opening.id, reference: row.voucherNo, description: paymentNote('Payment on opening balance', row.direct, side) });
         if (row.reversal) add(opening.partyId, { id: row.id + '-rev', date: row.reversal.date, reference: row.reversal.number,
           description: 'Payment reversal', amount: row.amount, invoiceId: opening.id });
       }
+    }
+    for (const row of data.payments) {
+      if (!row.onAccount) continue;
+      add(row.onAccount, { ...row, amount: -row.amount, reference: row.voucherNo, description: paymentNote('Payment on account', row.direct, side) });
+      if (row.reversal) add(row.onAccount, { id: row.id + '-rev', date: row.reversal.date, reference: row.reversal.number, description: 'Payment reversal', amount: row.amount });
     }
     for (const note of data.costAdjustments ?? []) {
       const invoice = data.purchaseInvoices.find(row => row.id === note.invoiceId);

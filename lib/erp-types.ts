@@ -753,6 +753,8 @@ export interface CustomerReceipt {
   method: 'Bank Transfer' | 'Cheque' | 'Cash' | 'Paid to supplier';
   reference: string;
   reversal?: { number: string; date: string };
+  /** Not tied to any bill: it lowers the customer's balance, or stands as their advance. */
+  onAccount?: boolean;
   /** The supplier who received the money, when the customer paid them instead of us. */
   direct?: { partyId: string; partyName: string };
 }
@@ -835,6 +837,8 @@ export interface PaymentVoucher {
   amount: number;
   reconciled: boolean;
   reversal?: { number: string; date: string };
+  /** The supplier's id when the payment is not tied to any bill: it lowers what we owe them, or stands as our advance. */
+  onAccount?: string;
   /** The customer who paid this supplier for us. No cash or bank account moved. */
   direct?: { partyId: string; partyName: string };
 }

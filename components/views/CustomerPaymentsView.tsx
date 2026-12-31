@@ -206,8 +206,9 @@ export function CustomerPaymentForm({ edit, preset, onClose }: { edit?: Customer
           </dl>
         </> : manualInvoice && customer ? <div className="space-y-2 rounded-xl border border-line bg-surface p-3">
           <p className="font-semibold">{olderInvoice.trim() || 'Older invoice reference'}</p>
-          <p className={muted}>{customer.name} · Manual invoice reference</p>
-          <p className={muted}>The payment will be applied to the customer’s account. The original invoice is outside the ERP.</p>
+          <p className={muted}>{customer.name} · {edit?.onAccount ? 'Not tied to a bill' : 'Manual invoice reference'}</p>
+          <p className={muted}>{edit?.onAccount ? 'The payment lowers the customer’s balance, or stands as their advance.'
+            : 'The payment will be applied to the customer’s account. The original invoice is outside the ERP.'}</p>
           <dl className="border-t border-[var(--erp-card-border)] pt-2">
             <PaymentSummaryRow label={customer.outstandingBalance < 0 ? 'Current customer credit' : 'Current customer balance'}>
               {formatPKR(Math.abs(customer.outstandingBalance))}
@@ -279,7 +280,7 @@ export function CustomerPaymentsView() {
               <td className="whitespace-nowrap px-4 py-3 font-semibold">{payment.receiptNumber}</td>
               <td className="whitespace-nowrap px-4 py-3">{payment.date}</td>
               <td className="px-4 py-3">{customers.get(payment.dealerId) ?? '—'}</td>
-              <td className="whitespace-nowrap px-4 py-3">{payment.invoiceNumber}{payment.manualInvoice && <span className={muted + ' block'}>Manual reference</span>}</td>
+              <td className="whitespace-nowrap px-4 py-3">{payment.invoiceNumber}{payment.manualInvoice && !payment.onAccount && <span className={muted + ' block'}>Manual reference</span>}</td>
               <td className="whitespace-nowrap px-4 py-3">{payment.method}{payment.direct && <span className={muted + ' block'}>{payment.direct.partyName}</span>}</td>
               <td className="px-4 py-3">{payment.reference || '—'}</td>
               <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatPKR(payment.amount)}</td>

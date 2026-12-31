@@ -7,6 +7,7 @@ import { DateField } from '@/components/ui/DateField';
 import { SearchableDropdown } from '@/components/ui/SearchableDropdown';
 import { useErp } from '@/lib/erp-store';
 import { formatPKR } from '@/lib/erp-engine';
+import { paise } from '@/lib/inventory-cost';
 import { factoryDate } from '@/lib/procurement';
 import { billsTotal, customerOpenBills, spreadPayment, supplierOpenBills, type OpenBill } from '@/lib/direct-payments';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,9 @@ export function MoneyRoute({ side, direct, onChange }: { side: 'customer' | 'sup
   </div>;
 }
 
+/** A party's balance in words: below zero it is an advance, not a debt. */
+const balanceText = (value: number) => value < 0 ? formatPKR(-value) + ' advance' : formatPKR(value);
+
 /** One entry for a customer who pays our supplier: lowers what the customer owes us and what we owe the supplier. */
 export function DirectPaymentDialog({ side, preset = {}, onBack, onClose }: {
   /** The form this was opened from, which the money route switches back to. */
@@ -51,8 +55,9 @@ export function DirectPaymentDialog({ side, preset = {}, onBack, onClose }: {
   const [reference, setReference] = useState('');
   const [error, setError] = useState('');
 
-  const owing = data.dealers.map(row => ({ row, due: billsTotal(customerOpenBills(data, row.id, date)) })).filter(entry => entry.due > 0);
-  const owed = data.suppliers.map(row => ({ row, due: billsTotal(supplierOpenBills(data, row.id, date)) })).filter(entry => entry.due > 0);
+  // Anyone can be chosen, owing or not; those who owe, or are owed, the most come first.
+  const customers = [...data.dealers].sort((a, b) => b.outstandingBalance - a.outstandingBalance || a.name.localeCompare(b.name));
+  const suppliers = [...data.suppliers].sort((a, b) => b.payableBalance - a.payableBalance || a.name.localeCompare(b.name));
   const customer = data.dealers.find(row => row.id === customerId);
   const supplier = data.suppliers.find(row => row.id === supplierId);
   const customerBills = customer ? customerOpenBills(data, customer.id, date) : [];
@@ -60,11 +65,13 @@ export function DirectPaymentDialog({ side, preset = {}, onBack, onClose }: {
   const chosen = (bills: OpenBill[], billId: string) => billId ? bills.filter(bill => bill.id === billId) : bills;
   const fromBills = chosen(customerBills, customerBillId);
   const toBills = chosen(supplierBills, supplierBillId);
-  const most = customer && supplier ? Math.min(billsTotal(fromBills), billsTotal(toBills)) : undefined;
   const entered = Number(amount) || 0;
-  const tooMuch = most !== undefined && entered > most;
-  const received = spreadPayment(fromBills, entered).parts;
-  const paid = spreadPayment(toBills, entered).parts;
+  // Only a bill picked by name limits the amount. Without one, whatever the bills do not need stays on account.
+  const limits = [customerBillId && fromBills[0], supplierBillId && toBills[0]].filter(bill => !!bill).sort((a, b) => a.balance - b.balance);
+  const tooMuch = !!limits[0] && entered > limits[0].balance;
+  const due = customer && supplier ? Math.min(billsTotal(fromBills), billsTotal(toBills)) : 0;
+  const received = spreadPayment(fromBills, entered);
+  const paid = spreadPayment(toBills, entered);
 
   function change(set: (value: string) => void) {
     return (value: string) => { set(value); setError(''); };
@@ -78,20 +85,21 @@ export function DirectPaymentDialog({ side, preset = {}, onBack, onClose }: {
   }
 
   const billPicker = (label: string, bills: OpenBill[], value: string, onChange: (value: string) => void, ready: boolean, choose: string) =>
-    <div className="space-y-1 text-sm font-medium"><span>{label}</span>
+    <div className="space-y-1 text-sm font-medium"><span>{label} <span className="font-normal text-fg-3">(optional)</span></span>
       <SearchableDropdown aria-label={label} value={ready ? value || 'oldest' : ''} placeholder={choose} disabled={!ready}
         onChange={next => onChange(next === 'oldest' ? '' : next)}
-        options={[{ value: 'oldest', label: 'Oldest bills first', detail: formatPKR(billsTotal(bills)) + ' due in total' },
+        options={[{ value: 'oldest', label: 'No bill selected', detail: bills.length ? 'Settles the oldest first, the rest stays on account' : 'Nothing is due, so it stays on account' },
           ...bills.map(bill => ({ value: bill.id, label: bill.number, detail: KIND[bill.kind] + ' · ' + formatPKR(bill.balance) + ' due' }))]} />
     </div>;
 
-  const settled = (title: string, name: string | undefined, parts: typeof received, due: number) => <div className="rounded-xl border border-line bg-surface p-3">
+  const settled = (title: string, name: string | undefined, spread: typeof received, before: number) => <div className="rounded-xl border border-line bg-surface p-3">
     <p className="text-xs text-fg-3">{title}</p>
     <p className="font-semibold [overflow-wrap:anywhere]">{name ?? '—'}</p>
     <dl className="mt-1 divide-y divide-[var(--erp-card-border)]">
-      {!tooMuch && parts.map(part => <PayrollPreviewRow key={part.bill.id} label={part.bill.number}>{formatPKR(part.amount)}</PayrollPreviewRow>)}
-      <PayrollPreviewRow label="Balance before">{name ? formatPKR(due) : '—'}</PayrollPreviewRow>
-      <PayrollPreviewRow label="Balance after">{name && !tooMuch ? formatPKR(due - entered) : '—'}</PayrollPreviewRow>
+      {!tooMuch && spread.parts.map(part => <PayrollPreviewRow key={part.bill.id} label={part.bill.number}>{formatPKR(part.amount)}</PayrollPreviewRow>)}
+      {!tooMuch && name && spread.unused > 0 && <PayrollPreviewRow label="Not tied to a bill">{formatPKR(spread.unused)}</PayrollPreviewRow>}
+      <PayrollPreviewRow label="Balance before">{name ? balanceText(before) : '—'}</PayrollPreviewRow>
+      <PayrollPreviewRow label="Balance after">{name && !tooMuch ? balanceText((paise(before) - paise(entered)) / 100) : '—'}</PayrollPreviewRow>
     </dl>
   </div>;
 
@@ -107,31 +115,32 @@ export function DirectPaymentDialog({ side, preset = {}, onBack, onClose }: {
     </PayrollPreview>}>
     {onBack && <MoneyRoute side={side} direct onChange={onBack} />}
     <PayrollFormSection title="Customer who paid" icon={Users}>
-      {!owing.length && <p className="text-sm text-fg-3">No customer owes you money on this date.</p>}
       <div className="space-y-1 text-sm font-medium"><span>Customer</span>
         <SearchableDropdown aria-label="Customer" value={customerId} placeholder="Choose a customer" searchable
           onChange={value => { change(setCustomer)(value); setCustomerBill(''); }}
-          options={owing.map(({ row, due }) => ({ value: row.id, label: row.name, detail: 'Owes ' + formatPKR(due) }))} />
+          options={customers.map(row => ({ value: row.id, label: row.name, detail: row.outstandingBalance > 0 ? 'Owes ' + formatPKR(row.outstandingBalance)
+            : row.outstandingBalance < 0 ? 'Advance ' + formatPKR(-row.outstandingBalance) : 'Owes nothing' }))} />
       </div>
-      {billPicker('Against customer bill', customerBills, customerBillId, change(setCustomerBill), !!customer, 'Choose a customer first')}
+      {billPicker('Customer bill', customerBills, customerBillId, change(setCustomerBill), !!customer, 'Choose a customer first')}
     </PayrollFormSection>
     <PayrollFormSection title="Supplier who received it" icon={Truck}>
-      {!owed.length && <p className="text-sm text-fg-3">You do not owe any supplier on this date. Record the supplier’s bill or opening balance first.</p>}
+      {!suppliers.length && <p className="text-sm text-fg-3">No suppliers yet. Add one under Master data, Suppliers.</p>}
       <div className="space-y-1 text-sm font-medium"><span>Supplier</span>
         <SearchableDropdown aria-label="Supplier" value={supplierId} placeholder="Choose a supplier" searchable
           onChange={value => { change(setSupplier)(value); setSupplierBill(''); }}
-          options={owed.map(({ row, due }) => ({ value: row.id, label: row.name, detail: 'You owe ' + formatPKR(due) }))} />
+          options={suppliers.map(row => ({ value: row.id, label: row.name, detail: row.payableBalance > 0 ? 'You owe ' + formatPKR(row.payableBalance)
+            : row.payableBalance < 0 ? 'Advance ' + formatPKR(-row.payableBalance) : 'You owe nothing' }))} />
       </div>
-      {billPicker('Against supplier bill', supplierBills, supplierBillId, change(setSupplierBill), !!supplier, 'Choose a supplier first')}
+      {billPicker('Supplier bill', supplierBills, supplierBillId, change(setSupplierBill), !!supplier, 'Choose a supplier first')}
     </PayrollFormSection>
     <PayrollFormSection title="Payment details" icon={ArrowLeftRight}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-sm font-medium">Amount (PKR)
           <input type="number" min="0.01" step="0.01" value={amount} onChange={event => change(setAmount)(event.target.value)}
             className={inputClass} aria-invalid={tooMuch || undefined} required />
-          {tooMuch ? <span role="status" className="block text-xs font-normal text-[var(--erp-danger)]">Enter {formatPKR(most!)} or less.</span>
-            : !!most && <button type="button" className="text-xs font-medium text-fg-3 underline underline-offset-2 hover:text-fg"
-              onClick={() => change(setAmount)(String(most))}>Use the most possible, {formatPKR(most)}</button>}
+          {tooMuch ? <span role="status" className="block text-xs font-normal text-[var(--erp-danger)]">{limits[0].number} has {formatPKR(limits[0].balance)} due. Enter that or less, or leave the bill out.</span>
+            : due > 0 && <button type="button" className="text-xs font-medium text-fg-3 underline underline-offset-2 hover:text-fg"
+              onClick={() => change(setAmount)(String(due))}>Use {formatPKR(due)}, due on both sides</button>}
         </label>
         <label className="block space-y-1 text-sm font-medium">Date
           <DateField value={date} max={today} onChange={event => { setDate(event.target.value); setCustomerBill(''); setSupplierBill(''); setError(''); }} className={inputClass} required />
