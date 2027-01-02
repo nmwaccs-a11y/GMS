@@ -85,7 +85,8 @@ export function reversePosting(data: ErpSeedData, input: ReversalInput, id: stri
     if (purchases.length) supplierId = purchases[0].manual?.partyId ?? data.purchaseInvoices.find(invoice => invoice.id === purchases[0].invoiceId)?.supplierId;
     balanceDelta = [...sales, ...purchases].reduce((sum, row) => sum + paise(row.credit), 0);
     const moves = data.stockMovements.filter(move => move.sourceRef === reference && move.sourceType === kind);
-    if (moves.length !== sales.length + purchases.length + Number(Boolean(receipt)) + Number(adjustment) || moves.some(move => !move.cost)) {
+    // A return of a line billed without stock has no stock movement to take back.
+    if (moves.length !== sales.filter(row => !row.noStock).length + purchases.length + Number(Boolean(receipt)) + Number(adjustment) || moves.some(move => !move.cost)) {
       throw new Error('The original stock movements are incomplete. Reconcile the document before reversing it.');
     }
     checkStockDate(data, date, moves.map(move => move.itemId));

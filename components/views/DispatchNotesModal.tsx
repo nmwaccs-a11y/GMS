@@ -18,6 +18,7 @@ import {
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import { duplicateDispatchDocument, salesInvoiceDocument } from '@/lib/print-sales';
 import type { SalesInvoice } from '@/lib/erp-types';
+import { saleLineProduct } from '@/lib/sales';
 import { cn } from '@/lib/utils';
 
 /**
@@ -147,14 +148,13 @@ function DuplicateForm({ invoice, onCancel, onSaved }: { invoice: SalesInvoice; 
 
       <ul className="divide-y divide-line rounded-xl border border-line dark:divide-line">
         {invoice.lines.map((line, index) => {
-          const item = items.get(line.itemId);
-          const name = item?.name ?? 'Finished product';
+          const { name, sku, specification, unit } = saleLineProduct(line, items.get(line.itemId));
           const price = unitPrices?.[index];
           const lowered = price !== undefined && price < line.unitPrice;
           return <li key={index} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
             <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
               <p className="text-sm font-medium">{name}</p>
-              <p className="text-xs text-fg-3">{[item?.sku, formatQty(line.qty) + ' units'].filter(Boolean).join(' · ')}</p>
+              <p className="text-xs text-fg-3">{[sku, specification, formatQty(line.qty, unit)].filter(Boolean).join(' · ')}</p>
             </div>
             <div className="ml-auto flex items-center gap-3 tabular-nums">
               <div className="text-right">

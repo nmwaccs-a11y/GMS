@@ -114,7 +114,7 @@ export function SalesWorkspace() {
   } else if (tab === 'sales_invoices') {
     const { shown: matchingInvoices, hidden } = filterByPeriod(data.salesInvoices.filter(invoice => {
       return (invoiceFilter === 'all' || invoice.status === invoiceFilter)
-        && matches(invoice.invoiceNumber, customer(invoice.dealerId), invoice.date, ...invoiceOrderReferences(data, invoice), ...invoice.lines.map(line => items.get(line.itemId)?.name));
+        && matches(invoice.invoiceNumber, customer(invoice.dealerId), invoice.date, ...invoiceOrderReferences(data, invoice), ...invoice.lines.flatMap(line => [items.get(line.itemId)?.name ?? line.description, line.specification]));
     }), period, invoice => invoice.date);
     content = <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -127,7 +127,7 @@ export function SalesWorkspace() {
       empty="No matching sales invoices" rows={matchingInvoices.map(invoice => {
         const order = orders.find(entry => entry.order.id === invoice.salesOrderId)?.order;
         const due = invoiceBalance(data, invoice);
-        const canReturn = dispatchDate(data, invoice) && invoice.lines.some((line, index) => items.get(line.itemId)?.role === 'finished_good' && returnAmounts(data, invoice, index, 0).remaining > 0);
+        const canReturn = dispatchDate(data, invoice) && invoice.lines.some((line, index) => (line.noStock || items.get(line.itemId)?.role === 'finished_good') && returnAmounts(data, invoice, index, 0).remaining > 0);
         return { id: invoice.id, cells: [
           <div key="ref"><strong>{invoice.invoiceNumber}</strong><div className="text-xs text-fg-3">{invoice.date}</div></div>,
           customer(invoice.dealerId), invoiceOrderReferences(data, invoice).join(', ') || 'Direct invoice', <div key="total">{money(invoice.totalAmount)}{data.salesPriceNotes?.filter(note => note.invoiceId === invoice.id).map(note =>
@@ -161,8 +161,8 @@ export function SalesWorkspace() {
       empty="No matching sales returns" rows={notes.flatMap(note => {
         const rows = note.flatMap(entry => {
           const invoice = entry.invoiceId ? invoices.get(entry.invoiceId) : undefined;
-          const itemId = entry.manual?.itemId ?? invoice?.lines[entry.lineIndex ?? -1]?.itemId;
-          return invoice || entry.manual ? [{ entry, invoice, name: items.get(itemId ?? '')?.name ?? '—' }] : [];
+          const line = invoice?.lines[entry.lineIndex ?? -1];
+          return invoice || entry.manual ? [{ entry, invoice, name: items.get(entry.manual?.itemId ?? line?.itemId ?? '')?.name ?? line?.description ?? '—' }] : [];
         });
         if (!rows.length) return [];
         const { entry, invoice } = rows[0];

@@ -16,6 +16,7 @@ import { purchaseMoney as money, type PurchaseDocument } from '@/lib/print-purch
 import { paymentReminderDocument, reminderInvoiceDocument } from '@/lib/print-reminder';
 import { factoryDate } from '@/lib/procurement';
 import { purchasePdfFile } from '@/lib/purchase-paper';
+import { saleLineProduct } from '@/lib/sales';
 import { cn } from '@/lib/utils';
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -97,7 +98,6 @@ export function CollectionDetail({ rowId, onClose, startWithWhatsApp = false }: 
   const otherOpen = customerRows.filter(entry => entry.id !== row.id);
   const overdueTotal = customerRows.filter(entry => entry.status === 'overdue').reduce((sum, entry) => sum + entry.balance, 0);
   const share = row.total > 0 ? Math.min(100, Math.round(row.collected / row.total * 100)) : 0;
-  const itemName = (id: string) => data.items.find(item => item.id === id)?.name ?? 'Product';
 
   return <Modal open onClose={onClose} maxWidth="max-w-3xl" title={row.reference + (dealer ? ' · ' + dealer.name : '')}
     subtitle={(row.kind === 'invoice' ? 'Sales invoice' : 'Opening balance') + ' · ' + collectionStatusLabel(row)}>
@@ -153,7 +153,7 @@ export function CollectionDetail({ rowId, onClose, startWithWhatsApp = false }: 
             </tr></thead>
             <tbody className="divide-y divide-line">
               {invoice.lines.map((line, index) => <tr key={index}>
-                <td className="px-4 py-2">{itemName(line.itemId)}</td>
+                <td className="px-4 py-2">{saleLineProduct(line, data.items.find(item => item.id === line.itemId)).name}{line.specification && <small className="block text-fg-3">{line.specification}</small>}</td>
                 <td className="px-4 py-2 text-right">{line.qty.toLocaleString('en-PK')}</td>
                 <td className="whitespace-nowrap px-4 py-2 text-right">{money(line.unitPrice)}</td>
                 <td className="whitespace-nowrap px-4 py-2 text-right">{money(line.lineTotal)}</td>

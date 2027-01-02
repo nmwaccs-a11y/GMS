@@ -542,7 +542,19 @@ export interface OrderLineReference {
   externalOrderReference?: string;
 }
 
-export interface SalesInvoiceLine extends OrderLineReference {
+/** What a sales line can say about its product beyond the items list. */
+export interface SaleLineText {
+  /** The product name typed on the invoice, when it is not in the items list. `itemId` is then empty. */
+  description?: string;
+  /** Model or specification, printed under the product name. */
+  specification?: string;
+  /** The unit typed for a product that is not in the items list. */
+  unit?: string;
+  /** Billed without taking stock out, so the line has no stock movement and no cost. Always set on a posted typed product. */
+  noStock?: boolean;
+}
+
+export interface SalesInvoiceLine extends OrderLineReference, SaleLineText {
   itemId: string;
   qty: number;
   unitPrice: number;
@@ -650,7 +662,7 @@ export interface DispatchRecord {
   status: 'ready_to_ship' | 'dispatched' | 'delivered';
 }
 
-export interface SalesOrderLine extends OrderLineReference {
+export interface SalesOrderLine extends OrderLineReference, SaleLineText {
   itemId: string;
   quantity: number;
   unitPrice: number;
@@ -674,6 +686,8 @@ export type SalesReturn = {
   tax?: number;
   recoveredCost: number;
   condition?: 'saleable' | 'quarantine';
+  /** The line was billed without stock, so the return is a credit only and moves no stock. */
+  noStock?: boolean;
   reason: string;
   reversal?: { number: string; date: string };
 } & ({ invoiceId: string; lineIndex: number; manual?: never } | { manual: ManualReturnReference; invoiceId?: never; lineIndex?: never });

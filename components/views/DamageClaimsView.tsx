@@ -119,7 +119,8 @@ function ReceiveDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   const invoices = data.salesInvoices.filter(invoice => invoice.dealerId === dealerId && invoice.status === 'posted');
   const invoice = invoices.find(row => row.id === invoiceId);
-  const onInvoice = invoice ? new Set(invoice.lines.map(line => line.itemId)) : undefined;
+  // A product typed on the invoice has no item record, so any product can be chosen for such an invoice.
+  const onInvoice = invoice?.lines.every(line => line.itemId) ? new Set(invoice.lines.map(line => line.itemId)) : undefined;
   const products = data.items.filter(item => item.role === 'finished_good' && item.status !== 'inactive' && (!onInvoice || onInvoice.has(item.id)));
   const sold = invoice?.lines.filter(line => line.itemId === itemId).reduce((sum, line) => sum + line.qty, 0);
   const sale = invoice ? damageClaimSale(data, { invoiceNumber: invoice.invoiceNumber, dealerId, receivedDate: date }) : undefined;
@@ -149,7 +150,7 @@ function ReceiveDialog({ onClose }: { onClose: () => void }) {
           <div className="space-y-1">
             <label htmlFor="damage-invoice" className="block text-sm font-medium">Sale invoice</label>
             <SearchableDropdown id="damage-invoice" value={invoiceId} disabled={!dealerId} placeholder={dealerId ? (invoices.length ? 'Choose the invoice' : 'No posted invoices') : 'Choose the customer first'}
-              onChange={value => { setInvoiceId(value); const lines = invoices.find(row => row.id === value)?.lines ?? []; if (itemId && !lines.some(line => line.itemId === itemId)) setItemId(''); }}
+              onChange={value => { setInvoiceId(value); const lines = invoices.find(row => row.id === value)?.lines ?? []; if (itemId && lines.length && lines.every(line => line.itemId && line.itemId !== itemId)) setItemId(''); }}
               options={[{ value: '', label: 'Invoice not known', detail: 'Any product' }, ...invoices.map(row => ({ value: row.id, label: row.invoiceNumber, detail: row.date + ' · ' + formatPKR(row.totalAmount) }))]} />
           </div>
           <Field label="Received on *"><DateField value={date} max={today} onChange={event => setDate(event.target.value)} className={inputClass} /></Field>

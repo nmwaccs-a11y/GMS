@@ -10,7 +10,11 @@ import { quantityStep, roundQuantity, validQuantity } from '@/lib/item-master';
 import type { BaseUnit } from '@/lib/erp-types';
 import { salesAmount } from '@/lib/sales';
 
-export type DocumentLineValues = { itemId: string; quantity: string; rate: string; reason?: string; gross?: string; tare?: string; costs?: string };
+export type DocumentLineValues = { itemId: string; quantity: string; rate: string; reason?: string; gross?: string; tare?: string; costs?: string;
+  /** Set for a product typed on the invoice: its name and unit are edited as text. */
+  description?: string; unit?: string;
+  /** Model or specification printed under the product. Shown when set. */
+  specification?: string };
 
 export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Product', unit = 'units', rateLabel, amountLabel, quantityError, onClose, onSave }: {
   title: string;
@@ -35,6 +39,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
   const id = useId();
   const [values, setValues] = useState(initial);
   const canEdit = modelEditable || quantityEditable || rateEditable || values.reason !== undefined;
+  const typedProduct = values.description !== undefined;
   const quantityUnit = typeof unit === 'string' ? unit : unit(values.itemId);
   const weighed = values.gross !== undefined && values.tare !== undefined;
   const baseUnit = quantityUnit as BaseUnit;
@@ -42,7 +47,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
   const validQty = quantity > 0 && validQuantity(quantity, baseUnit);
   const rate = Number(values.rate);
   const overQuantity = quantityEditable ? quantityError?.({ ...values, quantity: String(quantity) }) : undefined;
-  const valid = !!values.itemId && Number.isFinite(quantity) && validQty &&
+  const valid = (typedProduct ? !!values.description?.trim() && !!values.unit?.trim() : !!values.itemId) && Number.isFinite(quantity) && validQty &&
     Number.isFinite(rate) && rate >= 0 && (!rateEditable || (rate > 0 && salesAmount(rate) === rate)) &&
     (values.reason === undefined || !!values.reason.trim()) && !overQuantity;
   const amount = getAmount ? getAmount({ ...values, quantity: String(quantity) }) : salesAmount(quantity * rate + Number(values.costs ?? 0));
@@ -58,17 +63,26 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
     <form id={id} onSubmit={submit} className="space-y-4 text-sm">
       <div className="space-y-1">
         <label htmlFor={id + '-model'} className="block font-medium">{itemLabel}</label>
-        {modelEditable ? <SearchableDropdown id={id + '-model'} aria-label={itemLabel} value={values.itemId} options={models}
+        {typedProduct ? <input id={id + '-model'} className={inputClass} maxLength={120} readOnly={!modelEditable} value={values.description}
+          onChange={event => setValues(current => ({ ...current, description: event.target.value }))} /> : modelEditable ? <SearchableDropdown id={id + '-model'} aria-label={itemLabel} value={values.itemId} options={models}
           onChange={itemId => setValues(current => ({ ...current, itemId }))} /> :
           <input id={id + '-model'} className={inputClass} readOnly value={models.find(option => option.value === values.itemId)?.label ?? values.itemId} />}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 font-medium">{'Quantity (' + quantityUnit + ')'}
+      {values.specification !== undefined && <label className="block space-y-1 font-medium">Model or specification
+        <input className={inputClass} maxLength={200} readOnly={!quantityEditable} placeholder="Optional" value={values.specification}
+          onChange={event => setValues(current => ({ ...current, specification: event.target.value }))} />
+      </label>}
+      <div className={'grid gap-3 ' + (typedProduct ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+        <label className="block space-y-1 font-medium">{typedProduct ? 'Quantity' : 'Quantity (' + quantityUnit + ')'}
           <input className={inputClass} type="number" min={quantityStep(baseUnit)} step={quantityStep(baseUnit)} required readOnly={!quantityEditable || weighed}
             aria-invalid={overQuantity ? true : undefined} aria-describedby={overQuantity ? id + '-qty-error' : undefined}
             value={weighed ? String(quantity) : values.quantity} onChange={event => setValues(current => ({ ...current, quantity: event.target.value }))} />
           {overQuantity && <span id={id + '-qty-error'} className="block text-xs font-normal text-[var(--erp-danger)]">{overQuantity}</span>}
         </label>
+        {typedProduct && <label className="block space-y-1 font-medium">Unit
+          <input className={inputClass} maxLength={20} readOnly={!quantityEditable} value={values.unit}
+            onChange={event => setValues(current => ({ ...current, unit: event.target.value }))} />
+        </label>}
         <label className="block space-y-1 font-medium">{rateLabel ?? (values.reason !== undefined ? 'Credit rate per unit' : 'Unit price (PKR)')}
           <input className={inputClass} type="number" min="0" step="0.01" required readOnly={!rateEditable}
             value={values.rate} onChange={event => setValues(current => ({ ...current, rate: event.target.value }))} />

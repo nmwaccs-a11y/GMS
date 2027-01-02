@@ -11,8 +11,13 @@ type Option = { value: string; label: string; detail?: string; selectedLabel?: s
 
 export function SearchableDropdown({
   id, 'aria-label': ariaLabel, className, triggerClassName, triggerContent, placeholder = 'Choose an option',
-  searchPlaceholder = 'Search options', emptyMessage = 'No matching results', disabled, options, value, onChange, searchable,
+  searchPlaceholder = 'Search options', emptyMessage = 'No matching results', disabled, options, value, onChange, searchable, customText, onCustom, customDetail,
 }: {
+  /** Lets the person use text that matches no option. It is offered as the last choice while they type. */
+  onCustom?: (text: string) => void;
+  /** The typed text in use, shown in the closed box when no option is chosen. */
+  customText?: string;
+  customDetail?: string;
   /** Show the search box. Defaults to on for lists longer than six options. */
   searchable?: boolean;
   id?: string;
@@ -36,8 +41,12 @@ export function SearchableDropdown({
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const selected = options.find(option => option.value === value);
-  const showSearch = searchable ?? options.length > 6;
-  const matches = options.filter(option => (option.label + ' ' + (option.detail ?? '')).toLowerCase().includes(query.trim().toLowerCase()));
+  const showSearch = searchable ?? (Boolean(onCustom) || options.length > 6);
+  const typed = query.trim().replace(/\s+/g, ' ');
+  const found = options.filter(option => (option.label + ' ' + (option.detail ?? '')).toLowerCase().includes(query.trim().toLowerCase()));
+  const offerTyped = Boolean(onCustom && typed) && !options.some(option => option.label.trim().toLowerCase() === typed.toLowerCase());
+  const matches: (Option & { custom?: boolean })[] = offerTyped
+    ? [...found, { value: 'typed:' + typed, label: 'Use “' + typed + '”', detail: customDetail, custom: true }] : found;
 
   useLayoutEffect(() => {
     const button = trigger.current;
@@ -89,8 +98,9 @@ export function SearchableDropdown({
     setOpen(false);
   }
 
-  function select(option: Option) {
-    onChange(option.value);
+  function select(option: Option & { custom?: boolean }) {
+    if (option.custom) onCustom?.(typed);
+    else onChange(option.value);
     closePicker();
   }
 
@@ -124,7 +134,7 @@ export function SearchableDropdown({
             openPicker();
           }
         }}>
-        {triggerContent ?? <span className={selected ? 'truncate' : 'truncate text-fg-3 dark:text-fg-3'}>{selected?.selectedLabel ?? selected?.label ?? placeholder}</span>}
+        {triggerContent ?? <span className={selected || customText ? 'truncate' : 'truncate text-fg-3 dark:text-fg-3'}>{selected?.selectedLabel ?? selected?.label ?? (customText || placeholder)}</span>}
         <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-fg-3 transition-transform duration-200 ease-(--ease-out-quint)', open && 'rotate-180')} />
       </button>
       {open && (

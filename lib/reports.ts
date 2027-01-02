@@ -159,8 +159,16 @@ const shareColumn: ReportColumn = { key: 'share', label: 'Share', format: 'pct',
 /* ---------- Sales ---------- */
 
 /** `adjustment` marks a price correction or void posted after the invoice: it moves sales, not the invoice count. */
-type SaleLine = { invoiceId: string; invoiceNumber: string; date: string; dealerId: string; itemId: string; qty: number; amount: number; cost: number; adjustment?: boolean };
-type SaleReturnLine = { id: string; number: string; date: string; dealerId: string; itemId: string; qty: number; credit: number; cost: number; reason: string; condition?: string };
+type SaleLine = { invoiceId: string; invoiceNumber: string; date: string; dealerId: string; itemId: string; noStock?: boolean; qty: number; amount: number; cost: number; adjustment?: boolean };
+type SaleReturnLine = { id: string; number: string; date: string; dealerId: string; itemId: string; qty: number; credit: number; cost: number; reason: string; condition?: string; noStock?: boolean };
+
+/** Products typed on an invoice have no item record, so reports group them by the name that was typed. */
+const TYPED = 'typed:';
+const soldItemId = (line: SalesInvoice['lines'][number]) => line.itemId || TYPED + (line.description ?? '').toUpperCase();
+/** Names of the typed products, as first written, by the id used in reports. */
+const typedNames = (data: ErpSeedData) => new Map(data.salesInvoices.flatMap(invoice => invoice.lines)
+  .filter(line => !line.itemId).map(line => [soldItemId(line), line.description ?? 'Typed product']));
+const NO_STOCK_NOTE = 'Products billed without stock have no recorded cost, so their whole sale price shows as profit.';
 
 export function postedSales(data: ErpSeedData) {
   return data.salesInvoices.filter(invoice => invoice.status === 'posted' && !invoice.voidedDate);
@@ -209,7 +217,7 @@ function saleLines(ctx: ReportContext): SaleLine[] {
     if (invoice.status !== 'posted' || !within(invoice.date, ctx)) continue;
     const revenue = postedLineRevenue(invoice);
     invoice.lines.forEach((line, index) => lines.push({ invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, date: invoice.date,
-      dealerId: invoice.dealerId, itemId: line.itemId, qty: line.qty, amount: revenue[index] / 100, cost: line.lineCogs }));
+      dealerId: invoice.dealerId, itemId: soldItemId(line), noStock: line.noStock, qty: line.qty, amount: revenue[index] / 100, cost: line.lineCogs }));
   }
   for (const note of data.salesPriceNotes ?? []) {
     const invoice = invoices.get(note.invoiceId);
@@ -218,8 +226,8 @@ function saleLines(ctx: ReportContext): SaleLine[] {
     const revenue = noteLineRevenue(data, invoice, note);
     invoice.lines.forEach((line, index) => {
       // A void brings the units back into stock at the cost they left at.
-      const back = note.voidsInvoice ? data.stockMovements.find(move => move.reversesMovementId === line.stockMovementId && move.sourceRef === note.number) : undefined;
-      lines.push({ invoiceId: invoice.id, invoiceNumber: note.number, date: noteDate, dealerId: invoice.dealerId, itemId: line.itemId,
+      const back = note.voidsInvoice && line.stockMovementId ? data.stockMovements.find(move => move.reversesMovementId === line.stockMovementId && move.sourceRef === note.number) : undefined;
+      lines.push({ invoiceId: invoice.id, invoiceNumber: note.number, date: noteDate, dealerId: invoice.dealerId, itemId: soldItemId(line), noStock: line.noStock,
         qty: note.voidsInvoice ? -line.qty : 0, amount: (revenue[index] ?? 0) / 100, cost: back ? -back.totalValue : 0, adjustment: true });
     });
   }
@@ -233,13 +241,13 @@ function saleReturns(ctx: ReportContext): SaleReturnLine[] {
     const invoice = entry.manual ? undefined : data.salesInvoices.find(row => row.id === entry.invoiceId);
     const line = invoice?.lines[entry.lineIndex ?? -1];
     const dealerId = entry.manual?.partyId ?? invoice?.dealerId;
-    const itemId = entry.manual?.itemId ?? line?.itemId;
+    const itemId = entry.manual?.itemId ?? (line && soldItemId(line));
     if (!dealerId || !itemId) return [];
     const credit = r2(entry.credit - (entry.tax ?? 0));
     const rows: SaleReturnLine[] = [];
     if (within(entry.date, ctx)) {
       rows.push({ id: entry.id, number: entry.number, date: entry.date, dealerId, itemId, qty: entry.quantity, credit, cost: entry.recoveredCost,
-        reason: entry.reason, condition: entry.condition });
+        reason: entry.reason, condition: entry.condition, noStock: entry.noStock });
     }
     if (entry.reversal && within(entry.reversal.date, ctx)) {
       const received = data.stockMovements.find(move => move.sourceType === 'sales_return' && move.sourceRef === entry.number && move.itemId === itemId && !move.reversesMovementId);
@@ -310,6 +318,7 @@ function salesByCustomer(ctx: ReportContext): ReportResult {
 function salesByItem(ctx: ReportContext): ReportResult {
   const lines = saleLines(ctx);
   const returns = saleReturns(ctx);
+  const typed = typedNames(ctx.data);
   const ids = new Set([...lines.map(line => line.itemId), ...returns.map(entry => entry.itemId)]);
   const rows = shareRows([...ids].map(id => {
     const own = lines.filter(line => line.itemId === id);
@@ -319,7 +328,7 @@ function salesByItem(ctx: ReportContext): ReportResult {
     const returned = sum(back.map(entry => entry.qty));
     const net = r2(sum(own.map(line => line.amount)) - sum(back.map(entry => entry.credit)));
     const netQty = sold - returned;
-    return { id, values: { item: item?.name ?? 'Unknown item', sku: item?.sku ?? '', sold, returned, netQty, net,
+    return { id, values: { item: item?.name ?? typed.get(id) ?? 'Unknown item', sku: item?.sku ?? '', sold, returned, netQty, net,
       price: netQty ? r2(net / netQty) : 0 } };
   }), 'net');
   const net = sum(rows.map(row => Number(row.values.net)));
@@ -348,6 +357,7 @@ function salesByCategory(ctx: ReportContext): ReportResult {
   const returns = saleReturns(ctx);
   const categories = productCategories(ctx.data);
   const categoryOf = (itemId: string) => {
+    if (itemId.startsWith(TYPED)) return 'Not in items list';
     const item = itemOf(ctx.data, itemId);
     return (item && itemCategory(item, categories)?.name) || 'No category';
   };
@@ -382,6 +392,7 @@ function salesByCategory(ctx: ReportContext): ReportResult {
     ],
     rows,
     totals: { qty: sum(rows.map(row => Number(row.values.qty))), net, cost, profit: r2(net - cost) },
+    ...(lines.some(line => line.noStock) ? { note: NO_STOCK_NOTE } : {}),
     empty: 'No posted sales in this period.',
   };
 }
@@ -457,6 +468,7 @@ function salesMargin(ctx: ReportContext): ReportResult {
   const lines = saleLines(ctx);
   const returns = saleReturns(ctx);
   const corrections = saleCostCorrections(ctx);
+  const typed = typedNames(ctx.data);
   const ids = new Set([...lines.map(line => line.itemId), ...returns.map(entry => entry.itemId), ...corrections.keys()]);
   const rows = [...ids].map(id => {
     const own = lines.filter(line => line.itemId === id);
@@ -467,7 +479,7 @@ function salesMargin(ctx: ReportContext): ReportResult {
     const profit = r2(sales - cost);
     const margin = pct(profit, sales);
     return { id, tone: profit < 0 ? 'danger' as const : margin < 10 ? 'warning' as const : undefined,
-      values: { item: item?.name ?? 'Unknown item', qty: sum(own.map(line => line.qty)) - sum(back.map(entry => entry.qty)), sales, cost, profit, margin,
+      values: { item: item?.name ?? typed.get(id) ?? 'Unknown item', qty: sum(own.map(line => line.qty)) - sum(back.map(entry => entry.qty)), sales, cost, profit, margin,
         unitProfit: 0 } };
   }).sort((a, b) => Number(b.values.profit) - Number(a.values.profit));
   for (const row of rows) row.values.unitProfit = Number(row.values.qty) ? r2(Number(row.values.profit) / Number(row.values.qty)) : 0;
@@ -488,7 +500,8 @@ function salesMargin(ctx: ReportContext): ReportResult {
     ],
     rows,
     totals: { qty: sum(rows.map(row => Number(row.values.qty))), sales, cost, profit: r2(sales - cost), margin: pct(sales - cost, sales) },
-    note: 'Cost is the stock cost recorded on each invoice line, less the cost recovered on returns, plus any later purchase or labour rate correction on those units, booked back on the sale date.',
+    note: 'Cost is the stock cost recorded on each invoice line, less the cost recovered on returns, plus any later purchase or labour rate correction on those units, booked back on the sale date.'
+      + (lines.some(line => line.noStock) ? ' ' + NO_STOCK_NOTE : ''),
     empty: 'No posted sales in this period.',
   };
 }
@@ -532,9 +545,10 @@ function salesRegister(ctx: ReportContext): ReportResult {
 
 function salesReturnsReport(ctx: ReportContext): ReportResult {
   const returns = saleReturns(ctx);
+  const typed = typedNames(ctx.data);
   const rows = returns.map(entry => ({ id: entry.id, values: {
-    number: entry.number, date: entry.date, customer: dealerName(ctx.data, entry.dealerId), item: itemOf(ctx.data, entry.itemId)?.name ?? 'Unknown item',
-    qty: entry.qty, credit: entry.credit, condition: entry.condition === 'quarantine' ? 'Quarantine' : 'Back to stock', reason: entry.reason,
+    number: entry.number, date: entry.date, customer: dealerName(ctx.data, entry.dealerId), item: itemOf(ctx.data, entry.itemId)?.name ?? typed.get(entry.itemId) ?? 'Unknown item',
+    qty: entry.qty, credit: entry.credit, condition: entry.noStock ? 'Credit only' : entry.condition === 'quarantine' ? 'Quarantine' : 'Back to stock', reason: entry.reason,
   } })).sort((a, b) => String(b.values.date).localeCompare(String(a.values.date)));
   const sold = sum(saleLines(ctx).map(line => line.qty));
   const qty = sum(returns.map(entry => entry.qty));

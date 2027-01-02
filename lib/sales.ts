@@ -4,7 +4,7 @@ import { adjustedMovementCost } from './cost-adjustments';
 import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, lastKnownCost, paise, scaleCost, valueMovement, zeroCost } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import { availableStock, roundQuantity } from './item-master';
-import type { AccountHead, JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesReturn, SalesOrderLine, UserRole } from './erp-types';
+import type { AccountHead, CatalogItem, JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesReturn, SalesOrderLine, UserRole } from './erp-types';
 import { checkDate, documentNumber, orderLineKey, shiftDate } from './procurement';
 import { postReturnLines, validateManualReturn } from './return-notes';
 
@@ -91,6 +91,31 @@ function priceLineAllocations(invoice: SalesInvoice, unitPrices: number[], disco
   });
 }
 
+const typedText = (value: string | undefined, max: number) => (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Name, code, specification and unit of a sales line, whether the product is in the items list or was typed on the invoice. */
+export function saleLineProduct(line: Pick<SalesOrderLine, 'itemId' | 'description' | 'specification' | 'unit'> | undefined, item?: CatalogItem) {
+  return { name: item?.name ?? line?.description ?? 'Finished product', sku: item?.sku, specification: line?.specification || undefined,
+    unit: (!item && line?.unit) || 'units' };
+}
+
+/** One key per product and order reference. Typed products differ by name and specification. */
+export const saleLineKey = (line: SalesOrderLine) => orderLineKey(line) +
+  (line.itemId ? '' : JSON.stringify([typedText(line.description, 120).toLowerCase(), typedText(line.specification, 200).toLowerCase()]));
+
+/** Marks each line the free stock cannot cover, in line order, so it is billed without taking stock. */
+export function billShortLinesWithoutStock<T extends SalesOrderLine>(data: ErpSeedData, lines: T[]): T[] {
+  const left = new Map(data.items.map(item => [item.id, availableStock(item)]));
+  return lines.map(line => {
+    const free = left.get(line.itemId) ?? 0;
+    if (line.itemId && line.quantity <= free) {
+      left.set(line.itemId, free - line.quantity);
+      return { ...line, noStock: undefined };
+    }
+    return { ...line, noStock: true };
+  });
+}
+
 export function salesOrderLines(order: SalesOrder): SalesOrderLine[] {
   return 'lines' in order ? order.lines : [{ itemId: order.itemId, quantity: order.quantity, unitPrice: order.unitPrice }];
 }
@@ -98,7 +123,7 @@ export function salesOrderLines(order: SalesOrder): SalesOrderLine[] {
 export function orderInvoiced(data: ErpSeedData, order: SalesOrder, itemId?: string) {
   return data.salesInvoices.filter(invoice => invoice.status === 'posted' && !invoice.voidedDate)
     .reduce((sum, invoice) => sum + invoice.lines.reduce((quantity, line) => quantity +
-      ((line.orderId ?? invoice.salesOrderId) === order.id && (!itemId || line.itemId === itemId) ? line.qty : 0), 0), 0);
+      (line.itemId && (line.orderId ?? invoice.salesOrderId) === order.id && (!itemId || line.itemId === itemId) ? line.qty : 0), 0), 0);
 }
 
 export function invoiceOrderReferences(data: ErpSeedData, invoice: SalesInvoice) {
@@ -261,8 +286,9 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     line(SALES_TAX_ACCOUNT.code, -taxDelta);
     if (voiding) {
       const items = new Map(next.items.map(item => [item.id, item]));
-      checkStockDate(data, date, invoice.lines.map(entry => entry.itemId));
-      const moves = invoice.lines.map(entry => {
+      const stocked = invoice.lines.filter(entry => !entry.noStock);
+      checkStockDate(data, date, stocked.map(entry => entry.itemId));
+      const moves = stocked.map(entry => {
         const original = data.stockMovements.find(move => move.id === entry.stockMovementId);
         if (!original?.cost) throw new Error('The invoice stock issue has no verified cost trace. Review the legacy opening data first.');
         const valuation = valueMovement(items.get(entry.itemId)!, 'in', entry.qty, adjustedMovementCost(data, original));
@@ -313,17 +339,18 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     const lineIndex = 'lineIndex' in action ? action.lineIndex : -1;
     const line = invoice?.lines[lineIndex];
     const item = data.items.find(entry => entry.id === (manual?.itemId ?? line?.itemId));
+    const creditOnly = Boolean(line?.noStock);
     const dealerId = manual?.partyId ?? invoice?.dealerId;
-    if (!dealerId || !data.dealers.some(entry => entry.id === dealerId) || !item || item.role !== 'finished_good') throw new Error('Choose a customer and a finished product.');
+    if (!dealerId || !data.dealers.some(entry => entry.id === dealerId) || (!creditOnly && item?.role !== 'finished_good')) throw new Error('Choose a customer and a finished product.');
     const source = manual?.reference ?? invoice?.invoiceNumber ?? '';
     const reason = action.reason.trim();
     if (!reason) throw new Error('Enter a reason for the return.');
     let credit = salesAmount((manual?.rate ?? 0) * quantity);
     let tax = 0;
-    checkStockDate(data, date, [item.id]);
+    if (item && !creditOnly) checkStockDate(data, date, [item.id]);
     // With no invoice to trace, fans return at the current average, or at the last cost on record when none are in stock.
     // With units in stock they carry the stock's own split of materials and labour, so profit reports stay itemised.
-    let returnCost = item.onHand > 0 && item.inventoryCost
+    let returnCost = !item || creditOnly ? zeroCost() : item.onHand > 0 && item.inventoryCost
       ? scaleCost(item.inventoryCost, paise(item.weightedAvgCost * quantity))
       : costIn('unclassified', paise(lastKnownCost(item, data.stockMovements) * quantity));
     if (!manual) {
@@ -342,6 +369,19 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     if (!Number.isFinite(credit) || !Number.isFinite(recoveredCost)) throw new Error('The return amount is too large.');
     const returns = data.salesReturns ?? [];
     const reference = returnReference ?? documentNumber('SR', date, returns.map(entry => entry.number));
+    const credits: JournalLine[] = [
+      { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: salesAmount(credit - tax), credit: 0 },
+      ...(tax ? [{ accountCode: SALES_TAX_ACCOUNT.code, accountName: SALES_TAX_ACCOUNT.name, debit: tax, credit: 0 }] : []),
+      { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: 0, credit },
+    ];
+    // A line billed without stock never left the stock records, so its return credits the customer and nothing else.
+    if (!item || creditOnly) {
+      if (action.condition === 'quarantine') throw new Error('This line was billed without stock, so there is no stock to hold for inspection.');
+      const entry: SalesReturn = { id, number: reference, date, quantity, credit, ...(tax ? { tax } : {}), recoveredCost: 0, reason, noStock: true,
+        invoiceId: invoice!.id, lineIndex };
+      return { reference, data: { ...data, salesReturns: [entry, ...returns], dealers: updateDealer(dealerId, -credit),
+        ...post(reference, 'Sales return against ' + source, credits) } };
+    }
     const valuation = valueMovement(item, 'in', quantity, returnCost);
     const condition = action.condition === 'quarantine' ? 'quarantine' as const : 'saleable' as const;
     const returnedItem = condition === 'quarantine' ? { ...valuation.next, heldQty: roundQuantity((item.heldQty ?? 0) + quantity, item.baseUnit) } : valuation.next;
@@ -360,9 +400,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
         ...valuation.fields, costSourceMovementId: line?.stockMovementId, sourceType: 'sales_return', sourceRef: reference, notes: source + ' · ' + reason + (condition === 'quarantine' ? ' · Quality hold' : ''),
       }, ...data.stockMovements],
       ...post(reference, 'Sales return against ' + source, [
-        { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: salesAmount(credit - tax), credit: 0 },
-        ...(tax ? [{ accountCode: SALES_TAX_ACCOUNT.code, accountName: SALES_TAX_ACCOUNT.name, debit: tax, credit: 0 }] : []),
-        { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: 0, credit },
+        ...credits,
         { accountCode: '1230', accountName: 'Finished Goods Inventory', debit: recoveredCost, credit: 0 },
         { accountCode: '5010', accountName: 'Cost of Goods Sold', debit: 0, credit: recoveredCost },
       ]),
@@ -372,30 +410,40 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   const dealer = data.dealers.find(entry => entry.id === action.dealerId);
   if (!dealer) throw new Error('Choose a customer.');
   const requested: SalesOrderLine[] = 'lines' in action ? action.lines : [{ itemId: action.itemId, quantity: action.quantity, unitPrice: action.unitPrice }];
-  const sourced = requested.map(line => action.kind === 'invoice' ? { ...line, orderId: line.orderId ?? action.orderId,
-    externalOrderReference: (line.externalOrderReference ?? action.externalOrderReference)?.trim() } : line);
-  if (!sourced.length || new Set(sourced.map(line => action.kind === 'invoice' ? orderLineKey(line) : line.itemId)).size !== sourced.length) {
+  const sourced = requested.map(line => action.kind !== 'invoice' ? line
+    // A typed product is not on any recorded order, even on an invoice made from one.
+    : { ...line, orderId: line.itemId ? line.orderId ?? action.orderId : undefined,
+      externalOrderReference: (line.externalOrderReference ?? action.externalOrderReference)?.trim() });
+  if (!sourced.length || new Set(sourced.map(line => action.kind === 'invoice' ? saleLineKey(line) : line.itemId)).size !== sourced.length) {
     throw new Error('Add each product once per order reference.');
   }
   const quantities = new Map<string, number>();
   const valuedItems = new Map<string, (typeof data.items)[number]>();
-  const lines = sourced.map(({ itemId, quantity, unitPrice, orderId, externalOrderReference }, index) => {
+  const lines = sourced.map(({ itemId, quantity, unitPrice, orderId, externalOrderReference, ...typed }, index) => {
     const item = data.items.find(entry => entry.id === itemId && entry.role === 'finished_good' && entry.status === 'active');
-    if (!item) throw new Error('Choose an active finished product.');
+    const description = action.kind === 'invoice' && !itemId ? typedText(typed.description, 120) : '';
+    if (!item && !description) throw new Error('Choose an active finished product.');
     const lineTotal = salesAmount(quantity * unitPrice);
     if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isFinite(lineTotal) || unitPrice <= 0 || salesAmount(unitPrice) !== unitPrice) {
-      throw new Error('Enter a positive whole quantity and a valid unit price for ' + item.name + '.');
+      throw new Error('Enter a positive whole quantity and a valid unit price for ' + (item?.name ?? description) + '.');
+    }
+    const invoicing = action.kind === 'invoice' && !action.draft;
+    const specification = typedText(typed.specification, 200);
+    const text = { ...(description ? { description, unit: typedText(typed.unit, 20) || 'units' } : {}), ...(specification ? { specification } : {}) };
+    // Billed without stock: the customer is charged, and stock and its cost stay as they are.
+    if (!item || (invoicing && typed.noStock)) {
+      return { item, itemId, orderId, externalOrderReference, qty: quantity, unitPrice, lineTotal, unitCogs: 0, lineCogs: 0,
+        valuation: undefined, stockMovementId: undefined, text: { ...text, ...(invoicing ? { noStock: true } : {}) } };
     }
     const totalQuantity = (quantities.get(itemId) ?? 0) + quantity;
     quantities.set(itemId, totalQuantity);
-    if (action.kind === 'invoice' && !action.draft && totalQuantity > availableStock(item)) throw new Error('There are only ' + availableStock(item) + ' units in stock that are available for ' + item.name + '.');
-    const posting = action.kind === 'invoice' && !action.draft;
-    if (posting) checkStockDate(data, date, [item.id]);
-    const valuation = posting ? valueMovement(valuedItems.get(itemId) ?? item, 'out', quantity) : undefined;
+    if (invoicing && totalQuantity > availableStock(item)) throw new Error('There are only ' + availableStock(item) + ' units in stock that are available for ' + item.name + '.');
+    if (invoicing) checkStockDate(data, date, [item.id]);
+    const valuation = invoicing ? valueMovement(valuedItems.get(itemId) ?? item, 'out', quantity) : undefined;
     if (valuation) valuedItems.set(itemId, valuation.next);
     return { item, itemId, orderId, externalOrderReference, qty: quantity, unitPrice, lineTotal,
       unitCogs: valuation?.fields.unitCost ?? 0, lineCogs: valuation?.fields.totalValue ?? 0,
-      valuation: valuation?.fields, stockMovementId: posting ? 'mv-' + id + '-' + index : undefined };
+      valuation: valuation?.fields, stockMovementId: invoicing ? 'mv-' + id + '-' + index : undefined, text };
   });
   if (action.kind === 'order') {
     if (action.deliveryDate) {
@@ -407,7 +455,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     if (action.editOrderId && !previous) throw new Error('This sales order could not be found.');
     if (previous) {
       const linked = data.salesInvoices.flatMap(invoice => invoice.lines
-        .filter(line => (line.orderId ?? invoice.salesOrderId) === previous.id).map(line => ({ invoice, line })));
+        .filter(line => line.itemId && (line.orderId ?? invoice.salesOrderId) === previous.id).map(line => ({ invoice, line })));
       if (linked.some(({ invoice, line }) => invoice.dealerId !== dealer.id || invoice.date < date ||
           !requested.some(item => item.itemId === line.itemId && item.unitPrice === line.unitPrice &&
             item.quantity >= Math.max(line.qty, orderInvoiced(data, previous, line.itemId))))) {
@@ -426,13 +474,13 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     if (external && (line.orderId || data.salesOrders?.some(order => order.dealerId === dealer.id && order.number.toLowerCase() === external.toLowerCase()))) {
       throw new Error('This sales order is already recorded. Select it from the list.');
     }
-    if (action.orderId && line.orderId !== action.orderId) throw new Error('This invoice is linked to a different sales order.');
+    if (action.orderId && line.itemId && line.orderId !== action.orderId) throw new Error('This invoice is linked to a different sales order.');
     if (!line.orderId) continue;
     const order = data.salesOrders?.find(entry => entry.id === line.orderId);
     if (!order || order.dealerId !== dealer.id || date < order.date) throw new Error('The invoice must match the sales order and its date.');
     const ordered = salesOrderLines(order).find(entry => entry.itemId === line.itemId);
     if (!ordered || ordered.unitPrice !== line.unitPrice || line.qty > ordered.quantity - orderInvoiced(data, order, line.itemId)) {
-      throw new Error('Check the quantity still to invoice for ' + line.item.name + '.');
+      throw new Error('Check the quantity still to invoice for ' + line.item!.name + '.');
     }
   }
   const subtotal = salesAmount(lines.reduce((sum, line) => sum + line.lineTotal, 0));
@@ -455,15 +503,16 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   const issue = documentNumber('ISS', date, data.salesInvoices.map(entry => entry.stockIssueRef));
   const shipment = documentNumber('DSP', date, data.dispatches.map(entry => entry.dispatchNumber));
   const total = totals.total;
+  const stocked = lines.filter(line => line.valuation);
   const cost = salesAmount(lines.reduce((sum, line) => sum + line.lineCogs, 0));
   const invoice: SalesInvoice = {
     id: draft?.id ?? id, invoiceNumber: reference, dealerId: dealer.id, salesOrderId: action.orderId, date, dueDate: shiftDate(date, collectionDays(dealer)),
     notes: action.notes?.trim(), vehicleNumber: action.vehicleNumber?.trim(), driverName: action.driverName?.trim(),
     externalOrderReference: action.externalOrderReference?.trim(),
-    lines: lines.map(({ itemId, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId }) =>
-      ({ itemId, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId })),
+    lines: lines.map(({ itemId, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId, text }) =>
+      ({ itemId, ...text, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId })),
     subtotal, discount: totals.discount, ...(discountPercent ? { discountPercent } : {}),
-    ...(taxRate ? { taxRate, tax: totals.tax } : {}), totalAmount: total, paidAmount: 0, totalCogs: action.draft ? 0 : cost, stockIssueRef: action.draft ? '' : issue,
+    ...(taxRate ? { taxRate, tax: totals.tax } : {}), totalAmount: total, paidAmount: 0, totalCogs: action.draft ? 0 : cost, stockIssueRef: stocked.length ? issue : '',
     dispatchStatus: 'ready_to_ship', status: action.draft ? 'draft' : 'posted',
   };
   const salesInvoices = [invoice, ...data.salesInvoices.filter(entry => entry.id !== draft?.id)];
@@ -478,16 +527,18 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     }, ...data.dispatches],
     items: data.items.map(entry => valuedItems.get(entry.id) ?? entry),
     dealers: updateDealer(dealer.id, total),
-    stockMovements: [...lines.map(line => ({
-      id: line.stockMovementId!, date, itemId: line.itemId, direction: 'out' as const, unit: line.item.baseUnit, quantity: line.qty,
+    stockMovements: [...stocked.map(line => ({
+      id: line.stockMovementId!, date, itemId: line.itemId, direction: 'out' as const, unit: line.item!.baseUnit, quantity: line.qty,
       ...line.valuation!, sourceType: 'sales_invoice' as const, sourceRef: reference, notes: dealer.name + ' · ' + issue,
     })).reverse(), ...data.stockMovements],
     ...post(reference, 'Sales invoice for ' + dealer.name, [
       { accountCode: '1100', accountName: 'Accounts Receivable — Dealers', debit: total, credit: 0 },
       { accountCode: '4010', accountName: 'Wholesale Sales Revenue', debit: 0, credit: totals.taxable },
       ...(totals.tax ? [{ accountCode: SALES_TAX_ACCOUNT.code, accountName: SALES_TAX_ACCOUNT.name, debit: 0, credit: totals.tax }] : []),
-      { accountCode: '5010', accountName: 'Cost of Goods Sold', debit: cost, credit: 0 },
-      { accountCode: '1230', accountName: 'Finished Goods Inventory', debit: 0, credit: cost },
+      ...(stocked.length ? [
+        { accountCode: '5010', accountName: 'Cost of Goods Sold', debit: cost, credit: 0 },
+        { accountCode: '1230', accountName: 'Finished Goods Inventory', debit: 0, credit: cost },
+      ] : []),
     ]),
   } };
 }
@@ -503,7 +554,7 @@ export function customerDispatches(data: ErpSeedData, from: string, to: string) 
   for (const invoice of data.salesInvoices) {
     const date = dispatchDate(data, invoice);
     if (!date || date < from || date > to) continue;
-    const quantity = invoice.lines.reduce((sum, line) => fans.has(line.itemId) ? sum + line.qty : sum, 0);
+    const quantity = invoice.lines.reduce((sum, line) => !line.itemId || fans.has(line.itemId) ? sum + line.qty : sum, 0);
     if (!quantity) continue;
     const row = customer(invoice.dealerId);
     row.sent += quantity;
