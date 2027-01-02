@@ -32,6 +32,13 @@ const sheetStyles = `
   .gms-paper .paper-totals dt, .gms-paper .paper-totals dd { display: table-cell; vertical-align: top; }
   .gms-paper .paper-totals dd { width: 44%; text-align: right; font-variant-numeric: tabular-nums; }
   .gms-paper .paper-totals .paper-total { margin-top: 5px; padding: 9px 0; border-top: 1px solid #27272a; font-weight: bold; }
+  .gms-paper .paper-account { display: table; width: 100%; table-layout: fixed; margin: 20px 0 0; border: 1px solid #27272a; }
+  .gms-paper .paper-account > div { display: table-cell; padding: 10px; border-left: 1px solid #dedee3; vertical-align: top; }
+  .gms-paper .paper-account > div:first-child { border-left: 0; }
+  .gms-paper .paper-account > div:last-child { background: #f5f5f7; border-left-color: #27272a; }
+  .gms-paper .paper-account dd { margin-top: 5px; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .gms-paper .paper-account > div:last-child dt { color: #17171b; }
+  .gms-paper .paper-account > div:last-child dd { font-weight: bold; }
   .gms-paper .paper-footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #dedee3; }
   .gms-paper .paper-note { white-space: pre-wrap; margin-top: 5px; }
   .gms-paper .paper-signature { margin-top: 32px; margin-left: auto; max-width: 180px; padding-top: 5px; border-top: 1px solid #8c8c94; text-align: center; }
@@ -42,6 +49,8 @@ const sheetStyles = `
     .gms-paper h1, .gms-paper h2 { font-size: 16px; }
     .gms-paper .paper-meta > div { width: 50%; }
     .gms-paper .paper-lines th, .gms-paper .paper-lines td { padding-left: 3px; padding-right: 3px; }
+    .gms-paper .paper-account > div { padding: 8px 6px; }
+    .gms-paper .paper-account dd { font-size: 12px; }
   }
   @media print {
     @page { size: A4; margin: 14mm; }
@@ -49,7 +58,7 @@ const sheetStyles = `
     .gms-paper { display: table; padding: 0; }
     .gms-paper::after { content: ''; display: table-footer-group; height: 12mm; break-inside: avoid; }
     .gms-paper .paper-maker { position: fixed; right: 0; bottom: 0; left: 0; margin: 0; background: #fff; }
-    .gms-paper tr, .gms-paper .paper-head, .gms-paper .paper-totals, .gms-paper .paper-signature { break-inside: avoid; }
+    .gms-paper tr, .gms-paper .paper-head, .gms-paper .paper-totals, .gms-paper .paper-account, .gms-paper .paper-signature { break-inside: avoid; }
   }
 `;
 
@@ -81,7 +90,7 @@ export function purchaseFileName(record: PurchaseDocument) {
 const MAKER = `<p class="paper-maker">${MAKER_LINE} ${OAKDUO_LOGO} <span>${MAKER_CONTACT}</span></p>`;
 
 function paperMarkup(record: PurchaseDocument, company: CompanyHeader, maker = MAKER) {
-  const { title, reference, date, supplier, details, breakdown, total, note, signature, partyLabel = 'Supplier', itemLabel = 'Material' } = record;
+  const { title, reference, date, supplier, details, breakdown, total, account, note, signature, partyLabel = 'Supplier', itemLabel = 'Material' } = record;
   const columns = record.columns ?? [itemLabel, 'Quantity', 'Unit price', 'Amount'];
   const lines = 'lines' in record ? record.lines : [record.line];
   return `<article class="gms-paper">
@@ -104,6 +113,8 @@ function paperMarkup(record: PurchaseDocument, company: CompanyHeader, maker = M
       `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}
       <div class="paper-total"><dt>${escape(total.label)}</dt><dd>${escape(total.value)}</dd></div>
     </dl>
+    ${account ? `<dl class="paper-account">${account.map(({ label, value }) =>
+      `<div><dt class="paper-label">${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}
     ${note || signature ? `<footer class="paper-footer">
       ${note ? `<p class="paper-label">${escape(note.label)}</p><p class="paper-note">${escape(note.value)}</p>` : ''}
       ${signature ? `<p class="paper-label paper-signature">${escape(signature)}</p>` : ''}
@@ -123,7 +134,7 @@ const PDF_MARGIN = [7, 6, 15, 6];
 const PDF_WIDTH = 198;
 const PDF_WINDOW = 720;
 
-const WHOLE = '.paper-head, .paper-party, .paper-meta > div, .paper-lines tr, .paper-totals, .paper-footer';
+const WHOLE = '.paper-head, .paper-party, .paper-meta > div, .paper-lines tr, .paper-totals, .paper-account, .paper-footer';
 
 /**
  * Moves every row and block that a page break would cut to the top of the next page. Left to itself the PDF library

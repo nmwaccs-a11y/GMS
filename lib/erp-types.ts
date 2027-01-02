@@ -575,9 +575,15 @@ export interface SalesInvoiceCorrection {
   at: string;
   role: UserRole;
   reason: string;
-  before: SalesInvoiceDetails & { discount?: number; items?: string };
-  after: SalesInvoiceDetails & { discount?: number; items?: string };
+  before: SalesInvoiceDetails & { discount?: number; items?: string; previousBalance?: string };
+  after: SalesInvoiceDetails & { discount?: number; items?: string; previousBalance?: string };
 }
+
+/**
+ * What the customer owed before an invoice, printed on it with the new total. 'records' reads the customer's account;
+ * 'typed' prints the amount entered and never changes the account.
+ */
+export type PreviousBalance = { source: 'records' } | { source: 'typed'; amount: number };
 
 export interface SalesInvoice {
   id: string;
@@ -606,6 +612,8 @@ export interface SalesInvoice {
   stockIssueRef: string;
   dispatchStatus: 'ready_to_ship' | 'dispatched' | 'delivered';
   status: 'draft' | 'posted';
+  /** Left out when no previous balance is printed. */
+  previousBalance?: PreviousBalance;
   voidedDate?: string;
 }
 

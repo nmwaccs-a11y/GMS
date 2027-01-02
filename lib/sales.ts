@@ -4,7 +4,7 @@ import { adjustedMovementCost } from './cost-adjustments';
 import { allocateCost, allocatePaise, addCost, checkStockDate, costIn, costTotal, lastKnownCost, paise, scaleCost, valueMovement, zeroCost } from './inventory-cost';
 import type { ErpSeedData } from './erp-seed';
 import { availableStock, roundQuantity } from './item-master';
-import type { AccountHead, CatalogItem, JournalLine, ManualReturnReference, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesReturn, SalesOrderLine, UserRole } from './erp-types';
+import type { AccountHead, CatalogItem, JournalLine, ManualReturnReference, PreviousBalance, SalesInvoice, SalesInvoiceDetails, SalesPriceNote, SalesOrder, SalesReturn, SalesOrderLine, UserRole } from './erp-types';
 import { checkDate, documentNumber, orderLineKey, shiftDate } from './procurement';
 import { postReturnLines, validateManualReturn } from './return-notes';
 
@@ -35,9 +35,11 @@ type SaleLines = { dealerId: string } & ({ lines: SalesOrderLine[] } | SalesOrde
 export type SaleAction =
   | ({ kind: 'order'; date: string; deliveryDate?: string; editOrderId?: string } & SaleLines)
   | ({ kind: 'invoice'; date: string; orderId?: string; discount: number; discountPercent?: number; taxRate?: number; draft?: boolean; draftId?: string;
-      notes?: string; vehicleNumber?: string; driverName?: string; externalOrderReference?: string } & SaleLines)
+      notes?: string; vehicleNumber?: string; driverName?: string; externalOrderReference?: string; previousBalance?: PreviousBalance } & SaleLines)
   | ({ kind: 'return'; date: string } & (SalesReturnInput | { lines: SalesReturnInput[] }))
-  | { kind: 'correct_invoice_details'; date: string; invoiceId: string; details: SalesInvoiceDetails; discount?: number; lines?: { quantity: number; unitPrice: number }[]; reason: string }
+  | { kind: 'correct_invoice_details'; date: string; invoiceId: string; details: SalesInvoiceDetails; discount?: number; lines?: { quantity: number; unitPrice: number }[]; reason: string;
+      /** Left out to keep what the invoice has; null prints no previous balance. */
+      previousBalance?: PreviousBalance | null }
   | { kind: 'void_invoice'; date: string; invoiceId: string; reason: string }
   | { kind: 'delete_invoice_draft'; date: string; invoiceId: string };
 
@@ -52,6 +54,15 @@ export function lineRevenueSplit(lineDeltas: number[], revenue: number, taxRate 
   if (shares.length) shares[last] += revenue - shares.reduce((sum, value) => sum + value, 0);
   return shares;
 }
+
+function checkedPreviousBalance(value?: PreviousBalance | null): PreviousBalance | undefined {
+  if (!value || value.source === 'records') return value ? { source: 'records' } : undefined;
+  const { amount } = value;
+  if (!Number.isFinite(amount) || amount < 0 || salesAmount(amount) !== amount) throw new Error('Enter a valid previous balance.');
+  return amount ? { source: 'typed', amount } : undefined;
+}
+const previousBalanceText = (value?: PreviousBalance) => !value ? 'Not shown' : value.source === 'records' ? 'From the customer’s account'
+  : 'PKR ' + value.amount.toLocaleString('en-PK', { maximumFractionDigits: 2 }) + ' (typed)';
 
 export function salesInvoiceDetails(data: ErpSeedData, invoice: SalesInvoice): SalesInvoiceDetails {
   const dispatch = data.dispatches.find(entry => entry.invoiceNumber === invoice.invoiceNumber);
@@ -242,23 +253,25 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
       return revised - previous;
     });
     const delta = lineDeltas.reduce((sum, value) => sum + value, 0) / 100;
-    const before = { ...salesInvoiceDetails(data, invoice), discount: terms.discount, items: terms.unitPrices.join(', ') };
+    const previousBalance = voiding || action.previousBalance === undefined ? invoice.previousBalance : checkedPreviousBalance(action.previousBalance);
+    const before = { ...salesInvoiceDetails(data, invoice), discount: terms.discount, items: terms.unitPrices.join(', '), previousBalance: previousBalanceText(invoice.previousBalance) };
     const after = voiding ? before : {
       notes: action.details.notes.trim(), vehicleNumber: action.details.vehicleNumber.trim(), driverName: action.details.driverName.trim(),
-      discount, items: unitPrices.join(', '),
+      discount, items: unitPrices.join(', '), previousBalance: previousBalanceText(previousBalance),
     };
     if (!voiding && dispatchDate(data, invoice) && before.vehicleNumber && !after.vehicleNumber) {
       throw new Error('Keep a vehicle number on a shipment that has already left the factory.');
     }
     const changedPrice = discount !== terms.discount || unitPrices.some((rate, index) => rate !== terms.unitPrices[index]);
-    if (!voiding && !changedPrice && before.notes === after.notes && before.vehicleNumber === after.vehicleNumber && before.driverName === after.driverName) {
+    if (!voiding && !changedPrice && before.notes === after.notes && before.vehicleNumber === after.vehicleNumber && before.driverName === after.driverName &&
+        before.previousBalance === after.previousBalance) {
       throw new Error('Change at least one invoice detail.');
     }
     const correction = { id, ...actor, reason, before, after };
     let next: ErpSeedData = {
       ...data,
       salesInvoices: data.salesInvoices.map(entry => entry.id !== invoice.id ? entry : {
-        ...entry, ...(voiding ? { voidedDate: date } : { notes: after.notes, driverName: after.driverName, vehicleNumber: after.vehicleNumber }),
+        ...entry, ...(voiding ? { voidedDate: date } : { notes: after.notes, driverName: after.driverName, vehicleNumber: after.vehicleNumber, previousBalance }),
         detailCorrections: [correction, ...(entry.detailCorrections ?? [])],
       }),
       dispatches: voiding ? data.dispatches :
@@ -513,6 +526,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   const total = totals.total;
   const stocked = lines.filter(line => line.valuation);
   const cost = salesAmount(lines.reduce((sum, line) => sum + line.lineCogs, 0));
+  const previousBalance = checkedPreviousBalance(action.previousBalance);
   const invoice: SalesInvoice = {
     id: draft?.id ?? id, invoiceNumber: reference, dealerId: dealer.id, salesOrderId: action.orderId, date, dueDate: shiftDate(date, collectionDays(dealer)),
     notes: action.notes?.trim(), vehicleNumber: action.vehicleNumber?.trim(), driverName: action.driverName?.trim(),
@@ -521,7 +535,7 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
       ({ itemId, ...text, orderId, externalOrderReference, qty, unitPrice, unitCogs, lineTotal, lineCogs, stockMovementId })),
     subtotal, discount: totals.discount, ...(discountPercent ? { discountPercent } : {}),
     ...(taxRate ? { taxRate, tax: totals.tax } : {}), totalAmount: total, paidAmount: 0, totalCogs: action.draft ? 0 : cost, stockIssueRef: stocked.length ? issue : '',
-    dispatchStatus: 'ready_to_ship', status: action.draft ? 'draft' : 'posted',
+    dispatchStatus: 'ready_to_ship', status: action.draft ? 'draft' : 'posted', ...(previousBalance ? { previousBalance } : {}),
   };
   const salesInvoices = [invoice, ...data.salesInvoices.filter(entry => entry.id !== draft?.id)];
   if (action.draft) return { reference, data: { ...data, salesInvoices } };

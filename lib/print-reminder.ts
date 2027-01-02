@@ -15,7 +15,8 @@ export function reminderInvoiceDocument(data: ErpSeedData, invoice: SalesInvoice
   const details = record.details.flatMap(detail => detail.label !== 'Due date' ? [detail]
     : terms.dueDate === null ? [] : [field('Due date', terms.dueDate)]);
   if (terms.amount !== balance) details.push(field('Amount asked for now', money(terms.amount)));
-  return { ...record, details };
+  // The reminder asks for this invoice alone, and older amounts may have been paid since it was made.
+  return { ...record, details, account: undefined };
 }
 
 /** A one-page paper asking for one unpaid amount. The only paper an opening balance has, as no invoice was made for it here. */

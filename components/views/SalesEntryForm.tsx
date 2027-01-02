@@ -16,7 +16,8 @@ import { billShortLinesWithoutStock, saleLineKey, saleLineProduct, saleProductKe
 import { cn } from '@/lib/utils';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
-import type { SalesInvoice, SalesOrder, SalesOrderLine, SalesReturn } from '@/lib/erp-types';
+import type { PreviousBalance, SalesInvoice, SalesOrder, SalesOrderLine, SalesReturn } from '@/lib/erp-types';
+import { customerBalanceBefore } from '@/lib/party-ledger';
 import { ReturnNoteLines, type ReturnNoteLine } from './ReturnNoteLines';
 import { Select } from '@/components/ui/Select';
 import { availableStock } from '@/lib/item-master';
@@ -51,15 +52,15 @@ function AmountRow({ label, labelFor, control, value, note, strong }: { label: s
 }
 
 /** A number box joined to its unit, or to a PKR/% switch, inside one field border. */
-function AmountInput({ id, unit, units, onUnit, value, onChange, invalid, readOnly, max, label }: {
+function AmountInput({ id, unit, units, unitsLabel = 'Discount type', onUnit, value, onChange, invalid, readOnly, max, label, className = 'w-32 sm:w-44' }: {
   id: string; value: string; onChange: (value: string) => void; label?: string;
-  unit?: string; units?: { value: string; text: string; label: string }[]; onUnit?: (value: string) => void;
+  unit?: string; units?: { value: string; text: string; label: string }[]; unitsLabel?: string; onUnit?: (value: string) => void; className?: string;
   invalid?: boolean; readOnly?: boolean; max?: number;
 }) {
-  return <div className="erp-input-group w-32 sm:w-44">
+  return <div className={cn('erp-input-group', className)}>
     <input id={id} type="number" inputMode="decimal" min="0" max={max} step="0.01" placeholder="0" value={value} readOnly={readOnly}
       aria-label={label} aria-invalid={invalid ? true : undefined} onChange={event => onChange(event.target.value)} />
-    {units && onUnit ? <div role="radiogroup" aria-label="Discount type" className="erp-input-addon">
+    {units && onUnit ? <div role="radiogroup" aria-label={unitsLabel} className="erp-input-addon">
       {units.map(option => <button key={option.value} type="button" role="radio" aria-label={option.label}
         aria-checked={unit === option.value} onClick={() => onUnit(option.value)}>{option.text}</button>)}
     </div> : <span className="erp-input-addon" aria-hidden="true">{unit}</span>}
@@ -76,6 +77,7 @@ const correctionFields = [
   ['notes', 'Invoice notes'],
   ['discount', 'Invoice discount'],
   ['items', 'Invoice lines'],
+  ['previousBalance', 'Previous balance'],
 ] as const;
 const correctionDate = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' });
 
@@ -145,6 +147,10 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const [discountMode, setDiscountMode] = useState<'amount' | 'percent'>(draft?.discountPercent ? 'percent' : 'amount');
   const [discountPercent, setDiscountPercent] = useState(draft?.discountPercent ? String(draft.discountPercent) : '');
   const [taxRate, setTaxRate] = useState(savedInvoice?.taxRate ? String(savedInvoice.taxRate) : '');
+  const savedBalance = savedInvoice?.previousBalance;
+  /** Where the previous balance comes from. Until the user picks, a customer who owes something gets it from their account. */
+  const [balanceChoice, setBalanceChoice] = useState<PreviousBalance['source'] | undefined>(savedInvoice ? savedBalance?.source ?? 'typed' : undefined);
+  const [typedBalance, setTypedBalance] = useState(savedBalance?.source === 'typed' ? String(savedBalance.amount) : '');
   const [error, setError] = useState('');
   const [date, setDate] = useState(editOrder?.date ?? savedInvoice?.date ?? (order && order.date > today ? order.date : today));
   const orderLineLeft = (key: string) => order ? ordered.find(line => saleProductKey(line) === key && line.quantity > orderInvoiced(data, order, line)) : undefined;
@@ -153,6 +159,11 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const rate = chosenOrderLine?.unitPrice ?? Number(price);
   const lineAmount = salesAmount(Number(quantity) * rate);
   const linesChanged = posted?.lines.some((line, index) => lines[index].quantity !== line.qty || lines[index].unitPrice !== line.unitPrice);
+  const accountBalance = invoice && dealerId ? customerBalanceBefore(data, dealerId, date || today, posted?.id) : 0;
+  const balanceSource = balanceChoice ?? (accountBalance ? 'records' : 'typed');
+  const previousBalance: PreviousBalance | undefined = balanceSource === 'records' ? { source: 'records' }
+    : Number(typedBalance) ? { source: 'typed', amount: Number(typedBalance) } : undefined;
+  const previousAmount = previousBalance?.source === 'typed' ? previousBalance.amount : accountBalance;
   const subtotal = posted && !linesChanged ? posted.subtotal : salesAmount(lines.reduce((sum, line) => sum + salesAmount(line.quantity * line.unitPrice), 0));
   const percentMode = !posted && discountMode === 'percent';
   const customerTerms = collectionDays(data.dealers.find(entry => entry.id === dealerId));
@@ -270,6 +281,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
       const result = saveSale({ kind: 'correct_invoice_details', date: today, invoiceId: posted.id, reason: correctionReason,
         discount: canEditDiscount ? Number(discount) : undefined,
         lines: linesChanged ? lines.map(line => ({ quantity: line.quantity, unitPrice: line.unitPrice })) : undefined,
+        previousBalance: previousBalance ?? null,
         details: { notes: text('notes'), vehicleNumber: text('vehicle'), driverName: text('driver') } });
       if ('error' in result) setError(result.error);
       else onClose();
@@ -277,7 +289,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     }
     const saveDraft = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft';
     const result = saveSale(invoice
-      ? { kind: 'invoice', date, dealerId, lines: billed, orderId: fixedOrder?.id, draftId: draft?.id, draft: saveDraft,
+      ? { kind: 'invoice', date, dealerId, lines: billed, orderId: fixedOrder?.id, draftId: draft?.id, draft: saveDraft, previousBalance,
           discount: totals.discount, discountPercent: percentMode ? Number(discountPercent) || 0 : undefined,
           taxRate: Number(taxRate) || undefined, vehicleNumber: text('vehicle'), driverName: text('driver'), notes: text('notes') }
       : { kind: 'order', date, deliveryDate: text('delivery') || undefined, dealerId, lines, editOrderId: editOrder?.id });
@@ -306,7 +318,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
       <section aria-label={invoice ? 'Invoice details' : 'Order details'} className={invoice ? documentEntryLayout.fields : panel + ' space-y-4'}>
         <h3 className={documentEntryLayout.heading}>{invoice ? 'Invoice details' : 'Order details'}</h3>
         <Field name={id + '-customer'} label="Customer"><SearchableDropdown id={id + '-customer'} aria-label="Customer" placeholder="Search customers" value={dealerId}
-            disabled={!!posted || Boolean(fixedOrder) || (invoice && lines.length > 0)} onChange={value => { setDealerId(value); setOrderId(''); setExternal(''); clearEntry(); }}
+            disabled={!!posted || Boolean(fixedOrder) || (invoice && lines.length > 0)} onChange={value => { setDealerId(value); setOrderId(''); setExternal(''); setBalanceChoice(undefined); setTypedBalance(''); clearEntry(); }}
             options={data.dealers.map(dealer => ({ value: dealer.id, label: dealer.name, detail: dealer.code + ' · ' + dealer.city }))} /></Field>
         {invoice && !posted && !fixedOrder && <Field name={id + '-order'} label="Recorded sales order">
           <SearchableDropdown id={id + '-order'} aria-label="Recorded sales order" disabled={!dealerId}
@@ -321,6 +333,14 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
             value={external} onChange={event => setExternal(event.target.value)} className={inputClass} placeholder="Optional" /></Field>}
           {!invoice && <Field name={id + '-delivery'} label="Expected delivery"><ProcurementDate id={id + '-delivery'} name="delivery" min={date} defaultValue={editOrder?.deliveryDate} /></Field>}
         </div>
+        {invoice && dealerId && <Field name={id + '-previous'} label="Previous balance">
+          <AmountInput id={id + '-previous'} className="w-full" value={balanceSource === 'records' ? String(accountBalance) : typedBalance} onChange={setTypedBalance}
+            readOnly={balanceSource === 'records' || (!!posted && !canEditDiscount)} unit={balanceSource} unitsLabel="Previous balance from"
+            units={[{ value: 'records', text: 'From account', label: 'Use the balance on the customer’s account' }, { value: 'typed', text: 'Type', label: 'Type the previous balance' }]}
+            onUnit={posted && !canEditDiscount ? undefined : source => setBalanceChoice(source as PreviousBalance['source'])} />
+          <p className="text-xs text-fg-3">{balanceSource === 'records'
+            ? accountBalance > 0 ? 'What this customer owed before this invoice, with any opening balance.' : accountBalance < 0 ? 'This customer has paid this much in advance.' : 'This customer owed nothing before this invoice.'
+            : 'Printed on this invoice only; the customer’s account does not change. Leave it empty to print none.'}</p></Field>}
         {invoice && <div className="grid gap-2.5 sm:grid-cols-2">
           <Field name={id + '-vehicle'} label="Vehicle number"><input id={id + '-vehicle'} name="vehicle" defaultValue={postedDetails?.vehicleNumber ?? draft?.vehicleNumber} className={inputClass} placeholder="Optional" /></Field>
           <Field name={id + '-driver'} label="Driver name"><input id={id + '-driver'} name="driver" defaultValue={postedDetails?.driverName ?? draft?.driverName} className={inputClass} placeholder="Optional" /></Field>
@@ -427,7 +447,11 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
                 : totals.tax > 0 && <p className="mt-0.5 text-right text-xs text-fg-3">{taxRate}% on {money(totals.taxable)} after discount</p>} />
             {getRolePermissions(role).canViewAccountsCogs && <AmountRow label={posted ? 'Cost of goods sold' : 'Estimated cost of goods sold'}
               value={money(posted?.totalCogs ?? billed.reduce((sum, line) => line.noStock ? sum : sum + line.quantity * (itemById.get(line.itemId)?.weightedAvgCost ?? 0), 0))} />}
-            <div className="border-t border-line pt-2"><AmountRow label="Total payable" strong value={money(Math.max(0, total))} /></div>
+            <div className="space-y-1.5 border-t border-line pt-2"><AmountRow label="Total payable" strong value={money(Math.max(0, total))} />
+              {previousBalance && !posted && <>
+                <AmountRow label={previousAmount < 0 ? 'Paid in advance' : 'Previous balance'} value={money(previousAmount)} />
+                <AmountRow label={previousAmount + total < 0 ? 'Customer credit' : 'Total balance'} strong value={money(Math.abs(previousAmount + Math.max(0, total)))} />
+              </>}</div>
           </> : <>
             <TotalsRow label="Subtotal" value={money(subtotal)} />
             <div className="border-t border-line pt-2"><TotalsRow label="Order total" value={money(Math.max(0, total))} /></div>

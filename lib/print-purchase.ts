@@ -17,6 +17,8 @@ export type PurchaseDocument = {
   details: DocumentField[];
   breakdown?: DocumentField[];
   total: DocumentField;
+  /** What the customer owed before, what this document adds, and the new total, in one box under the totals. */
+  account?: DocumentField[];
   note?: DocumentField;
   signature?: string;
 } & ({ line: PrintLine } | { lines: PrintLine[] });

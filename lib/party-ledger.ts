@@ -113,6 +113,22 @@ export function partyActivity(data: ErpSeedData, side: PartySide): Map<string, A
   return result;
 }
 
+/**
+ * What a customer owed before an invoice: everything on their account up to `date`, or, for a posted invoice, up to
+ * that invoice. Negative when they had paid in advance.
+ */
+export function customerBalanceBefore(data: ErpSeedData, dealerId: string, date: string, invoiceId?: string) {
+  const activity = partyActivity(data, 'ar').get(dealerId) ?? [];
+  const placeOf = (id?: string) => activity.find(line => line.id === id)?.sequence;
+  const own = placeOf(invoiceId) ?? Infinity;
+  return activity.reduce((sum, line) => {
+    if (line.date > date || (invoiceId && line.invoiceId === invoiceId)) return sum;
+    // A price correction belongs to the day's invoice it restates, not to when it was entered.
+    const place = (line.description === 'Price adjustment' ? placeOf(line.invoiceId) : line.sequence) ?? -1;
+    return line.date === date && place > own ? sum : sum + paise(line.amount);
+  }, 0) / 100;
+}
+
 export function partyReconciliation(data: ErpSeedData, side: PartySide, end: string, activity = partyActivity(data, side)) {
   let subtotal = 0;
   let undatedSettlements = 0;

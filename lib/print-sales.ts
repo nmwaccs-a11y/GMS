@@ -3,6 +3,7 @@ import type { ErpSeedData } from '@/lib/erp-seed';
 import type { SalesInvoice, SalesOrder, SalesOrderLine, SalesReturn } from '@/lib/erp-types';
 import { purchaseMoney as money, type PrintLine, type PurchaseDocument } from '@/lib/print-purchase';
 import { duplicateTotals, type DuplicateDispatchNote } from '@/lib/dispatch-notes';
+import { customerBalanceBefore } from '@/lib/party-ledger';
 import { dispatchDate, invoiceBalance, invoiceOrderReferences, saleLineProduct, salesAmount, salesOrderLines } from '@/lib/sales';
 
 const field = (label: string, value: string) => ({ label, value });
@@ -22,6 +23,25 @@ export function salesOrderDocument(data: ErpSeedData, order: SalesOrder): Purcha
     total: field('Order total', money(lines.reduce((sum, line) => sum + salesAmount(line.quantity * line.unitPrice), 0))),
     signature: 'Authorized signature',
   };
+}
+
+/** What the customer owed before this invoice, set when the invoice was made to show it. */
+export function invoicePreviousBalance(data: ErpSeedData, invoice: SalesInvoice) {
+  const choice = invoice.voidedDate ? undefined : invoice.previousBalance;
+  if (!choice) return;
+  return choice.source === 'typed' ? choice.amount
+    : customerBalanceBefore(data, invoice.dealerId, invoice.date, invoice.status === 'posted' ? invoice.id : undefined);
+}
+
+function accountSummary(data: ErpSeedData, invoice: SalesInvoice, balance: number) {
+  const previous = invoicePreviousBalance(data, invoice);
+  if (previous === undefined) return;
+  const total = salesAmount(previous + balance);
+  return [
+    field(previous < 0 ? 'Paid in advance' : 'Previous balance', money(previous)),
+    field(balance === invoice.totalAmount ? 'This invoice' : 'This invoice, balance due', money(balance)),
+    field(total < 0 ? 'Customer credit' : 'Total balance', money(Math.abs(total))),
+  ];
 }
 
 export function salesInvoiceDocument(data: ErpSeedData, invoice: SalesInvoice, dispatchNote = false): PurchaseDocument {
@@ -55,6 +75,7 @@ export function salesInvoiceDocument(data: ErpSeedData, invoice: SalesInvoice, d
     lines: invoice.lines.map(line => ({ ...printedLine(data, line, line.qty, line.unitPrice, line.lineTotal),
       detail: line.orderId ? data.salesOrders?.find(order => order.id === line.orderId)?.number : line.externalOrderReference })),
     breakdown, total: dispatchNote ? field('Shipment value', money(invoice.totalAmount)) : field(balance < 0 ? 'Customer credit' : 'Balance due', money(Math.abs(balance))),
+    account: dispatchNote ? undefined : accountSummary(data, invoice, balance),
     note: dispatchNote ? field('Delivery acknowledgment', [invoice.notes, 'Delivery copy only. Use the referenced sales invoice for billing.'].filter(Boolean).join('\n'))
       : invoice.notes ? field('Notes', invoice.notes) : undefined,
     signature: dispatchNote ? 'Received by customer' : undefined,
