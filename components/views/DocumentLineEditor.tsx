@@ -16,13 +16,15 @@ export type DocumentLineValues = { itemId: string; quantity: string; rate: strin
   /** Model or specification printed under the product. Shown when set. */
   specification?: string };
 
-export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Product', unit = 'units', rateLabel, amountLabel, quantityError, onClose, onSave }: {
+export function DocumentLineEditor({ title, reference, initial, models, modelEditable, quantityEditable, textEditable = quantityEditable, rateEditable, costsEditable = quantityEditable, limitation, getAmount, itemLabel = 'Product', unit = 'units', rateLabel, amountLabel, quantityError, onClose, onSave }: {
   title: string;
   reference?: string;
   initial: DocumentLineValues;
   models: { value: string; label: string; detail?: string }[];
   modelEditable?: boolean;
   quantityEditable: boolean;
+  /** Whether the specification and a typed product's unit can change. Defaults to the quantity's setting. */
+  textEditable?: boolean;
   rateEditable: boolean;
   costsEditable?: boolean;
   limitation?: string;
@@ -69,7 +71,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
           <input id={id + '-model'} className={inputClass} readOnly value={models.find(option => option.value === values.itemId)?.label ?? values.itemId} />}
       </div>
       {values.specification !== undefined && <label className="block space-y-1 font-medium">Model or specification
-        <input className={inputClass} maxLength={200} readOnly={!quantityEditable} placeholder="Optional" value={values.specification}
+        <input className={inputClass} maxLength={200} readOnly={!textEditable} placeholder="Optional" value={values.specification}
           onChange={event => setValues(current => ({ ...current, specification: event.target.value }))} />
       </label>}
       <div className={'grid gap-3 ' + (typedProduct ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
@@ -80,7 +82,7 @@ export function DocumentLineEditor({ title, reference, initial, models, modelEdi
           {overQuantity && <span id={id + '-qty-error'} className="block text-xs font-normal text-[var(--erp-danger)]">{overQuantity}</span>}
         </label>
         {typedProduct && <label className="block space-y-1 font-medium">Unit
-          <input className={inputClass} maxLength={20} readOnly={!quantityEditable} value={values.unit}
+          <input className={inputClass} maxLength={20} readOnly={!textEditable} value={values.unit}
             onChange={event => setValues(current => ({ ...current, unit: event.target.value }))} />
         </label>}
         <label className="block space-y-1 font-medium">{rateLabel ?? (values.reason !== undefined ? 'Credit rate per unit' : 'Unit price (PKR)')}

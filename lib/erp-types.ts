@@ -544,7 +544,7 @@ export interface OrderLineReference {
 
 /** What a sales line can say about its product beyond the items list. */
 export interface SaleLineText {
-  /** The product name typed on the invoice, when it is not in the items list. `itemId` is then empty. */
+  /** The product name typed on the order or invoice, when it is not in the items list. `itemId` is then empty. */
   description?: string;
   /** Model or specification, printed under the product name. */
   specification?: string;

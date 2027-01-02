@@ -12,7 +12,7 @@ import { documentEntryLayout, ProcurementDate, procurementInputClass as inputCla
 import { useErp } from '@/lib/erp-store';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate, shiftDate } from '@/lib/procurement';
-import { billShortLinesWithoutStock, saleLineKey, saleLineProduct, invoiceDiscountJournal, invoicePriceTerms, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesInvoiceTotals, collectionDays, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
+import { billShortLinesWithoutStock, saleLineKey, saleLineProduct, saleProductKey, invoiceDiscountJournal, invoicePriceTerms, dispatchDate, orderInvoiced, returnAmounts, salesAmount, salesInvoiceDetails, salesInvoiceTotals, collectionDays, salesOrderLines, type SalesReturnInput } from '@/lib/sales';
 import { cn } from '@/lib/utils';
 import { purchaseMoney as money } from '@/lib/print-purchase';
 import { EntryUpdateReason, useEntryUpdate } from './EntryUpdate';
@@ -122,8 +122,8 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     if (editOrder) return salesOrderLines(editOrder);
     if (savedInvoice) return savedInvoice.lines.map((line, index) => ({ itemId: line.itemId, quantity: line.qty, unitPrice: postedTerms ? postedTerms.unitPrices[index] : line.unitPrice,
       description: line.description, specification: line.specification, unit: line.unit, noStock: line.noStock,
-      orderId: line.itemId ? line.orderId ?? savedInvoice.salesOrderId : undefined, externalOrderReference: line.externalOrderReference ?? savedInvoice.externalOrderReference }));
-    if (order) return ordered.map(line => ({ ...line, orderId: order.id, quantity: line.quantity - orderInvoiced(data, order, line.itemId) })).filter(line => line.quantity > 0);
+      orderId: line.orderId ?? (line.itemId ? savedInvoice.salesOrderId : undefined), externalOrderReference: line.externalOrderReference ?? savedInvoice.externalOrderReference }));
+    if (order) return ordered.map(line => ({ ...line, orderId: order.id, quantity: line.quantity - orderInvoiced(data, order, line) })).filter(line => line.quantity > 0);
     return [];
   });
   const [lineEditor, setLineEditor] = useState<number | null>(null);
@@ -132,8 +132,9 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const editingLine = lineEditor === null ? undefined : lines[lineEditor];
   const lineModels = data.items.filter(item => item.id === editingLine?.itemId || (item.role === 'finished_good' && item.status === 'active'))
     .map(item => ({ value: item.id, label: item.name, detail: item.sku }));
+  /** The product key of the chosen product: an item, or a typed product on the sales order. */
   const [model, setModel] = useState('');
-  /** The name of a product that is not in the items list, typed for this invoice only. */
+  /** The name of a product that is not in the items list, typed for this document only. */
   const [typedName, setTypedName] = useState('');
   const [specification, setSpecification] = useState('');
   const [unit, setUnit] = useState('units');
@@ -146,8 +147,9 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const [taxRate, setTaxRate] = useState(savedInvoice?.taxRate ? String(savedInvoice.taxRate) : '');
   const [error, setError] = useState('');
   const [date, setDate] = useState(editOrder?.date ?? savedInvoice?.date ?? (order && order.date > today ? order.date : today));
-  const orderLineLeft = (itemId: string) => order ? ordered.find(line => line.itemId === itemId && line.quantity > orderInvoiced(data, order, itemId)) : undefined;
+  const orderLineLeft = (key: string) => order ? ordered.find(line => saleProductKey(line) === key && line.quantity > orderInvoiced(data, order, line)) : undefined;
   const chosenOrderLine = orderLineLeft(model);
+  const orderedTyped = chosenOrderLine && !chosenOrderLine.itemId ? chosenOrderLine : undefined;
   const rate = chosenOrderLine?.unitPrice ?? Number(price);
   const lineAmount = salesAmount(Number(quantity) * rate);
   const linesChanged = posted?.lines.some((line, index) => lines[index].quantity !== line.qty || lines[index].unitPrice !== line.unitPrice);
@@ -166,13 +168,13 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     : (Number(discount) < 0 || Number(discount) > subtotal ? 'The discount cannot be more than the subtotal.' : '');
   const taxProblem = Number(taxRate) < 0 || Number(taxRate) > 100 ? 'Enter a tax rate between 0% and 100%.' : '';
   /** Units still to invoice on a sales order line; drafts are not counted, posted invoices are. */
-  const leftOnOrder = (lineOrderId: string | undefined, itemId: string) => {
+  const leftOnOrder = (lineOrderId: string | undefined, key: string) => {
     const source = lineOrderId ? data.salesOrders?.find(entry => entry.id === lineOrderId) : undefined;
-    const orderedLine = source && salesOrderLines(source).find(line => line.itemId === itemId);
-    return source && orderedLine ? { left: orderedLine.quantity - orderInvoiced(data, source, itemId), number: source.number } : undefined;
+    const orderedLine = source && salesOrderLines(source).find(line => saleProductKey(line) === key);
+    return source && orderedLine ? { left: orderedLine.quantity - orderInvoiced(data, source, orderedLine), number: source.number } : undefined;
   };
-  const overOrder = (lineOrderId: string | undefined, itemId: string, count: number) => {
-    const limit = invoice && !posted ? leftOnOrder(lineOrderId, itemId) : undefined;
+  const overOrder = (lineOrderId: string | undefined, key: string, count: number) => {
+    const limit = invoice && !posted ? leftOnOrder(lineOrderId, key) : undefined;
     return limit && count > limit.left
       ? 'Only ' + formatQty(Math.max(0, limit.left)) + ' units are left to invoice on ' + limit.number + '.' : undefined;
   };
@@ -183,13 +185,13 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   const freeStock = (itemId: string) => Math.max(0, availableStock(itemById.get(itemId)!)) - billed.reduce((sum, line) => line.itemId === itemId && !line.noStock &&
     // Adding the same product to the same order again replaces its line.
     line.orderId !== (chosenOrderLine && order?.id) ? sum + line.quantity : sum, 0);
-  const linesOver = lines.some(line => overOrder(line.orderId, line.itemId, line.quantity));
+  const linesOver = lines.some(line => overOrder(line.orderId, saleProductKey(line), line.quantity));
   const title = invoice ? posted ? 'Edit sales invoice' : draft ? 'Edit draft invoice' : fixedOrder ? 'Invoice sales order' : 'New direct invoice' : editOrder ? 'Edit sales order' : 'New sales order';
   const titleNote = savedInvoice?.invoiceNumber ?? fixedOrder?.number ?? editOrder?.number;
   const hasEntry = Boolean(model || typedName || specification || quantity || price);
   const openOrders = (data.salesOrders ?? []).filter(entry => entry.dealerId === dealerId &&
-    salesOrderLines(entry).some(line => line.quantity > orderInvoiced(data, entry, line.itemId)));
-  const keyFor = (line: SalesOrderLine) => invoice ? saleLineKey(line) : line.itemId;
+    salesOrderLines(entry).some(line => line.quantity > orderInvoiced(data, entry, line)));
+  const keyFor = (line: SalesOrderLine) => invoice ? saleLineKey(line) : saleProductKey(line);
   const minDate = (data.salesOrders ?? []).reduce((latest, entry) =>
     (entry.id === orderId || lines.some(line => line.orderId === entry.id)) && entry.date > latest ? entry.date : latest, '');
 
@@ -198,7 +200,7 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     setOrderId(value);
     if (selected) {
       const additions = salesOrderLines(selected).map(line => ({
-        ...line, orderId: selected.id, quantity: line.quantity - orderInvoiced(data, selected, line.itemId),
+        ...line, orderId: selected.id, quantity: line.quantity - orderInvoiced(data, selected, line),
       })).filter(line => line.quantity > 0);
       setLines(current => [...current, ...additions.filter(line => !current.some(entry => saleLineKey(entry) === saleLineKey(line)))]);
     }
@@ -214,9 +216,9 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   function saveLine(values: DocumentLineValues) {
     if (!editingLine || lineEditor === null) return;
     const edited = { ...editingLine, itemId: values.itemId, quantity: Number(values.quantity), unitPrice: Number(values.rate),
-      ...(invoice ? { description: values.description?.trim(), specification: values.specification?.trim() || undefined, unit: values.unit?.trim() } : {}) };
+      description: values.description?.trim(), specification: values.specification?.trim() || undefined, unit: values.unit?.trim() };
     if (lines.some((line, index) => index !== lineEditor && keyFor(line) === keyFor(edited))) {
-      setError('That product is already on this order reference.');
+      setError(invoice ? 'That product is already on this order reference.' : 'That product is already on this order.');
       setLineEditor(null);
       return;
     }
@@ -241,13 +243,14 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
     }
     const count = Number(quantity);
     if ((!model && !typedName) || !Number.isSafeInteger(count) || count <= 0 || !Number.isFinite(rate) || rate <= 0 || salesAmount(rate) !== rate) {
-      setError(invoice ? 'Choose or type a product, then enter a whole quantity and a unit price.' : 'Choose a product and enter a whole quantity and a unit price.');
+      setError('Choose or type a product, then enter a whole quantity and a unit price.');
       return;
     }
     if (entryOver) return;
-    const added: SalesOrderLine = { itemId: model, quantity: count, unitPrice: rate,
-      ...(invoice ? { orderId: chosenOrderLine && order?.id, externalOrderReference: order ? undefined : external.trim(),
-        specification: specification.trim() || undefined, ...(model ? {} : { description: typedName, unit: unit.trim() || 'units' }) } : {}) };
+    const added: SalesOrderLine = { itemId: chosenOrderLine?.itemId ?? model, quantity: count, unitPrice: rate,
+      specification: (orderedTyped ? '' : specification.trim()) || chosenOrderLine?.specification,
+      ...(orderedTyped ? { description: orderedTyped.description, unit: orderedTyped.unit } : typedName ? { description: typedName, unit: unit.trim() || 'units' } : {}),
+      ...(invoice ? { orderId: chosenOrderLine && order?.id, externalOrderReference: order ? undefined : external.trim() } : {}) };
     const key = keyFor(added);
     setLines(previous => previous.some(line => keyFor(line) === key)
       ? previous.map(line => keyFor(line) === key ? added : line)
@@ -334,26 +337,28 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
           }
         }}>
           <h3 className={documentEntryLayout.heading}>Add or edit a line</h3>
-          <Field name={id + '-model'} label={invoice ? 'Product' : 'Finished product'}><SearchableDropdown id={id + '-model'} aria-label={invoice ? 'Product' : 'Finished product'}
-            placeholder={invoice ? 'Choose or type a product' : 'Search products'} value={model} onChange={value => { setModel(value); setTypedName(''); }}
-            {...(invoice ? { searchPlaceholder: 'Search, or type a new product name', emptyMessage: 'Type the product name to add it to this invoice.',
-              customText: typedName, customDetail: 'Not in your items list. Add it to this invoice only.',
-              onCustom: (text: string) => { setTypedName(text.slice(0, 120)); setModel(''); } } : {})}
-            options={fans.filter(fan => !fixedOrder || orderLineLeft(fan.id)).sort((a, b) => Number(Boolean(orderLineLeft(b.id))) - Number(Boolean(orderLineLeft(a.id))))
-              .map(fan => ({ value: fan.id, label: fan.name, detail: [itemCategory(fan, categories)?.name, fan.sku, formatQty(fan.onHand) + ' in stock'].filter(Boolean).join(' · ') }))} /></Field>
-          {invoice && <Field name={id + '-specification'} label="Model or specification"><input id={id + '-specification'} value={specification} maxLength={200}
+          <Field name={id + '-model'} label="Product"><SearchableDropdown id={id + '-model'} aria-label="Product"
+            placeholder="Choose or type a product" value={model} onChange={value => { setModel(value); setTypedName(''); }}
+            searchPlaceholder="Search, or type a new product name" emptyMessage={'Type the product name to add it to this ' + (invoice ? 'invoice.' : 'order.')}
+            customText={typedName} customDetail={'Not in your items list. Add it to this ' + (invoice ? 'invoice' : 'order') + ' only.'}
+            onCustom={text => { setTypedName(text.slice(0, 120)); setModel(''); }}
+            options={[...ordered.filter(line => !line.itemId && orderLineLeft(saleProductKey(line))).map(line => ({ value: saleProductKey(line), label: line.description ?? '',
+              detail: [line.specification, 'on ' + order?.number].filter(Boolean).join(' · ') })), ...fans.filter(fan => !fixedOrder || orderLineLeft(fan.id)).sort((a, b) => Number(Boolean(orderLineLeft(b.id))) - Number(Boolean(orderLineLeft(a.id))))
+              .map(fan => ({ value: fan.id, label: fan.name, detail: [itemCategory(fan, categories)?.name, fan.sku, formatQty(fan.onHand) + ' in stock'].filter(Boolean).join(' · ') }))]} /></Field>
+          {!orderedTyped && <Field name={id + '-specification'} label="Model or specification"><input id={id + '-specification'} value={specification} maxLength={200}
             onChange={event => setSpecification(event.target.value)} className={inputClass} placeholder="Optional, printed under the product" /></Field>}
           <div className={typedName ? 'grid grid-cols-3 gap-2.5' : documentEntryLayout.pairedFields}>
-            <Field name={id + '-quantity'} label={typedName ? 'Quantity' : 'Quantity (units)'}><input id={id + '-quantity'} type="number" value={quantity} onChange={event => setQuantity(event.target.value)}
+            <Field name={id + '-quantity'} label={typedName ? 'Quantity' : 'Quantity (' + (orderedTyped?.unit ?? 'units') + ')'}><input id={id + '-quantity'} type="number" value={quantity} onChange={event => setQuantity(event.target.value)}
               className={inputClass} placeholder="0" aria-invalid={entryOver ? true : undefined} aria-describedby={entryOver ? id + '-quantity-error' : undefined} />
               {entryOver ? <p id={id + '-quantity-error'} className="text-xs text-[var(--erp-danger)]">{entryOver}</p>
-                : chosenOrderLine && order && <p className="text-xs text-fg-3">{formatQty(Math.max(0, chosenOrderLine.quantity - orderInvoiced(data, order, model)))} units left on {order.number}</p>}</Field>
+                : chosenOrderLine && order && <p className="text-xs text-fg-3">{formatQty(Math.max(0, chosenOrderLine.quantity - orderInvoiced(data, order, chosenOrderLine)))} units left on {order.number}</p>}</Field>
             {typedName && <Field name={id + '-unit'} label="Unit"><input id={id + '-unit'} value={unit} maxLength={20} onChange={event => setUnit(event.target.value)}
               className={inputClass} placeholder="units" /></Field>}
             <Field name={id + '-price'} label="Unit price"><input id={id + '-price'} type="number" value={chosenOrderLine?.unitPrice ?? price}
               onChange={event => setPrice(event.target.value)} className={inputClass} placeholder="0.00" readOnly={!!chosenOrderLine} /></Field>
           </div>
-          {invoice && typedName ? <p className="text-xs text-fg-3">This product is not in your items list. It will be billed and printed, and your stock will not change.</p>
+          {typedName || orderedTyped ? <p className="text-xs text-fg-3">{invoice ? 'This product is not in your items list. It will be billed and printed, and your stock will not change.'
+            : 'This product is not in your items list. It will show on this order and on the invoices made from it.'}</p>
             : invoice && chosenItem && Number(quantity) > freeStock(model) && <p className="text-xs text-warning">Only {formatQty(Math.max(0, freeStock(model)))} free in stock. You can still add it: it will be billed without taking stock.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={muted}>Line amount {money(lineAmount)}</span>
@@ -385,8 +390,9 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
                 <td className="col-span-4 min-w-0 py-1 lg:px-3 lg:py-2"><span className="font-medium">{product.name}</span>
                   {product.specification && <small className="block text-fg-3">{product.specification}</small>}
                   {reference && <small className="block text-[var(--erp-chart-caption)]">{reference}</small>}
+                  {!invoice && !line.itemId && <small className="block text-fg-3">Not in items list</small>}
                   {invoice && line.noStock && <small className="block text-fg-3">{item ? posted ? 'Billed without stock' : 'Only ' + formatQty(Math.max(0, availableStock(item))) + ' in stock, so billed without taking stock' : 'Not in items list, no stock change'}</small>}
-                  {overOrder(line.orderId, line.itemId, line.quantity) && <small className="block text-[var(--erp-danger)]">{overOrder(line.orderId, line.itemId, line.quantity)}</small>}</td>
+                  {overOrder(line.orderId, saleProductKey(line), line.quantity) && <small className="block text-[var(--erp-danger)]">{overOrder(line.orderId, saleProductKey(line), line.quantity)}</small>}</td>
                 <td className="wrap-break-word py-1 tabular-nums lg:px-3 lg:py-2 lg:text-right"><span className="block text-xs text-[var(--erp-chart-caption)] lg:hidden">Quantity</span>{formatQty(line.quantity, line.itemId ? undefined : product.unit)}</td>
                 <td className="wrap-break-word py-1 tabular-nums lg:px-3 lg:py-2 lg:text-right"><span className="block text-xs text-[var(--erp-chart-caption)] lg:hidden">Unit price</span>{money(line.unitPrice)}</td>
                 <td className="wrap-break-word py-1 tabular-nums lg:px-3 lg:py-2 lg:text-right"><span className="block text-xs text-[var(--erp-chart-caption)] lg:hidden">Amount</span>{money(line.unitPrice * line.quantity)}</td>
@@ -432,12 +438,13 @@ function SalesDocumentForm({ form, onClose }: { form: OrderForm | InvoiceForm; o
   </Modal>
   {editingLine && lineEditor !== null && <DocumentLineEditor key={lineEditor} title={invoice ? 'Edit invoice line' : 'Edit order line'}
     reference={titleNote} initial={{ itemId: editingLine.itemId, quantity: String(editingLine.quantity), rate: String(editingLine.unitPrice),
-      ...(invoice && !posted || editingLine.specification ? { specification: editingLine.specification ?? '' } : {}),
+      ...(!posted || editingLine.specification ? { specification: editingLine.specification ?? '' } : {}),
       ...(editingLine.itemId ? {} : { description: editingLine.description ?? '', unit: editingLine.unit ?? 'units' }) }}
     models={lineModels} modelEditable={!posted && !editingLine.orderId}
     quantityEditable={!posted}
+    textEditable={!posted && Boolean(editingLine.itemId || !editingLine.orderId)}
     rateEditable={posted ? canEditDiscount : !editingLine.orderId}
-    quantityError={values => overOrder(editingLine.orderId, values.itemId, Number(values.quantity))}
+    quantityError={values => overOrder(editingLine.orderId, values.itemId || saleProductKey(editingLine), Number(values.quantity))}
     limitation={posted
       ? 'The quantity is locked by dispatch, later stock activity, or missing posting history.' : undefined}
     onSave={saveLine} onClose={() => setLineEditor(null)} />}

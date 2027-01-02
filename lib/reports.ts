@@ -2,7 +2,7 @@ import { PAID_BY_CUSTOMER, PAID_TO_SUPPLIER } from './direct-payments';
 import type { ErpSeedData } from './erp-seed';
 import type { AccountHead, CatalogItem, SalesInvoice, SalesPriceNote, SubPageId } from './erp-types';
 import { controlBalanceAt, financialAccountType, stockReconciliation } from './posted-reports';
-import { invoiceBalance, invoicePriceTerms, lineRevenueSplit, orderInvoiced, salesOrderLines } from './sales';
+import { invoiceBalance, invoicePriceTerms, lineRevenueSplit, orderInvoiced, saleLineProduct, salesOrderLines } from './sales';
 import { orderProgress, receiptAmount, shiftDate } from './procurement';
 import { partyActivity, partyStatement, supplierBillTotal } from './party-ledger';
 import { cashbookKind } from './finance-registers';
@@ -571,12 +571,12 @@ function salesReturnsReport(ctx: ReportContext): ReportResult {
 
 function openSalesOrders(ctx: ReportContext): ReportResult {
   const rows = (ctx.data.salesOrders ?? []).flatMap(order => salesOrderLines(order).flatMap((line, index) => {
-    const invoiced = orderInvoiced(ctx.data, order, line.itemId);
+    const invoiced = orderInvoiced(ctx.data, order, line);
     const pending = Math.max(0, line.quantity - invoiced);
     if (pending <= 0) return [];
     const late = Boolean(order.deliveryDate && order.deliveryDate < ctx.today);
     return [{ id: order.id + ':' + index, tone: late ? 'danger' as const : undefined, values: {
-      number: order.number, date: order.date, customer: dealerName(ctx.data, order.dealerId), item: itemOf(ctx.data, line.itemId)?.name ?? 'Unknown item',
+      number: order.number, date: order.date, customer: dealerName(ctx.data, order.dealerId), item: saleLineProduct(line, itemOf(ctx.data, line.itemId)).name,
       ordered: line.quantity, invoiced, pending, value: r2(pending * line.unitPrice), delivery: order.deliveryDate ?? null,
       status: late ? 'overdue' : invoiced > 0 ? 'partial' : 'open',
     } }];

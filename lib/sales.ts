@@ -99,9 +99,13 @@ export function saleLineProduct(line: Pick<SalesOrderLine, 'itemId' | 'descripti
     unit: (!item && line?.unit) || 'units' };
 }
 
-/** One key per product and order reference. Typed products differ by name and specification. */
-export const saleLineKey = (line: SalesOrderLine) => orderLineKey(line) +
-  (line.itemId ? '' : JSON.stringify([typedText(line.description, 120).toLowerCase(), typedText(line.specification, 200).toLowerCase()]));
+type SaleProduct = Pick<SalesOrderLine, 'itemId' | 'description' | 'specification'>;
+/** What makes two sales lines the same product: the item, or for a typed product its name and specification. */
+export const saleProductKey = (line: SaleProduct) => line.itemId ||
+  'typed:' + JSON.stringify([typedText(line.description, 120).toLowerCase(), typedText(line.specification, 200).toLowerCase()]);
+
+/** One key per product and order reference. */
+export const saleLineKey = (line: SalesOrderLine) => orderLineKey({ ...line, itemId: saleProductKey(line) });
 
 /** Marks each line the free stock cannot cover, in line order, so it is billed without taking stock. */
 export function billShortLinesWithoutStock<T extends SalesOrderLine>(data: ErpSeedData, lines: T[]): T[] {
@@ -116,14 +120,18 @@ export function billShortLinesWithoutStock<T extends SalesOrderLine>(data: ErpSe
   });
 }
 
+/** The sales order a line was billed against. A typed product counts only when it was on that order itself. */
+const lineOrderId = (invoice: SalesInvoice, line: SalesInvoice['lines'][number]) => line.orderId ?? (line.itemId ? invoice.salesOrderId : undefined);
+
 export function salesOrderLines(order: SalesOrder): SalesOrderLine[] {
   return 'lines' in order ? order.lines : [{ itemId: order.itemId, quantity: order.quantity, unitPrice: order.unitPrice }];
 }
 
-export function orderInvoiced(data: ErpSeedData, order: SalesOrder, itemId?: string) {
+export function orderInvoiced(data: ErpSeedData, order: SalesOrder, product?: SaleProduct) {
+  const key = product && saleProductKey(product);
   return data.salesInvoices.filter(invoice => invoice.status === 'posted' && !invoice.voidedDate)
     .reduce((sum, invoice) => sum + invoice.lines.reduce((quantity, line) => quantity +
-      (line.itemId && (line.orderId ?? invoice.salesOrderId) === order.id && (!itemId || line.itemId === itemId) ? line.qty : 0), 0), 0);
+      (lineOrderId(invoice, line) === order.id && (!key || saleProductKey(line) === key) ? line.qty : 0), 0), 0);
 }
 
 export function invoiceOrderReferences(data: ErpSeedData, invoice: SalesInvoice) {
@@ -411,18 +419,18 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
   if (!dealer) throw new Error('Choose a customer.');
   const requested: SalesOrderLine[] = 'lines' in action ? action.lines : [{ itemId: action.itemId, quantity: action.quantity, unitPrice: action.unitPrice }];
   const sourced = requested.map(line => action.kind !== 'invoice' ? line
-    // A typed product is not on any recorded order, even on an invoice made from one.
-    : { ...line, orderId: line.itemId ? line.orderId ?? action.orderId : undefined,
+    // A typed product can be added beside the order, so it is linked only when the line itself names the order.
+    : { ...line, orderId: line.orderId ?? (line.itemId ? action.orderId : undefined),
       externalOrderReference: (line.externalOrderReference ?? action.externalOrderReference)?.trim() });
-  if (!sourced.length || new Set(sourced.map(line => action.kind === 'invoice' ? saleLineKey(line) : line.itemId)).size !== sourced.length) {
+  if (!sourced.length || new Set(sourced.map(line => action.kind === 'invoice' ? saleLineKey(line) : saleProductKey(line))).size !== sourced.length) {
     throw new Error('Add each product once per order reference.');
   }
   const quantities = new Map<string, number>();
   const valuedItems = new Map<string, (typeof data.items)[number]>();
   const lines = sourced.map(({ itemId, quantity, unitPrice, orderId, externalOrderReference, ...typed }, index) => {
     const item = data.items.find(entry => entry.id === itemId && entry.role === 'finished_good' && entry.status === 'active');
-    const description = action.kind === 'invoice' && !itemId ? typedText(typed.description, 120) : '';
-    if (!item && !description) throw new Error('Choose an active finished product.');
+    const description = !itemId ? typedText(typed.description, 120) : '';
+    if (!item && !description) throw new Error(itemId ? 'Choose an active finished product.' : 'Choose a product or type its name.');
     const lineTotal = salesAmount(quantity * unitPrice);
     if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isFinite(lineTotal) || unitPrice <= 0 || salesAmount(unitPrice) !== unitPrice) {
       throw new Error('Enter a positive whole quantity and a valid unit price for ' + (item?.name ?? description) + '.');
@@ -455,16 +463,16 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     if (action.editOrderId && !previous) throw new Error('This sales order could not be found.');
     if (previous) {
       const linked = data.salesInvoices.flatMap(invoice => invoice.lines
-        .filter(line => line.itemId && (line.orderId ?? invoice.salesOrderId) === previous.id).map(line => ({ invoice, line })));
+        .filter(line => lineOrderId(invoice, line) === previous.id).map(line => ({ invoice, line })));
       if (linked.some(({ invoice, line }) => invoice.dealerId !== dealer.id || invoice.date < date ||
-          !requested.some(item => item.itemId === line.itemId && item.unitPrice === line.unitPrice &&
-            item.quantity >= Math.max(line.qty, orderInvoiced(data, previous, line.itemId))))) {
-        throw new Error('Keep the customer, rates, and quantities already used on linked invoices.');
+          !requested.some(item => saleProductKey(item) === saleProductKey(line) && item.unitPrice === line.unitPrice &&
+            item.quantity >= Math.max(line.qty, orderInvoiced(data, previous, line))))) {
+        throw new Error('Keep the customer, products, rates, and quantities already used on linked invoices.');
       }
     }
     const reference = previous?.number ?? documentNumber('SO', date, orders.map(entry => entry.number));
     const order: SalesOrder = { id: previous?.id ?? id, number: reference, dealerId: dealer.id, date,
-      deliveryDate: action.deliveryDate, lines: requested };
+      deliveryDate: action.deliveryDate, lines: lines.map(({ itemId, qty, unitPrice, text }) => ({ itemId, ...text, quantity: qty, unitPrice })) };
     return { reference, data: { ...data, salesOrders: previous
       ? orders.map(entry => entry.id === previous.id ? order : entry) : [order, ...orders] } };
   }
@@ -474,13 +482,13 @@ function applySaleLine(data: ErpSeedData, action: SaleAction, id: string, actor?
     if (external && (line.orderId || data.salesOrders?.some(order => order.dealerId === dealer.id && order.number.toLowerCase() === external.toLowerCase()))) {
       throw new Error('This sales order is already recorded. Select it from the list.');
     }
-    if (action.orderId && line.itemId && line.orderId !== action.orderId) throw new Error('This invoice is linked to a different sales order.');
+    if (action.orderId && (line.itemId || line.orderId) && line.orderId !== action.orderId) throw new Error('This invoice is linked to a different sales order.');
     if (!line.orderId) continue;
     const order = data.salesOrders?.find(entry => entry.id === line.orderId);
     if (!order || order.dealerId !== dealer.id || date < order.date) throw new Error('The invoice must match the sales order and its date.');
-    const ordered = salesOrderLines(order).find(entry => entry.itemId === line.itemId);
-    if (!ordered || ordered.unitPrice !== line.unitPrice || line.qty > ordered.quantity - orderInvoiced(data, order, line.itemId)) {
-      throw new Error('Check the quantity still to invoice for ' + line.item!.name + '.');
+    const ordered = salesOrderLines(order).find(entry => saleProductKey(entry) === saleProductKey({ ...line, ...line.text }));
+    if (!ordered || ordered.unitPrice !== line.unitPrice || line.qty > ordered.quantity - orderInvoiced(data, order, { itemId: line.itemId, ...line.text })) {
+      throw new Error('Check the quantity still to invoice for ' + (line.item?.name ?? line.text.description) + '.');
     }
   }
   const subtotal = salesAmount(lines.reduce((sum, line) => sum + line.lineTotal, 0));

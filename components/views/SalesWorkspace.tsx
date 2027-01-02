@@ -16,7 +16,7 @@ import { useErp } from '@/lib/erp-store';
 import { DEFAULT_FACTORY_DETAILS } from '@/lib/erp-seed';
 import { formatQty, getRolePermissions } from '@/lib/erp-engine';
 import { factoryDate } from '@/lib/procurement';
-import { customerDispatches, dispatchDate, invoiceBalance, invoiceOrderReferences, orderInvoiced, returnAmounts, salesAmount, salesOrderLines } from '@/lib/sales';
+import { customerDispatches, dispatchDate, invoiceBalance, invoiceOrderReferences, orderInvoiced, returnAmounts, saleLineProduct, saleProductKey, salesAmount, salesOrderLines } from '@/lib/sales';
 import { purchaseMoney as money, type PurchaseDocument } from '@/lib/print-purchase';
 import { salesInvoiceDocument, salesOrderDocument, salesReturnDocument } from '@/lib/print-sales';
 import { cn } from '@/lib/utils';
@@ -86,7 +86,7 @@ export function SalesWorkspace() {
 
   let content: ReactNode;
   if (tab === 'sales_orders') {
-    const searched = orders.filter(({ order, lines }) => matches(order.number, customer(order.dealerId), order.date, order.deliveryDate, ...lines.map(line => items.get(line.itemId)?.name)));
+    const searched = orders.filter(({ order, lines }) => matches(order.number, customer(order.dealerId), order.date, order.deliveryDate, ...lines.flatMap(line => [items.get(line.itemId)?.name ?? line.description, line.specification])));
     const { shown: matching, hidden } = filterByPeriod(searched, period, entry => entry.order.date);
     content = <section className="space-y-3">
       <h2 className="text-base font-semibold">Customer orders <span className="ml-1 text-sm font-normal text-fg-3">({matching.length})</span></h2>
@@ -99,7 +99,10 @@ export function SalesWorkspace() {
           status={{ status: remaining <= 0 ? 'posted' : invoiced ? 'pending_approval' : 'open',
             label: remaining <= 0 ? 'Fully invoiced' : invoiced ? 'Partially invoiced' : 'Awaiting invoice' }}
           dates={<><span>Ordered {order.date}</span>{order.deliveryDate && <span>Expected {order.deliveryDate}</span>}</>}
-          lines={lines.map(line => ({ id: line.itemId, name: items.get(line.itemId)?.name ?? line.itemId, quantity: formatQty(line.quantity) + ' units' }))}
+          lines={lines.map(line => {
+            const product = saleLineProduct(line, items.get(line.itemId));
+            return { id: saleProductKey(line), name: [product.name, product.specification].filter(Boolean).join(' · '), quantity: formatQty(line.quantity, product.unit) };
+          })}
           progress={{ label: 'Invoiced', accessibleLabel: order.number + ' invoiced', value: invoiced, max: quantity, percent,
             detail: formatQty(invoiced) + ' units invoiced · ' + formatQty(remaining) + ' still to invoice' }}
           total={money(lines.reduce((sum, line) => sum + salesAmount(line.quantity * line.unitPrice), 0))}

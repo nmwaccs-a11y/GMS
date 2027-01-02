@@ -7,9 +7,9 @@ import { buildCatalogItem } from './item-master';
 import { postedProfitAndLoss } from './posted-reports';
 import type { PurchaseDocument } from './print-purchase';
 import { reversePosting } from './posting-reversals';
-import { salesInvoiceDocument, salesReturnDocument } from './print-sales';
+import { salesInvoiceDocument, salesOrderDocument, salesReturnDocument } from './print-sales';
 import { REPORTS, reportById, runReport } from './reports';
-import { applySale, billShortLinesWithoutStock, customerDispatches, invoiceBalance, type SaleAction } from './sales';
+import { applySale, billShortLinesWithoutStock, customerDispatches, invoiceBalance, orderInvoiced, salesOrderLines, type SaleAction } from './sales';
 import { applyStockAdjustment } from './stock-adjustments';
 
 const today = '2026-12-19';
@@ -115,5 +115,42 @@ test('a typed product sits beside a sales order without using it up, and drafts 
   assert.doesNotThrow(() => applySale(data, { kind: 'order', date, dealerId: 'dlr', editOrderId: 'so', lines: [{ itemId: 'fan', quantity: 3, unitPrice: 8000 }] }, 'so-edit'));
   assert.throws(() => bill(ledger(), [typed, { ...typed, description: 'pedestal fan' }], 'twice'), /once/);
   assert.throws(() => bill(ledger(), [{ ...typed, description: ' ' }], 'blank'), /Choose/);
-  assert.throws(() => applySale(ledger(), { kind: 'order', date, dealerId: 'dlr', lines: [typed] }, 'typed-order'), /Choose/);
+});
+
+test('a typed product on a sales order is invoiced against that order until nothing is left', () => {
+  const small = { ...typed, specification: '18 inch', quantity: 1, unitPrice: 7000 };
+  const order = (data: ErpSeedData, lines: SalesOrderLine[], id: string, more = {}) => applySale(data, { kind: 'order', date, dealerId: 'dlr', lines, ...more }, id).data;
+  const start = order(ledger(), [{ ...typed, quantity: 5 }, small, { itemId: 'fan', specification: 'With remote', quantity: 2, unitPrice: 8000 }], 'so');
+  const saved = salesOrderLines(start.salesOrders![0]);
+  assert.deepEqual([saved[0].description, saved[0].unit, saved[2].specification], ['Pedestal Fan', 'pcs', 'With remote']);
+  assert.equal(start.journalEntries.length, ledger().journalEntries.length);
+  const printed = printedLines(salesOrderDocument(start, start.salesOrders![0]));
+  assert.deepEqual([printed[0].material, printed[0].sku, printed[0].quantity], ['Pedestal Fan', '24 inch, copper', '5 pcs']);
+
+  const onOrder = { ...typed, orderId: 'so', quantity: 3 };
+  const first = bill(start, [onOrder, { ...typed, description: 'Extra fan' }], 'i1', { orderId: 'so' });
+  const left = (data: ErpSeedData) => salesOrderLines(data.salesOrders![0]).map(line => line.quantity - orderInvoiced(data, data.salesOrders![0], line));
+  assert.deepEqual(left(first), [2, 1, 2]);
+  assert.equal(orderInvoiced(first, first.salesOrders![0]), 3, 'the extra product does not use up the order');
+  assertBooksIntegrity(first, 'part invoiced', today);
+  assert.deepEqual(report(first, 'open_sales_orders').rows.map(row => [row.values.item, row.values.pending]).sort(), [['Ceiling fan', 2], ['Pedestal Fan', 1], ['Pedestal Fan', 2]]);
+
+  assert.throws(() => bill(first, [onOrder], 'over', { orderId: 'so' }), /still to invoice for Pedestal Fan/);
+  assert.throws(() => bill(first, [{ ...onOrder, quantity: 1, unitPrice: 1 }], 'price', { orderId: 'so' }), /still to invoice/);
+  assert.throws(() => bill(first, [{ ...onOrder, quantity: 1, specification: 'Other' }], 'spec', { orderId: 'so' }), /still to invoice/);
+  // What has been invoiced stays on the order; the rest can change.
+  assert.throws(() => order(first, [small], 'cut', { editOrderId: 'so' }), /already used/);
+  assert.throws(() => order(first, [{ ...typed, quantity: 2 }], 'low', { editOrderId: 'so' }), /already used/);
+  assert.deepEqual(left(order(first, [{ ...typed, quantity: 4 }], 'edit', { editOrderId: 'so' })), [1]);
+
+  const done = bill(first, [{ ...onOrder, quantity: 2 }, { ...small, orderId: 'so' }, { itemId: 'fan', quantity: 2, unitPrice: 8000 }], 'i2', { orderId: 'so' });
+  assert.deepEqual(left(done), [0, 0, 0]);
+  assert.equal(fan(done).onHand, 3);
+  assertBooksIntegrity(done, 'fully invoiced', today);
+  const cancelled = applySale(done, { kind: 'void_invoice', date, invoiceId: 'i2', reason: 'Wrong order' }, 'void', actor).data;
+  assert.deepEqual(left(cancelled), [2, 1, 2]);
+  assertBooksIntegrity(cancelled, 'second cancelled', today);
+
+  assert.throws(() => order(ledger(), [typed, { ...typed, description: 'PEDESTAL fan' }], 'twice'), /once/);
+  assert.throws(() => order(ledger(), [{ ...typed, description: '' }], 'blank'), /type its name/);
 });
